@@ -1211,7 +1211,7 @@ static void index_from_text(const char *text, char *out, size_t n)
 
 static bool index_touched(void)
 {
-#if defined(IPOD_6G) && !defined(SIMULATOR)
+#if defined(HAVE_WHEEL_POSITION) && !defined(SIMULATOR)
     return wheel_status() >= 0;
 #else
     return true;

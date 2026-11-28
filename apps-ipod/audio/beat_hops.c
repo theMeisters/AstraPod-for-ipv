@@ -106,7 +106,12 @@ static bool          align_pending; /* The hop grid has yet to be put back on
  * data cache to spare it a several-cycle SDRAM access each time. Two
  * kilobytes of the core's own 48 KB region, which the codecs' 80 KB above it
  * does not share. */
+/* Leave space for the PortalPlayer thread table and UI stack in IRAM. */
+#ifndef IPOD_VIDEO
 static int16_t       retain[BEAT_RETAIN] IBSS_ATTR;
+#else
+static int16_t       retain[BEAT_RETAIN];
+#endif
 static int           retain_fill;
 static unsigned long hop_ms;        /* Track time of the newest hop */
 static unsigned long hop_ms_1;      /* ...of the one before it, which is the

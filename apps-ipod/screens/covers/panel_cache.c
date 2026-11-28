@@ -24,6 +24,7 @@
 #include "screens/playback/cider.h"
 #include "screens/playback/cider_library.h"
 #include "screens/playback/cider_wps.h"
+#include "storage.h"
 #include "string-extra.h"
 #include "system.h"
 #include "system/bg_task.h"
@@ -32,7 +33,7 @@
 
 #define PANEL_DIR ROCKBOX_DIR "/podbox/cache/panel"
 #define PANEL_MAGIC 0x324c4e50u /* PNL2 */
-#define PANEL_SLOTS 4
+#define PANEL_SLOTS 8
 #define PANEL_BYTES (96 * 1024)
 #define PANEL_DISC_MARKS 256
 #define PANEL_PACK_ROWS (2 * ALBUM_BLUR_ROWS + 1)
@@ -667,7 +668,10 @@ static void prepare(const struct queue_event *event)
     char path[MAX_PATH];
     cache_path(path);
     bool persistable = work.remote || db_stamp;
-    bool disk = !remote_rows && persistable && cache_read_file(path);
+    /* On a spinning disk, avoid 96 KB PIO cache writes and seek contention
+     * during Cover Flow browsing; keep prepared panels in RAM instead. */
+    bool persist_disk = storage_get_ssd_mode();
+    bool disk = persist_disk && !remote_rows && persistable && cache_read_file(path);
     if (!disk)
     {
         /* Retain the prepared prefix while the track slot fetches the next
@@ -712,7 +716,8 @@ static void prepare(const struct queue_event *event)
     if (victim >= 0)
     {
         panel_perf_record(PP_READY, USEC_TIMER - start, index, disk);
-        if (persistable && !disk && d->length[0] && d->length[1] && d->length[2] && !cancelled())
+        if (persist_disk && persistable && !disk &&
+            d->length[0] && d->length[1] && d->length[2] && !cancelled())
             cache_write_file(path, ready);
     }
 }

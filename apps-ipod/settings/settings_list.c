@@ -1169,6 +1169,15 @@ const struct settings_list settings[] = {
                    "seek acceleration", "very fast,fast,normal,slow,very slow", NULL, 5,
                    ID2P(LANG_VERY_FAST), ID2P(LANG_FAST), ID2P(LANG_NORMAL),
                    ID2P(LANG_SLOW) , ID2P(LANG_VERY_SLOW)),
+#ifdef IPOD_VIDEO
+    TABLE_SETTING(F_TIME_SETTING | F_ALLOW_ARBITRARY_VALS, buffer_margin,
+                  LANG_MP3BUFFER_MARGIN, 15, "antiskip", NULL, UNIT_SEC,
+                  NULL, NULL,
+                  NULL,8, 5,15,30,60,120,180,300,600),
+    /* disk */
+    INT_SETTING(F_TIME_SETTING, disk_spindown, LANG_SPINDOWN, 12, "disk spindown",
+                    UNIT_SEC, 3, 254, 1, NULL, NULL, STORAGE_FUNCTION(spindown)),
+#else
     TABLE_SETTING(F_TIME_SETTING | F_ALLOW_ARBITRARY_VALS, buffer_margin,
                   LANG_MP3BUFFER_MARGIN, 5, "antiskip", NULL, UNIT_SEC,
                   NULL, NULL,
@@ -1176,8 +1185,10 @@ const struct settings_list settings[] = {
     /* disk */
     INT_SETTING(F_TIME_SETTING, disk_spindown, LANG_SPINDOWN, 5, "disk spindown",
                     UNIT_SEC, 3, 254, 1, NULL, NULL, STORAGE_FUNCTION(spindown)),
+#endif
     CHOICE_SETTING(0, storage_mode, LANG_STORAGE_MODE, 0,
-                   "storage mode", "auto,hdd,ssd", NULL, 3,
+                   "storage mode", "auto,hdd,ssd",
+                   STORAGE_FUNCTION(set_storage_mode), 3,
                    ID2P(LANG_AUTO), ID2P(LANG_STORAGE_HDD),
                    ID2P(LANG_STORAGE_SSD)),
     /* browser */

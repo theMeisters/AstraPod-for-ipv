@@ -23,6 +23,7 @@
 #include "screens/playback/cider.h"
 #include "screens/playback/cider_wps.h"
 #include "settings/settings.h"
+#include "storage.h"
 #include "strlcpy.h"
 #include "system.h"
 #include "system/bg_task.h"
@@ -33,7 +34,7 @@
 
 #define BLUR_DIR ROCKBOX_DIR "/podbox/cache/blur"
 #define BLUR_MAGIC 0x334c4250u
-#define BLUR_SLOTS 4
+#define BLUR_SLOTS 8
 #define BLUR_EDGE 240
 #define BLUR_W ((LCD_WIDTH + 3) / 4)
 #define BLUR_H ((LCD_HEIGHT + 3) / 4)
@@ -359,6 +360,15 @@ static bool window_stale(unsigned revision)
     return stale;
 }
 
+static bool disk_asleep(void)
+{
+#ifdef HAVE_HOSTFS
+    return false;
+#else
+    return !storage_disk_is_active();
+#endif
+}
+
 static unsigned prepare(const struct album_blur_source *source, int art,
                         unsigned wps_lum, unsigned revision, bool *missing)
 {
@@ -370,6 +380,7 @@ static unsigned prepare(const struct album_blur_source *source, int art,
             *missing = true;
         return 0;
     }
+    bool ssd = storage_get_ssd_mode();
     unsigned result = 0;
     uint32_t start = USEC_TIMER;
     fb_data *scratch = core_get_data_pinned(scratch_handle);
@@ -391,6 +402,7 @@ static unsigned prepare(const struct album_blur_source *source, int art,
         }
         else
 #endif
+        if (ssd || !disk_asleep())
             width = height = local_pixels(source->local, scratch);
     }
     if (window_stale(revision) || usb_host_wants_storage())
@@ -432,7 +444,9 @@ static unsigned prepare(const struct album_blur_source *source, int art,
     img_filter_compile("blur12", IMG_CLASSES_ALL, &filter);
     char path[MAX_PATH];
     record_path(source, path);
-    bool disk = read_record(path, &entry->cached, hash);
+    /* On a spinning disk, compute the small blur from RAM rather than waking
+     * or seeking the drive for .blr reads and PIO writes. */
+    bool disk = ssd && read_record(path, &entry->cached, hash);
     if (!disk)
     {
         int crop_w = width, crop_h = height;
@@ -456,7 +470,7 @@ static unsigned prepare(const struct album_blur_source *source, int art,
         img_filter_adapt(&filter, &entry->cached.levels, wps_lum);
         entry->cached.panel_alpha = panel_scrim(entry->panel, &filter);
         entry->cached.wps_lum = wps_lum;
-        if (!window_stale(revision) && !usb_host_wants_storage())
+        if (ssd && !window_stale(revision) && !usb_host_wants_storage())
             write_record(path, &entry->cached);
     }
     unsigned scrim = entry->cached.panel_alpha;
@@ -596,6 +610,7 @@ static void blur_work(const struct queue_event *ev)
                 char portrait_path[MAX_PATH];
                 bool fallback;
                 if (key && size >= 0 &&
+                    (storage_get_ssd_mode() || !disk_asleep()) &&
                     art_cache_lookup_hash(key, size, portrait_path, sizeof(portrait_path),
                                           &fallback) && !fallback)
                 {

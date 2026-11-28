@@ -45,13 +45,16 @@ static void confirm_measure(struct dialog *d, struct screen *s,
         s->getstringsize(lines[i], &w, NULL);
         width = MAX(width, w);
     }
-    bool remote = remote_choice();
+    bool remote = false;
+#ifdef HAVE_USB_PODLINK
+    remote = remote_choice();
     if (remote)
     {
         int w;
         s->getstringsize(str(LANG_HANDOFF_USB), &w, NULL);
         width = MAX(width, w);
     }
+#endif
     box->width = MIN(width + in.left + in.right, s->lcdwidth - 2 * d->style.edge_margin);
     box->height = (ARRAYLEN(lines) + remote) * s->getcharheight() + in.top + in.bottom;
     box->x = (s->lcdwidth - box->width) / 2;
@@ -68,8 +71,10 @@ static void confirm_draw(struct dialog *d, struct screen *s,
     s->set_drawmode(DRMODE_FG);
     for (unsigned i = 0; i < ARRAYLEN(lines); ++i)
         s->putsxy(0, i * s->getcharheight(), lines[i]);
+#ifdef HAVE_USB_PODLINK
     if (remote_choice())
         s->putsxy(0, ARRAYLEN(lines) * s->getcharheight(), str(LANG_HANDOFF_USB));
+#endif
 }
 
 
@@ -163,7 +168,7 @@ void gui_usb_confirm_run(uint32_t epoch)
     d.motion_route = "usb";
     d.keymap = confirm_keymap;
     dialog_run(&d, HZ / 10);
-#ifdef IPOD_6G
+#if defined(IPOD_6G) || defined(IPOD_VIDEO)
     if (global_settings.animations)
         action_wait_for_release_preserve_queue();
     else

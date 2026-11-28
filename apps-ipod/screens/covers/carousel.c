@@ -45,6 +45,7 @@
 #include "string-extra.h"
 #include "system/library_files.h"
 #include "config.h"
+#include "storage.h"
 #include "system.h"          /* MIN/MAX/ALIGN_BUFFER/ALIGN_DOWN */
 #include "rbpaths.h"
 #include "input/action.h"           /* get_action/get_custom_action/button_mapping */
@@ -1386,11 +1387,10 @@ static int create_empty_slide(bool force)
  */
 static void thread(void)
 {
-    /* SSD mode: poll more frequently since disk access is cheap */
-    long sleep_time = (global_settings.storage_mode == 2)
-                      ? HZ : 5 * HZ;
     struct queue_event ev;
     while (1) {
+        /* SSD mode: poll more frequently since disk access is cheap */
+        long sleep_time = storage_get_ssd_mode() ? HZ : 5 * HZ;
         queue_wait_w_tmo(&thread_q, &ev, sleep_time);
         switch (ev.id) {
             case EV_EXIT:

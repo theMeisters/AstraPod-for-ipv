@@ -207,7 +207,7 @@ static inline int ipod_4g_button_read(void)
                         {
                             wheel_repeat            = wheel_keycode;
                             wheel_velocity          = 0;
-#ifdef IPOD_6G
+#if defined(IPOD_6G) || defined(IPOD_VIDEO)
                             accumulated_wheel_delta = wheel_delta;
 #else
                             accumulated_wheel_delta = 0;
@@ -222,7 +222,7 @@ static inline int ipod_4g_button_read(void)
                         if (TIME_AFTER(usec, last_wheel_usec + WHEEL_FAST_OFF_TIMEOUT))
                         {
                             wheel_velocity          = 0;
-#ifdef IPOD_6G
+#if defined(IPOD_6G) || defined(IPOD_VIDEO)
                             accumulated_wheel_delta = wheel_delta;
 #else
                             accumulated_wheel_delta = 0;
@@ -240,7 +240,7 @@ static inline int ipod_4g_button_read(void)
 #ifdef HAVE_SCROLLWHEEL
                             /* use data-format for HAVE_SCROLLWHEEL */
                             /* always use acceleration mode (1<<31) */
-#ifdef IPOD_6G
+#if defined(IPOD_6G) || defined(IPOD_VIDEO)
                             /* Expose the physical detents to index mode. */
                             unsigned int steps = MAX(1u, MIN(127u, accumulated_wheel_delta));
 #else

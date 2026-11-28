@@ -95,8 +95,8 @@
 /* The number of bytes reserved for loadable codecs */
 #define CODEC_SIZE 0x100000
 
-/* The number of bytes reserved for loadable plugins */
-#define PLUGIN_BUFFER_SIZE 0x80000
+/* The number of bytes reserved for loadable plugins and core scratch space. */
+#define PLUGIN_BUFFER_SIZE 0x300000
 
 /* Define this if you have the WM8758 audio codec */
 #define HAVE_WM8758
@@ -152,8 +152,8 @@
 #define BATTERY_CAPACITY_DEFAULT  400  /* only for variable initialisation */
 #define BATTERY_CAPACITY_DEFAULT_THIN  400 /* default battery capacity for the
                                               30GB model */
-#define BATTERY_CAPACITY_DEFAULT_THICK 600 /* default battery capacity for the
-                                              60/80GB model */
+#define BATTERY_CAPACITY_DEFAULT_THICK 850 /* default battery capacity for the
+                                              modded 60/80GB 64MB model */
 #define BATTERY_CAPACITY_MIN      300 /* min. capacity selectable */
 #define BATTERY_CAPACITY_MAX     3000 /* max. capacity selectable --
                                          3rd party batteries go this high */
@@ -266,3 +266,12 @@
 
 /* Define this if a programmable hotkey is mapped */
 #define HAVE_HOTKEY
+
+#ifndef BOOTLOADER
+/* Room for resident PodBox services and the overlap of serial iAP,
+ * directory rebuilds and Cover Flow (ipodvideo has no PodLink/Mikey/plugins). */
+#define TARGET_EXTRA_THREADS 4
+#endif
+
+/* Idle database/log callbacks include rename and dynamic path traversal. */
+#define ATA_THREAD_STACK_SIZE (DEFAULT_STACK_SIZE * 4)

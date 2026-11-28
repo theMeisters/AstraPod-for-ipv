@@ -24,7 +24,7 @@
 #include "kernel.h"
 #include "button.h"
 
-#if defined(IPOD_6G) && !defined(BOOTLOADER)
+#if (defined(IPOD_6G) || defined(IPOD_VIDEO)) && !defined(BOOTLOADER)
 #define HAVE_USB_CONFIRM
 /* UI requests carry the cable epoch, so an old choice cannot accept a replug. */
 bool usb_confirm_pending(uint32_t epoch);

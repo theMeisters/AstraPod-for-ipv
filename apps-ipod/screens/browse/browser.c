@@ -312,7 +312,7 @@ static bool browser_is_playing(int selected_item, void * data)
  * decoded thumbnails are kept, keyed by list item, and thrown away whenever the
  * list reloads. A miss simply returns NULL: thumbnails are produced in the
  * background, so a row just has no cover until the cache catches up. */
-#define TREE_AA_SLOTS 8
+#define TREE_AA_SLOTS 32
 
 /* The largest cached size a row will be given. It keeps the 300px "wps" entry
  * out of reach -- that is a 180KB read per slot to draw a thumbnail -- and
