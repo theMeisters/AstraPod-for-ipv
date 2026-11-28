@@ -82,12 +82,13 @@ class BitmapFont:
         offset, size, _, _, _ = self.index[cp]
         record = self.data[self.bitmaps + offset:self.bitmaps + offset + size]
         rgb = bool(record[0] & compiler.RECORD_RGB)
-        phase_count = record[0] & ~compiler.RECORD_RGB
-        assert phase_count in (1, 4)
+        gray8 = bool(record[0] & compiler.RECORD_GRAY8)
+        phase_count = record[0] & ~(compiler.RECORD_RGB | compiler.RECORD_GRAY8)
+        assert phase_count in (1, 4) and not (gray8 and (rgb or phase_count != 1))
         start = 1
         for _ in range(phase_count):
             x, y, w, h = struct.unpack_from("<bbBB", record, start)
-            end = start + 4 + (w * h + 1) // 2
+            end = start + 4 + (w * h if gray8 else (w * h + 1) // 2)
             next_phase = end + ((3 * w * h + 1) // 2 if rgb else 0)
             assert next_phase <= len(record)
             yield (x, y, w, h), record[start + 4:next_phase if include_rgb else end]
@@ -114,9 +115,26 @@ def font_sources(stack, lang):
     return fonts, mapping
 
 
+def check_stock(bitmap, stock, faces, mapping):
+    """Stock glyphs are copied as converted; every other glyph has one phase,
+    a whole-pixel advance and no kerning."""
+    assert (bitmap.height, bitmap.ascent) == (stock.height, stock.ascent)
+    assert (bitmap.rows, bitmap.kern) == (1, bytes(4))
+    for cp, (offset, length, advance, _, _) in bitmap.index.items():
+        record = bitmap.data[bitmap.bitmaps + offset:bitmap.bitmaps + offset + length]
+        if mapping[cp] is None:
+            assert record == b"\x01\0\0\0\0"
+        elif cp in stock.glyphs:
+            assert (record, advance) == stock.glyphs[cp], f"U+{cp:04X}"
+        else:
+            assert len(list(bitmap.phases(cp))) == 1 and not advance % 64
+            assert advance == (faces[mapping[cp]].advance(cp) + 32) & ~63
+
+
 def check_compiler(first, second, lang):
     manifest = json.loads((first / "sources.json").read_text())
-    assert len(manifest["fonts"]) == len(compiler.FONTS)
+    stock_sets = compiler.stock_glyph_sets(compiler.ROOT / "apps-ipod/fonts/stock")
+    assert len(manifest["fonts"]) == len(compiler.FONTS) + len(stock_sets)
     with ExitStack() as stack:
         fonts, mapping = font_sources(stack, lang)
         for filename in [*manifest["fonts"], "sources.json"]:
@@ -126,13 +144,18 @@ def check_compiler(first, second, lang):
         for name, face_info in manifest["fonts"].items():
             bitmap = BitmapFont(first / (name + ".pbf"))
             size, weight = face_info["size"], face_info["weight"]
-            required = (compiler.required_codepoints(lang, full=False)
-                        if size == 56 else mapping.keys())
+            required = (compiler.index_subset(mapping, compiler.INDEX_GLYPHS)
+                        if size == 56 else
+                        compiler.index_subset(mapping, stock_sets[name].glyphs)
+                        if compiler.own_glyphs_only(name) else mapping).keys()
             assert set(bitmap.index) == set(required)
             bitmap.check_fixed_cells(face_info)
             for face in fonts:
                 face.set_size(size, weight)
             assert (bitmap.height, bitmap.ascent) == (face_info["height"], face_info["ascent"])
+            if name in stock_sets:
+                check_stock(bitmap, stock_sets[name], fonts, mapping)
+                continue
             shifts = compiler.cjk_alignment(fonts)
             fusion = compiler.load_fusion(size, compiler.FUSION_CACHE, scratch) if size in (8, 10) else {}
             for cp in bitmap.index:
@@ -163,6 +186,8 @@ def check_compiler(first, second, lang):
                         assert alpha == expected
             for a, b in ("AV", "WA", "To", "ク。", "ガ、"):
                 cp = ord(a), ord(b)
+                if size == 56 and compiler.cjk(cp[0]):
+                    continue  # the index face holds no kana
                 source = 2 if compiler.cjk(cp[0]) else 0
                 script = int.from_bytes(b"Hani", "big") if source == 2 else 0
                 ref = fonts[source].layout(cp, script)

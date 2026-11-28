@@ -17660,16 +17660,16 @@
 </phrase>
 <phrase>
   id: LANG_CAROUSEL_TRANSITION_SPEED
-  desc: in apps/menus/album_covers_menu.c
+  desc: deprecated
   user: core
   <source>
-    *: "3D Transition Speed"
+    *: none
   </source>
   <dest>
-    *: "Vitesse de transition 3D"
+    *: none
   </dest>
   <voice>
-    *: ""
+    *: none
   </voice>
 </phrase>
 <phrase>
@@ -28035,5 +28035,33 @@
   </dest>
   <voice>
     *: "Écran précédent"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_USB_STOCK_CONNECTED
+  desc: first line of the stock USB connection screen
+  user: core
+  <source>
+    *: "Connected"
+  </source>
+  <dest>
+    *: "Connecté"
+  </dest>
+  <voice>
+    *: "Connecté"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_USB_STOCK_EJECT_BEFORE_DISCONNECT
+  desc: second line of the stock USB connection screen
+  user: core
+  <source>
+    *: "Eject before disconnecting."
+  </source>
+  <dest>
+    *: "Éjectez avant de déconnecter"
+  </dest>
+  <voice>
+    *: "Éjectez avant de déconnecter"
   </voice>
 </phrase>

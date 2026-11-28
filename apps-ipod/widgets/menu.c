@@ -76,7 +76,10 @@
 
 /* gui api */
 #include "list.h"
+#include "row_glyphs.h"
 #include "ui/scene.h"
+#include "ui/stock_art_ids.h"
+#include "screens/fruit_menu.h"
 
 #define MAX_MENUS 8
 /* used to allow for dynamic menus */
@@ -147,6 +150,9 @@ static int find_menu_selection(int selected)
             return i;
     return 0;
 }
+static const char *item_label(const struct menu_item_ex *menu, int type,
+                              int index, char *buffer, size_t buffer_len);
+
 static const char* get_menu_item_name(int selected_item,
                                       void * data,
                                       char *buffer,
@@ -175,9 +181,15 @@ static const char* get_menu_item_name(int selected_item,
     }
     if (type == MT_MENU)
         menu = menu->submenus[selected_item];
+    return item_label(menu, type, selected_item, buffer, buffer_len);
+}
 
+/* The name of `menu`, row `index` of a menu of `type`. */
+static const char *item_label(const struct menu_item_ex *menu, int type,
+                              int index, char *buffer, size_t buffer_len)
+{
     if ((menu->flags&MENU_DYNAMIC_DESC) && (type != MT_SETTING_W_TEXT))
-        return menu->menu_get_name_and_icon->list_get_name(selected_item,
+        return menu->menu_get_name_and_icon->list_get_name(index,
             menu->menu_get_name_and_icon->list_get_name_data, buffer, buffer_len);
 
     type = (menu->flags&MENU_TYPE_MASK);
@@ -228,13 +240,22 @@ const struct menu_row_presenter *menu_set_row_presenter(const struct menu_row_pr
     return previous;
 }
 
+/* A row presented other than by its setting: by the installed presenter, or
+ * as one of Fruit Company's in-place Settings rows. */
+static bool present_row(const struct menu_item_ex *item,
+                        enum list_row_kind *kind, const char **value)
+{
+    return (row_presenter && row_presenter->describe(item, kind, value)) ||
+           fruit_menu_describe(item, kind, value);
+}
+
 static enum list_row_kind menu_get_kind(int selected_item, void * data)
 {
     const struct menu_item_ex *menu = (const struct menu_item_ex *)data;
     const struct settings_list *setting;
     enum list_row_kind kind;
     const char *value;
-    if (row_presenter && row_presenter->describe(menu_row_item(selected_item, menu), &kind, &value))
+    if (present_row(menu_row_item(selected_item, menu), &kind, &value))
         return kind;
 
     if ((menu->flags&MENU_TYPE_MASK) == MT_RETURN_ID)
@@ -262,7 +283,7 @@ static const char* menu_get_value(int selected_item, void * data,
 {
     enum list_row_kind kind;
     const char *value;
-    if (row_presenter && row_presenter->describe(menu_row_item(selected_item, data), &kind, &value))
+    if (present_row(menu_row_item(selected_item, data), &kind, &value))
         return value;
     const struct settings_list *setting =
         menu_row_setting(selected_item, (const struct menu_item_ex *)data);
@@ -284,6 +305,179 @@ static const char* menu_get_value(int selected_item, void * data,
     buffer[0] = '\0';
     return option_get_valuestring(setting, buffer, buffer_len,
                                   option_value_as_int(setting));
+}
+
+/* The full settings tree, as the root Settings entry opens it. */
+extern const struct menu_item_ex main_menu_;
+
+/* The stock settings tile for what a row or a menu is named, in any
+ * language. */
+static const struct {
+    int16_t lang_id;
+    uint8_t art;
+} pane_tiles[] = {
+    { LANG_SOUND_SETTINGS, STOCK_ART_SETTINGS_SOUNDCHECKON },
+    { LANG_REPLAYGAIN, STOCK_ART_SETTINGS_SOUNDCHECKON },
+    { LANG_VOLUME_LIMIT, STOCK_ART_SETTINGS_VOLUMELIMIT },
+    { LANG_PLAYBACK, STOCK_ART_SETTINGS_REPEATALL },
+    { LANG_SPOKEN_WORD_SPEED, STOCK_ART_SETTINGS_AUDIOBOOKS },
+    { LANG_SEGREGATE_AUDIOBOOKS, STOCK_ART_SETTINGS_AUDIOBOOKS },
+    { LANG_LIBRARY, STOCK_ART_SETTINGS_SORTBY },
+    { LANG_SORT_MENU, STOCK_ART_SETTINGS_SORTBY },
+    { LANG_SORT_ALBUMS_BY_SHORT, STOCK_ART_SETTINGS_SORTBY },
+    { LANG_THEME_SETTINGS_MENU, STOCK_ART_SETTINGS_BRIGHTNESS },
+    { LANG_BRIGHTNESS, STOCK_ART_SETTINGS_BRIGHTNESS },
+    { LANG_APPEARANCE, STOCK_ART_SETTINGS_MAINMENU },
+    { LANG_MENUS, STOCK_ART_SETTINGS_MAINMENU },
+    { LANG_MAIN_MENU_SETTINGS, STOCK_ART_SETTINGS_MAINMENU },
+    { LANG_MUSIC_MENU_SETTINGS, STOCK_ART_SETTINGS_MAINMENU },
+    { LANG_BATTERY_POWER, STOCK_ART_SETTINGS_BACKLIGHT_ON },
+    { LANG_SYSTEM, STOCK_ART_SETTINGS_CLICKEROFF },
+    { LANG_KEYCLICK, STOCK_ART_SETTINGS_CLICKERON },
+    { LANG_MANAGE_MENU, STOCK_ART_SETTINGS_RESET },
+    { LANG_RESET, STOCK_ART_SETTINGS_RESET },
+    { LANG_SETTINGS_CHANGED, STOCK_ART_SETTINGS_RESET },
+    { LANG_FRUIT_VOLUME_LIMIT, STOCK_ART_SETTINGS_VOLUMELIMIT },
+    { LANG_FRUIT_SORT_BY, STOCK_ART_SETTINGS_SORTBY },
+    { LANG_AUDIOBOOKS, STOCK_ART_SETTINGS_AUDIOBOOKS },
+};
+
+static int backlight_tile(int timeout)
+{
+    static const struct { int8_t up_to; uint8_t art; } steps[] = {
+        { 2, STOCK_ART_SETTINGS_BACKLIGHT_2S },
+        { 5, STOCK_ART_SETTINGS_BACKLIGHT_5S },
+        { 10, STOCK_ART_SETTINGS_BACKLIGHT_10S },
+        { 20, STOCK_ART_SETTINGS_BACKLIGHT_20S },
+    };
+    /* -1 is Off and 0 Always On. */
+    if (timeout <= 0)
+        return timeout < 0 ? STOCK_ART_SETTINGS_BACKLIGHT_OFF :
+                             STOCK_ART_SETTINGS_BACKLIGHT_ON;
+    for (unsigned i = 0; i < ARRAYLEN(steps); i++)
+        if (timeout <= steps[i].up_to)
+            return steps[i].art;
+    return STOCK_ART_SETTINGS_BACKLIGHT_30S;
+}
+
+/* A tile that shows a setting's value, as stock's Shuffle, Repeat, Sound
+ * Check, Clicker and Backlight do, or -1. */
+static int value_tile(const void *variable)
+{
+    if (variable == &global_settings.shuffle_mode)
+    {
+        switch (global_settings.shuffle_mode)
+        {
+            case SHUFFLE_OFF: return STOCK_ART_SETTINGS_SHUFFLEOFF;
+            case SHUFFLE_SONGS: return STOCK_ART_SETTINGS_SHUFFLESONGS;
+            /* The existing stock art set has no Albums tile. */
+            default: return -1;
+        }
+    }
+    if (variable == &global_settings.repeat_mode)
+        return global_settings.repeat_mode == REPEAT_OFF ?
+                   STOCK_ART_SETTINGS_REPEATOFF :
+               global_settings.repeat_mode == REPEAT_ONE ?
+                   STOCK_ART_SETTINGS_REPEATONE : STOCK_ART_SETTINGS_REPEATALL;
+    if (variable == &global_settings.replaygain_settings.type)
+        return global_settings.replaygain_settings.type == REPLAYGAIN_OFF ?
+               STOCK_ART_SETTINGS_SOUNDCHECKOFF :
+               STOCK_ART_SETTINGS_SOUNDCHECKON;
+    if (variable == &global_settings.keyclick)
+        return global_settings.keyclick ? STOCK_ART_SETTINGS_CLICKERON :
+                                          STOCK_ART_SETTINGS_CLICKEROFF;
+    if (variable == &global_settings.keyclick_hardware)
+        return global_settings.keyclick_hardware ?
+               STOCK_ART_SETTINGS_CLICKERON : STOCK_ART_SETTINGS_CLICKEROFF;
+    if (variable == &global_settings.backlight_timeout)
+        return backlight_tile(global_settings.backlight_timeout);
+    if (variable == &global_settings.backlight_timeout_plugged)
+        return backlight_tile(global_settings.backlight_timeout_plugged);
+    return -1;
+}
+
+/* The language id an item is named by, or -1 for a name of its own. */
+static int item_lang_id(const struct menu_item_ex *item)
+{
+    int type = item->flags & MENU_TYPE_MASK;
+    if (type == MT_SETTING || type == MT_SETTING_W_TEXT)
+    {
+        const struct settings_list *setting = find_setting(item->variable);
+        return setting ? setting->lang_id : -1;
+    }
+    if (!(item->flags & MENU_HAS_DESC) || (item->flags & MENU_DYNAMIC_DESC))
+        return -1;
+    return P2ID(item->callback_and_desc->desc);
+}
+
+/* The tile for an item of its own, or -1. */
+static int item_tile(const struct menu_item_ex *item)
+{
+    int type = item->flags & MENU_TYPE_MASK;
+    int art = type == MT_SETTING || type == MT_SETTING_W_TEXT ?
+              value_tile(item->variable) : -1;
+    int lang_id = item_lang_id(item);
+    if (lang_id == LANG_BACKLIGHT)
+        return backlight_tile(global_settings.backlight_timeout);
+    if (lang_id == LANG_FRUIT_SOUND_CHECK)
+        return value_tile(&global_settings.replaygain_settings.type);
+    for (unsigned i = 0; art < 0 && i < ARRAYLEN(pane_tiles); i++)
+        if (pane_tiles[i].lang_id == lang_id)
+            art = pane_tiles[i].art;
+    return art;
+}
+
+/* The tile of the nearest menu from `menu` up to `tree` that has one,
+ * `inherited` when none below `tree` has; -2 when `menu` is not in `tree`. */
+static int branch_tile(const struct menu_item_ex *tree,
+                       const struct menu_item_ex *menu, int inherited,
+                       int depth)
+{
+    int own = item_tile(tree);
+    if (own >= 0)
+        inherited = own;
+    if (tree == menu)
+        return inherited;
+    if (depth > 12)
+        return -2;
+    for (unsigned i = 0; i < MENU_GET_COUNT(tree->flags); i++)
+    {
+        const struct menu_item_ex *sub = tree->submenus[i];
+        if (!sub || (sub->flags & MENU_TYPE_MASK) != MT_MENU)
+            continue;
+        int art = branch_tile(sub, menu, inherited, depth + 1);
+        if (art != -2)
+            return art;
+    }
+    return -2;
+}
+
+/* A row with no tile of its own takes its menu's, or the one its menu
+ * inherits from its branch of Settings. */
+static int menu_tile(const struct menu_item_ex *menu)
+{
+    int art = branch_tile(&main_menu_, menu, STOCK_ART_SETTINGS_MAINMENU, 0);
+    if (art < 0)
+        art = item_tile(menu);
+    return art < 0 ? STOCK_ART_SETTINGS_MAINMENU : art;
+}
+
+static enum list_pane_kind menu_get_pane(int selected_item, void * data,
+                                         int *art)
+{
+    const struct menu_item_ex *menu = (const struct menu_item_ex *)data;
+    const struct menu_item_ex *item = menu_row_item(selected_item, menu);
+
+    if (menu == &root_menu_ && (menu->flags&MENU_TYPE_MASK) == MT_MENU)
+        return root_menu_item_pane(item, art);
+    if (fruit_menu_owns(menu))
+        return fruit_menu_item_pane(menu, item, art);
+    if (item != menu && item_lang_id(item) == LANG_ABOUT)
+        return LIST_PANE_DEVICE;
+    *art = item != menu ? item_tile(item) : -1;
+    if (*art < 0)
+        *art = menu_tile(menu);
+    return LIST_PANE_INFO;
 }
 
 static int menu_get_range(int selected_item, void * data)
@@ -332,6 +526,54 @@ static enum themable_icons  menu_get_icon(int selected_item, void * data)
              menu_icon = Icon_Menu_functioncall;
     }
     return menu_icon;
+}
+
+/* The glyph `item` draws as a row of a page menu: the one its definition
+ * names with ICON_GLYPH(), else the one row_glyphs.c gives its label, else
+ * 0. A string list's row is `index` of `item`. */
+int menu_item_glyph(const struct menu_item_ex *item, int index)
+{
+    int type = item->flags & MENU_TYPE_MASK;
+    int icon = Icon_NOICON;
+    int id = -1;
+
+    if (type == MT_RETURN_ID)
+        return (item->flags & MENU_DYNAMIC_DESC) ? 0 :
+               row_glyph(P2ID((unsigned char *)item->strings[index]));
+    if (item->flags & MENU_HAS_DESC)
+        icon = item->callback_and_desc->icon_id;
+    else if (item->flags & MENU_DYNAMIC_DESC)
+        icon = item->menu_get_name_and_icon->icon_id;
+    if (ICON_IS_GLYPH(icon))
+        return ICON_GLYPH_CODE(icon);
+
+    if (item->flags & MENU_SETTING_LABEL)
+        id = P2ID(item->callback_and_desc->desc);
+    else if (type == MT_SETTING || type == MT_SETTING_W_TEXT)
+    {
+        const struct settings_list *setting = find_setting(item->variable);
+        id = setting ? setting->lang_id : -1;
+    }
+    else if (item->flags & MENU_HAS_DESC)
+        id = P2ID(item->callback_and_desc->desc);
+    return id >= 0 ? row_glyph(id) : 0;
+}
+
+/* A page menu's row: its own glyph, else the icon for its type. */
+static enum themable_icons menu_get_page_icon(int selected_item, void *data)
+{
+    const struct menu_item_ex *menu = (const struct menu_item_ex *)data;
+    int index = get_menu_selection(selected_item, menu);
+    int glyph = (menu->flags & MENU_TYPE_MASK) == MT_MENU ?
+                menu_item_glyph(menu->submenus[index], 0) :
+                menu_item_glyph(menu, index);
+
+    return glyph ? ICON_GLYPH(glyph) : menu_get_icon(selected_item, data);
+}
+
+bool menu_page_list(const struct gui_synclist *list)
+{
+    return list->callback_get_item_icon == menu_get_page_icon;
 }
 
 static char* init_title(const struct menu_item_ex *menu, int *icon,
@@ -402,6 +644,50 @@ static bool item_hidden(const struct menu_item_ex *item, int depth)
     }
 
     return false;
+}
+
+/* A submenu row's page as it opens: its title and its rows, leaving out
+ * those Settings Mode hides. A row's own menu callback can hide it too,
+ * which this does not ask. */
+static bool menu_child_texts(int selected_item, void *data, int rows,
+                             unsigned token, list_child_text *text,
+                             void *context)
+{
+    (void)rows;
+    (void)token;
+    static char buf[MAX_PATH];
+    const struct menu_item_ex *menu = data;
+    if ((menu->flags & MENU_TYPE_MASK) != MT_MENU)
+        return true;
+    const struct menu_item_ex *sub =
+        menu->submenus[get_menu_selection(selected_item, menu)];
+    int type = sub->flags & MENU_TYPE_MASK;
+    if (type != MT_MENU && type != MT_RETURN_ID)
+        return true;
+
+    int count = MIN(MENU_GET_COUNT(sub->flags), MAX_MENU_SUBITEMS);
+    for (int i = 0; i < count; i++)
+    {
+        const char *name;
+        if (type == MT_MENU)
+        {
+            if (!menu_item_in_settings_mode(sub->submenus[i]))
+                continue;
+            name = item_label(sub->submenus[i], type, i, buf, sizeof(buf));
+        }
+        else if (sub->flags & MENU_DYNAMIC_DESC)
+            name = sub->menu_get_name_and_icon->list_get_name(
+                i, sub->menu_get_name_and_icon->list_get_name_data,
+                buf, sizeof(buf));
+        else
+            name = sub->strings[i];
+
+        if (name && P2ID((const unsigned char *)name) <= VOICEONLY_DELIMITER)
+            text(i, P2STR((const unsigned char *)name), context);
+    }
+    int icon;
+    text(-1, init_title(sub, &icon, buf, sizeof(buf)), context);
+    return true;
 }
 
 bool menu_item_in_settings_mode(const struct menu_item_ex *item)
@@ -519,7 +805,8 @@ static int init_menu_lists(const struct menu_item_ex *menu,
         {
             /* A string list indexes by position and holds no items, so there
                is nothing to hide there. */
-            if (!menu_item_in_settings_mode(menu->submenus[i]))
+            if (!fruit_menu_is_stock(menu) &&
+                !menu_item_in_settings_mode(menu->submenus[i]))
                 continue;
             if (row_hiding && (menu->flags & MENU_EXITAFTERTHISMENU)
                 && row_hiding->hidden(menu->submenus[i]))
@@ -542,9 +829,19 @@ static int init_menu_lists(const struct menu_item_ex *menu,
     title = init_title(menu, &icon, buf, buf_sz);
     gui_synclist_init(lists,get_menu_item_name,(void*)menu,false,1, parent);
     gui_synclist_set_title(lists, title, icon);
-    gui_synclist_set_icon_callback(lists, global_settings.show_icons?menu_get_icon:NULL);
     gui_synclist_set_row_callbacks(lists, menu_get_kind, menu_get_value, NULL);
     gui_synclist_set_range_callback(lists, menu_get_range);
+    /* A menu that is a page of its own, not a sheet or a plugin's. */
+    enum current_activity activity = get_current_activity();
+    bool page = activity != ACTIVITY_CONTEXTMENU && activity != ACTIVITY_PLUGIN;
+    gui_synclist_set_icon_callback(lists, !global_settings.show_icons ? NULL :
+                                   page ? menu_get_page_icon : menu_get_icon);
+    if (page)
+    {
+        gui_synclist_set_pane_callback(lists, menu_get_pane);
+        if (!parent)
+            gui_synclist_set_child_texts_callback(lists, menu_child_texts);
+    }
     if(global_settings.talk_menu)
         gui_synclist_set_voice_callback(lists, talk_menu_item);
     gui_synclist_set_nb_items(lists,current_subitems_count);
@@ -721,6 +1018,26 @@ void menu_link_scene(struct ui_scene *scene, const struct menu_item_ex *menu,
 }
 
 /* display a menu */
+void menu_paint(const struct menu_item_ex *menu, int selected)
+{
+    char buf[80];
+    int icon;
+    struct gui_synclist lists;
+    int top = pending_top_item;
+    char *title = init_title(menu, &icon, buf, sizeof buf);
+    FOR_NB_SCREENS(i)
+    {
+        sb_set_persistent_title(title, icon, i);
+        viewportmanager_theme_enable(i, true, NULL);
+    }
+    init_menu_lists(menu, &lists, selected, false, NULL, buf, sizeof buf);
+    pending_top_item = top;
+    gui_synclist_draw_settled(&lists);
+    gui_synclist_scroll_stop(&lists);
+    FOR_NB_SCREENS(i)
+        viewportmanager_theme_undo(i, false);
+}
+
 int do_menu(const struct menu_item_ex *start_menu, int *start_selected,
             struct viewport parent[NB_SCREENS], bool hide_theme)
 {
@@ -800,14 +1117,15 @@ int do_menu(const struct menu_item_ex *start_menu, int *start_selected,
             action = get_action(CONTEXT_MAINMENU|ALLOW_SOFTLOCK,
                                 ui_scene_timeout(&modal, ui_scene_timeout(scene, list_do_action_timeout(&lists, HZ))));
         }
-        if (action == ACTION_NONE)
+        if (action == ACTION_NONE && !gui_synclist_moving(&lists))
             lcd_update();
 
 #ifdef HAVE_WHEEL_WPS_CHORD
         /* Root CANCEL normally stays at Home. A deferred screen shortcut
          * must instead return to root_menu's dispatcher, which consumes it.
          * Otherwise get_action keeps returning CANCEL without a queue wait. */
-        if (menu == &root_menu_ && agents_nav_pending() != AGENTS_NAV_NONE)
+        if ((menu == &root_menu_ || menu == fruit_menu_root()) &&
+            agents_nav_pending() != AGENTS_NAV_NONE)
         {
             ret = agents_nav_pending() == AGENTS_NAV_WPS ? GO_TO_WPS : GO_TO_PREVIOUS;
             done = true;
@@ -853,11 +1171,15 @@ int do_menu(const struct menu_item_ex *start_menu, int *start_selected,
 
         /* Only stack movement and normal list updates share the snapshots.
          * Other actions can hand the LCD to an unrelated screen. */
-        bool top_settings = peer == &root_menu_ && stack_top == 0;
+        bool settings_to_home = peer == &root_menu_;
+        bool top_settings = settings_to_home && stack_top == 0;
         if (action != ACTION_NONE && action != ACTION_UNKNOWN && action != ACTION_REDRAW &&
             action != ACTION_STD_OK && action != ACTION_STD_CANCEL &&
-            !(top_settings && action == ACTION_STD_MENU))
+            !(settings_to_home && action == ACTION_STD_MENU))
             ui_scene_cancel(scene);
+        /* In the stock tree Menu goes back one level, as stock's does */
+        if (action == ACTION_STD_MENU && start_menu == fruit_menu_root())
+            action = ACTION_STD_CANCEL;
         if (action == ACTION_STD_QUICKSCREEN)
         {
             if (global_settings.shortcuts_replaces_qs ||
@@ -1054,7 +1376,7 @@ int do_menu(const struct menu_item_ex *start_menu, int *start_selected,
             if (menu != &root_menu_)
             {
                 ret = GO_TO_ROOT;
-                if (top_settings)
+                if (settings_to_home)
                     scene_handoff = ui_scene_capture(scene, menu, peer, false);
             }
             else
@@ -1100,7 +1422,7 @@ int do_menu(const struct menu_item_ex *start_menu, int *start_selected,
                 /* new menu, so reload the callback */
                 get_menu_callback(menu, &menu_callback);
             }
-            else if (menu != &root_menu_)
+            else if (menu != &root_menu_ && menu != fruit_menu_root())
             {
                 ret = GO_TO_PREVIOUS;
                 done = true;
@@ -1194,7 +1516,8 @@ int do_menu(const struct menu_item_ex *start_menu, int *start_selected,
                 case MT_SETTING:
                 case MT_SETTING_W_TEXT:
                 {
-                    do_setting_from_menu(temp, vps);
+                    if (!fruit_menu_step(temp))
+                        do_setting_from_menu(temp, vps);
                     init_menu_lists(menu, &lists, selected, false, vps, buf, sizeof buf);
                     redraw_lists = true;
 

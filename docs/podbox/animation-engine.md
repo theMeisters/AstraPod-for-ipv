@@ -30,7 +30,7 @@ FU85 阶段 0 建议方案 A。用户随后选择逐步迁移到方案 B，同�
 | 皮肤列表和标题。[`list_skinned.c:428`](../../apps-ipod/widgets/list_skinned.c#L428)、[`list_skinned.c:506`](../../apps-ipod/widgets/list_skinned.c#L506)、[`list_render.c:400`](../../apps-ipod/widgets/list_render.c#L400)、[`lcd-scroll.c:155`](../../firmware/drivers/lcd-scroll.c#L155)、[`lcd-scroll.c:186`](../../firmware/drivers/lcd-scroll.c#L186) | `%Lb` 逐行或逐格重绘 `%Vl`，使用离散选中状态。底层文字横向跑马灯使用独立线程、配置步长与延时，按滚动速度线性推进，只刷新文本矩形。标题和选中长文本分别持有视口。手动横移在 `list.c:826` 附近直接调整偏移。 |
 | 歌词焦点、逐词与进度。[`lyrics_motion.c:4`](../../apps-ipod/viewers/lyric_viewer/lyrics_motion.c#L4)、[`lyrics_motion.c:58`](../../apps-ipod/viewers/lyric_viewer/lyrics_motion.c#L58)、[`lyric_viewer.c:774`](../../apps-ipod/viewers/lyric_viewer/lyric_viewer.c#L774)、[`lyric_viewer.c:1303`](../../apps-ipod/viewers/lyric_viewer/lyric_viewer.c#L1303) | 用 `current_tick`、立方减速和 15.6 f 重定向焦点。歌词、逐词高亮和进度条使用播放时钟。缓存遮罩与背景，合并变化行，稳态按下一个字符/进度像素、换行或检查期限唤醒。名义 30 fps。FU65 历史 SDL 完整对照 32–33 fps。 |
 | WPS 与歌词的页面切换及换曲。[`lyric_viewer.c:812`](../../apps-ipod/viewers/lyric_viewer/lyric_viewer.c#L812)、[`lyric_viewer.c:856`](../../apps-ipod/viewers/lyric_viewer/lyric_viewer.c#L856)、[`lyric_viewer.c:888`](../../apps-ipod/viewers/lyric_viewer/lyric_viewer.c#L888)、[`lyric_viewer.c:1093`](../../apps-ipod/viewers/lyric_viewer/lyric_viewer.c#L1093)、[`lyric_viewer.c:1456`](../../apps-ipod/viewers/lyric_viewer/lyric_viewer.c#L1456)、[`wps.c:948`](../../apps-ipod/screens/playback/wps.c#L948) | 13.2 f 入场用快照、24 px 位移和透明度。入场和无快照的旧曲淡出存在 `lv_sleep_frame`。换曲按 6/12 f 插值并绘像素。退出保留最后一张歌词画面，交给 WPS 恢复皮肤并提交完整目标。当前出口是交接边界。 |
-| Cover Flow，含本地、远程、随机转动。[`carousel.c:447`](../../apps-ipod/screens/covers/carousel.c#L447)、[`carousel.c:2394`](../../apps-ipod/screens/covers/carousel.c#L2394)、[`carousel.c:3423`](../../apps-ipod/screens/covers/carousel.c#L3423)、[`carousel.c:3909`](../../apps-ipod/screens/covers/carousel.c#L3909)、[`carousel.c:4734`](../../apps-ipod/screens/covers/carousel.c#L4734)、[`carousel.c:4828`](../../apps-ipod/screens/covers/carousel.c#L4828)、[`carousel.c:4946`](../../apps-ipod/screens/covers/carousel.c#L4946) | 点击轮改变目标。运动用 `USEC_TIMER`、有界子步、速度曲线、摆角和定点透明度。相邻封面有立体纹理光栅和遮挡，快速姿态走平面快路。绘封面、字幕和皮肤，首帧全刷，后续按脏矩形或条带刷。6G 名义 30 fps。FU82 另一分支 SDL 五组记录 32.49–33.13 fps。载入线程 `sleep(HZ/5)` 属于预取等待。错误页的 `get_action` 和 120 f `sleep` 是提示。 |
+| Cover Flow，含本地、远程、随机转动。[`carousel.c:447`](../../apps-ipod/screens/covers/carousel.c#L447)、[`carousel.c:2394`](../../apps-ipod/screens/covers/carousel.c#L2394)、[`carousel.c:3423`](../../apps-ipod/screens/covers/carousel.c#L3423)、[`carousel.c:3909`](../../apps-ipod/screens/covers/carousel.c#L3909)、[`carousel.c:4734`](../../apps-ipod/screens/covers/carousel.c#L4734)、[`carousel.c:4828`](../../apps-ipod/screens/covers/carousel.c#L4828)、[`carousel.c:4946`](../../apps-ipod/screens/covers/carousel.c#L4946) | 每次点击轮都把目标移动一张。3D 视图用两个位置追随目标：排列位置的速度为 0.5 + 4.6·d 张/秒，转角位置的速度为 0.5 + 8·d 张/秒，d 为剩余距离，超过 4 张不再加速，两者都不越过目标。转角先于平移。Flat 视图按滚轮节奏匀速翻页。相邻封面有立体纹理光栅和遮挡。绘封面、字幕和皮肤，首帧全刷，后续按脏矩形或条带刷。6G 名义 30 fps。FU82 另一分支 SDL 五组记录 32.49–33.13 fps。载入线程 `sleep(HZ/5)` 属于预取等待。错误页的 `get_action` 和 120 f `sleep` 是提示。 |
 | 接力面板，基准。[`handoff_sheet.c:96`](../../apps-ipod/screens/playback/handoff_sheet.c#L96)、[`handoff_sheet.c:225`](../../apps-ipod/screens/playback/handoff_sheet.c#L225)、[`handoff_sheet.c:253`](../../apps-ipod/screens/playback/handoff_sheet.c#L253)、[`wps.c:884`](../../apps-ipod/screens/playback/wps.c#L884) | 7.2 f 线性按钮焦点及准备态淡入。活跃轮询为 1.2 f，其他状态约 6 f。远程 WPS 用 12 条隔行带分四次揭幕，轮间睡 2.4 f。接力协议中的预同步及播放音量淡入另用业务时钟。 |
 | 接力面板，FU83 只读快照。[`handoff_sheet.c:190`](../../../podbox.wt-presync/apps-ipod/screens/playback/handoff_sheet.c#L190)、[`handoff_sheet.c:232`](../../../podbox.wt-presync/apps-ipod/screens/playback/handoff_sheet.c#L232)、[`handoff_sheet.c:302`](../../../podbox.wt-presync/apps-ipod/screens/playback/handoff_sheet.c#L302) | 读取时文件对象为 `1cf3e8b0bdafe16f3d7c09283e15acd9bdec6c2a`。入场 12 f 立方减速，退场 9.6 f 立方加速。固定两张全屏位图，脏时重绘卡片，逐帧复制底部变化条带。入场按 3 tick 或剩余时间轮询 `get_action`，再调用 `advance`。稳定后，准备进度线性扫过底部两行。入场和退出临时升频。退出 313–319 行仍是睡眠循环。若转换到共享调度，系统事件和输入在退出期间也必须获得处理。 |
 | WPS 动态标签和皮肤。[`skin_display.c:284`](../../apps-ipod/skin/skin_display.c#L284)、[`skin_display.c:390`](../../apps-ipod/skin/skin_display.c#L390)、[`skin_display.c:1121`](../../apps-ipod/skin/skin_display.c#L1121)、[`skin_render.c:310`](../../apps-ipod/skin/skin_render.c#L310)、[`skin_render.c:1366`](../../apps-ipod/skin/skin_render.c#L1366)、[`skin_tokens.c:607`](../../apps-ipod/skin/skin_tokens.c#L607) | 子行轮换、显示/隐藏期限和近期输入标签使用 tick。文本框按自身速度和像素步长。进度条跟随播放，峰值有保持与衰减，频谱由音频数值驱动，本地 `SPECTRUM_FPS` 为 10 Hz，远程为 25 Hz。按皮肤刷新类型重画并提交脏区。WPS 快轮询可执行 `sleep(0)` 让出至下一 tick。这些节拍由音频和皮肤状态决定。 |
@@ -100,11 +100,11 @@ int ui_scene_timeout(const struct ui_scene *scene, int timeout);
 void ui_scene_cancel(struct ui_scene *scene);
 ```
 
-`ui_clock_frame` 将无符号 `USEC_TIMER` 差值转换为 60 Hz 整数帧。晚帧直接采样当前位置。`ui_clock_timeout` 只在等待边界转换为内核 tick。调用者可以在帧间继续读取输入。`ui_scene_capture` 失败时，调用者用原绘制路径显示稳定目标。逻辑页维护其常规帧缓冲；过渡时场景从保留快照合成到独立输出。取消会归还 LCD 并提交逻辑页。后续原生控件可以使用同一时钟管理自身的可动画属性。
+`ui_clock_frame` 将无符号 `USEC_TIMER` 差值转换为面板刷新周期的整数帧。动画按 60 fps 编写，每次面板刷新推进一帧（iPod Classic 上约 67 Hz），因此实际播放比名义时长快约 10%。一帧无法在一个刷新周期内完成的循环改为每两次刷新呈现一次，每次推进两帧，速度不变。Cover Flow 的 3D 追随不用 60 fps 编写单位：每次刷新按测得的刷新周期推进实际时间，因此速度与面板刷新率无关，不会快约 10%。晚帧直接采样当前位置。`ui_clock_timeout` 只在等待边界转换为内核 tick。调用者可以在帧间继续读取输入。`ui_scene_capture` 失败时，调用者用原绘制路径显示稳定目标。逻辑页维护其常规帧缓冲；过渡时场景从保留快照合成到独立输出。取消会归还 LCD 并提交逻辑页。后续原生控件可以使用同一时钟管理自身的可动画属性。
 
 ### 调度与输入
 
-1. 从 `USEC_TIMER` 的无符号差值取 60 Hz 帧坐标。动作队列等待到下一帧边界，晚到时只绘制最新采样。
+1. 从 `USEC_TIMER` 的无符号差值取刷新周期帧坐标。动作队列等待到下一帧边界，晚到时只绘制最新采样。
 2. 进入为 12 f 立方减速，返回为 10 f 立方加速。全屏横向合成把像素边界对齐到 2 px。使用同一时间线测量帧间距和输入延迟。测试 32 位回绕、长时间挂起、整除与边界。
 3. 在 `get_action` 和 `get_custom_action` 共享的等待边界只缩短超时，保留已有短超时、`TIMEOUT_NOBLOCK` 与无限等待语义。驱动、按键组合、音量、USB consent、handoff 和屏幕快捷键继续在原位置派发。同步弹窗或系统接管之前先取消动画并归还目标所有权。合成回调不调用 `get_action`。
 4. `get_action` 返回后，页面先处理输入或系统事件，再在帧到期时绘制。把过期的零超时与有效按钮同时出现列入测试。没有待绘动画时，动画引擎保持原等待和 LCD 更新次数。旧状态栏、语音、频谱及传输唤醒依旧按各自契约。高频轮事件时合并显示工作，语义事件仍按顺序进入动作循环。
@@ -147,7 +147,7 @@ void ui_scene_cancel(struct ui_scene *scene);
 - 确定性时钟测试用注入的内核 tick 和 `USEC_TIMER` 值。覆盖 1.8/2.4 f 与 0.6/1.2 f 的内核等待间距、跳帧、关闭时零额外唤醒、插值两端、奇像素对齐、坐标裁剪、32 位回绕、重复转向、速度保持及快轮跳行。验证到期后只用当前时间一次，精确落在终点。
 - 注入内存不足、碎片、handle 移动、取消、滚动中的栈对象退出。每个分支检查 pin/handle 平衡。验证回调重入、`skin_hold_scrolling` 与 flush 计数、画面所有者代际、USB 连接前后和 backing store 释放顺序。用 ARM map 比较分配段及栈峰值。
 - SDL 帧序列比较入口、退出、反向、快速三级导航、首帧 SELECT、连续 wheel、主题切换、WPS ↔ 歌词、远程快切、Cover Flow 专用返回、模拟 USB 和 dock 中断。按帧比较位置方向、单合成提交、脏区字节、最终 RGB565 像素、旧页面串帧和卡住的焦点。保持模拟 peer、临时存储及私有运行目录。
-- 后续获准的实机阶段在 6G 两类命令集和 5G 记录整屏 LCD 申请、上次 DMA 等待、CPU 合成、DMA 完成、实际扫描、输入到可见帧的 p50/p95/最大值、掉帧、音频 PCM 空洞、USB ACK 延迟和功耗。覆盖高采样率 ALAC、低内存、复合视频、背光唤醒、USB storage/DAC 的角色切换及 dock/HerdRemote 突发。30 fps 是目标门槛。统一时间线固定为 60 Hz。可见帧率依实际提交能力确定。
+- 后续获准的实机阶段在 6G 两类命令集和 5G 记录整屏 LCD 申请、上次 DMA 等待、CPU 合成、DMA 完成、实际扫描、输入到可见帧的 p50/p95/最大值、掉帧、音频 PCM 空洞、USB ACK 延迟和功耗。覆盖高采样率 ALAC、低内存、复合视频、背光唤醒、USB storage/DAC 的角色切换及 dock/HerdRemote 突发。30 fps 是目标门槛。统一时间线跟随面板刷新。可见帧率依实际提交能力确定。
 
 ## 原生界面迁移与后续动效
 
@@ -163,4 +163,4 @@ void ui_scene_cancel(struct ui_scene *scene);
 
 ### 为 Motion v2 保留的接口
 
-位置、偏移、宽高、透明度、亮度、裁剪、滚动偏移和选择位置都使用同一种属性和曲线接口。每条活动轨道由页面控制器持有。采样使用共享 60 Hz 时间线，重新定向先计算当前属性值。晚帧只呈现当前采样。页面退出前取消轨道，并把未完成的输入交给当前拥有者。滚动视图的逐帧回调可以提供惯性、限幅和弹回。现阶段该回调与导航通知定义了接入点。Motion v2 的参数和覆盖在旧主题引擎退役后接入。
+位置、偏移、宽高、透明度、亮度、裁剪、滚动偏移和选择位置都使用同一种属性和曲线接口。每条活动轨道由页面控制器持有。采样使用共享的刷新时间线，重新定向先计算当前属性值。晚帧只呈现当前采样。页面退出前取消轨道，并把未完成的输入交给当前拥有者。滚动视图的逐帧回调可以提供惯性、限幅和弹回。现阶段该回调与导航通知定义了接入点。Motion v2 的参数和覆盖在旧主题引擎退役后接入。

@@ -2,6 +2,8 @@
 #include "metadata/album_blur.h"
 #include "config.h"
 #include "carousel.h"
+#include "album_covers.h"
+#include "panel_perf.h"
 #include "core_alloc.h"
 #include "screens/playback/quick_screen.h"
 #include "screens/playback/cider.h"
@@ -16,6 +18,7 @@
 #include "lang.h"
 #include "kernel.h"
 #include "system/shutdown.h"
+#include "system/hash.h"
 #include "string-extra.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -23,9 +26,11 @@
 static int resume_index, previous_center;
 static int travel = 1;
 static bool flicking;
-static long moved_at;
+static int first_track_album = -1;
+static long first_track_deadline;
+static struct panel_request first_track_request;
+static long moved_at, prefetch_at;
 static unsigned int revision;
-static struct cider_row row_ahead;
 static fb_data *surface;
 _Static_assert(sizeof *surface == sizeof(uint16_t), "Remote RGB565 art");
 
@@ -52,9 +57,11 @@ static int jump(void)
 static void initial(const char *file)
 {
     (void)file;
+    first_track_album = -1;
     set_current_slide(MAX(0, MIN(count() - 1, resume_index)));
     previous_center = center_index;
     moved_at = current_tick - HZ;
+    prefetch_at = current_tick;
     flicking = false;
 }
 
@@ -70,6 +77,19 @@ static bool remember(int index)
     snprintf(global_status.cover_remote_id, sizeof(global_status.cover_remote_id), "%s", row.id);
     return true;
 }
+static bool album_key(int index, struct carousel_album_key *key)
+{
+    struct cider_row row;
+    if (!cider_page_row(index, &row))
+        return false;
+    memset(key, 0, sizeof(*key));
+    key->remote = true;
+    strlcpy(key->title, row.title, sizeof(key->title));
+    strlcpy(key->artist, row.subtitle, sizeof(key->artist));
+    strlcpy(key->art, row.art, sizeof(key->art));
+    return true;
+}
+
 static bool legacy_panel_labels(const char *route)
 {
     if (strncmp(route, "album/t", 7) || strlen(route + 7) != 24)
@@ -100,6 +120,7 @@ static bool panel_request(int index, struct panel_request *request)
     }
     strlcpy(request->route, album.route, sizeof(request->route));
     request->key = panel_cache_identity(cider_remote_name(), album.id, request->route);
+    request->artwork = panel_cache_identity(album.art, "", "");
     return true;
 }
 
@@ -120,19 +141,63 @@ static int panel_play(int index, int track, const struct panel_request *request,
     return cider_play_in(row->route, request->route, track)
         ? CAROUSEL_PLAY_PENDING : CAROUSEL_MENU_STAY;
 }
-static bool art(int index, struct bitmap *bitmap)
+
+/* A remote album can use an opaque route. Ask its first track to play in
+ * that album's context, just like selecting row zero in the open panel. */
+static int play_album(int index)
 {
-    struct cider_row row;
-    if (!cider_page_peek(index, &row))
+    memset(&first_track_request, 0, sizeof(first_track_request));
+    first_track_request.locale = fnv1a_str(global_settings.lang_file);
+    if (!panel_request(index, &first_track_request))
+        return CAROUSEL_MENU_STAY;
+    first_track_album = index;
+    first_track_deadline = current_tick + 6 * HZ;
+    panel_cache_window(&first_track_request, 1);
+    return CAROUSEL_PLAY_PENDING;
+}
+
+static int play_status(void)
+{
+    if (first_track_album < 0)
+        return cider_play_status();
+    if (!cider_available() || cider_panel_revision() != first_track_request.revision ||
+        TIME_AFTER(current_tick, first_track_deadline))
+    {
+        first_track_album = -1;
+        return -1;
+    }
+    const struct panel_cached *page = panel_cache_acquire(&first_track_request, 0);
+    if (!page)
+    {
+        panel_cache_pump();
+        return 0;
+    }
+    const struct panel_cache_row *row = panel_cache_row(page, 0);
+    int result = row ? panel_play(first_track_album, 0, &first_track_request, row)
+                     : CAROUSEL_MENU_STAY;
+    panel_cache_release(page);
+    first_track_album = -1;
+    return result == CAROUSEL_PLAY_PENDING ? 0 : -1;
+}
+
+static unsigned int cover_version(const struct cider_row *row, unsigned int quality)
+{
+    return (fnv1a_str(*row->art ? row->art : row->id) << 2) | quality;
+}
+
+static bool art(int index, struct bitmap *bitmap, unsigned int *version)
+{
+    struct cider_row row = {0};
+    bool known = cider_page_peek(index, &row);
+    if (!known && abs(index - center_index) > ALBUM_COVERS_NUM_SLIDES)
         return false;
     int dim = CIDER_COVER_DIM;
-    if (!cider_copy_art(row.art, "M", surface, CIDER_COVER_SCRATCH_BYTES))
+    unsigned int quality = 3;
+    if (!known || !cider_copy_art(row.art, "M", surface, CIDER_COVER_SCRATCH_BYTES))
     {
-        /* A stored final tier must never be replaced with a blurred XS.
-         * read-ahead owns its disk request; keep the native slide pending. */
-        if (cider_art_local(row.art, "M")) return false;
-        if (cider_copy_art(row.art, "XS", surface, 32 * 32 * sizeof(*surface)))
+        if (known && cider_copy_cover_preview(row.art, (uint16_t *)surface))
         {
+            quality = 2;
             /* Convert rows to columns in place before expanding. In column
              * order every source index is at or below its destination. */
             for (int x = 1; x < 32; x++)
@@ -142,18 +207,29 @@ static bool art(int index, struct bitmap *bitmap)
                     surface[x * 32 + y] = surface[y * 32 + x];
                     surface[y * 32 + x] = pixel;
                 }
-            for (int x = dim - 1; x >= 0; x--)
-                for (int y = dim - 1; y >= 0; y--)
-                    surface[x * dim + y] = surface[(x / 4) * 32 + y / 4];
+            if (global_settings.album_covers_view_mode == CAROUSEL_VIEW_FLAT)
+                for (int x = dim - 1; x >= 0; x--)
+                    for (int y = dim - 1; y >= 0; y--)
+                        surface[x * dim + y] = surface[(x / 4) * 32 + y / 4];
+            else
+                dim = 32;
         }
         else
         {
-            fb_data color =
-                LCD_RGBPACK(row.bg >> 16, (row.bg >> 8) & 255, row.bg & 255);
+            quality = 1;
+            /* A page has no palette until its artwork arrives on some
+             * providers. Keep the card visible during the fetch. */
+            uint32_t rgb = row.bg ? row.bg : 0x383838;
+            fb_data color = LCD_RGBPACK(rgb >> 16, (rgb >> 8) & 255, rgb & 255);
+            if (!color)
+                color = LCD_RGBPACK(56, 56, 56);
             for (int i = 0; i < dim * dim; i++)
                 surface[i] = color;
         }
     }
+    *version = known ? cover_version(&row, quality) : 0;
+    if (quality == 3)
+        panel_perf_record(PP_ART_RAM, 0, *version >> 2, CS_M);
     bitmap->width = bitmap->height = dim;
     bitmap->format = FORMAT_NATIVE;
     bitmap->data = (unsigned char *)surface;
@@ -161,7 +237,12 @@ static bool art(int index, struct bitmap *bitmap)
 }
 static void tick(void)
 {
-    if (center_index != previous_center)
+    unsigned next = cider_art_revision();
+    bool moved = center_index != previous_center;
+    if (!moved && next == revision && TIME_BEFORE(current_tick, prefetch_at))
+        return;
+    prefetch_at = current_tick + MAX(1, HZ / 20);
+    if (moved)
     {
         long elapsed = current_tick - moved_at;
         int distance = center_index - previous_center;
@@ -172,75 +253,88 @@ static void tick(void)
     }
     else if (!TIME_BEFORE(current_tick, moved_at + HZ / 3))
         flicking = false;
-    bool fast = flicking;
-    int window[9];
+    enum { INNER = 4, NEAR = ALBUM_COVERS_NUM_SLIDES, REACH = NEAR + CIDER_COVER_LEAD,
+           WINDOW = 2 * NEAR + 1 + CIDER_COVER_LEAD };
+    int window[WINDOW];
     int n = cider_window(center_index, travel, window);
-    const char *visible[9];
-    char visible_keys[9][65];
-    unsigned int visible_count = 0;
-    bool page_needed = false;
+    int inner = n;
+    for (int d = INNER + 1; d <= NEAR; d++)
+    {
+        window[n++] = center_index + travel * d;
+        window[n++] = center_index - travel * d;
+    }
+    for (int d = NEAR + 1; d <= REACH; d++)
+        window[n++] = center_index + travel * d;
+
+    static char keys[WINDOW][65];
+    const char *ahead[WINDOW], *warm[7];
+    int offsets[WINDOW];
+    bool host_miss[WINDOW] = {0};
+    unsigned total = 0, visible = 0, nwarm = 0;
+    int demand = -1;
+    int albums = count();
     for (int i = 0; i < n; i++)
     {
-        struct cider_row row;
-        if (window[i] >= count())
+        int at = window[i];
+        if (at < 0 || at >= albums)
             continue;
-        /* The center and the first visible miss drive paging. The slide
-         * loader and read-ahead inspect whatever is already cached. */
-        bool have = i ? cider_page_peek(window[i], &row)
-                      : cider_page_row(window[i], &row);
-        if (i && !have && !page_needed)
-            have = cider_page_row(window[i], &row);
-        if (!have)
+        struct cider_row row;
+        if (!cider_page_peek(at, &row))
         {
-            page_needed = true;
+            if (demand < 0)
+                demand = at;
             continue;
         }
-        snprintf(visible_keys[visible_count], sizeof visible_keys[0], "%s",
-                 row.art);
-        visible[visible_count] = visible_keys[visible_count];
-        visible_count++;
+        if (strlen(row.art) != 64)
+            continue;
+        memcpy(keys[total], row.art, sizeof keys[0]);
+        ahead[total] = keys[total];
+        offsets[total] = (at - center_index) * travel;
+        total++;
+        visible += i < inner;
     }
-    if (visible_count)
+    if (demand >= 0)
     {
-        cider_warm_art(visible, MIN(visible_count, 7), "M");
-        cider_retain_art(visible, visible_count, "M");
+        struct cider_row row;
+        cider_page_row(demand, &row);
     }
-    /* Six M records fit ahead of nine visible covers in the art arena.
-     * The measured read bound sizes the window; the benchmark reports the
-     * throughput limit independently of this latency window. */
-    static char ahead_keys[16][65];
-    const char *ahead[16];
-    unsigned int nahead = 0;
-    for (unsigned int i = 0; i < visible_count; i++)
+
+    /* Full covers share the same arena as the artwork for Now Playing.
+     * Use the disk worker's budget for M and keep a small XS lead beyond it. */
+    unsigned full = MIN(total, visible + cider_read_ahead_count(61, visible));
+    cider_cover_read_ahead(ahead, total, full);
+    bool requested = false, preview_needed = false;
+    unsigned order[WINDOW], ordered = 0;
+    for (unsigned i = 0; i < total; i++)
+        if (offsets[i] >= 0)
+            order[ordered++] = i;
+    for (unsigned i = 0; i < total; i++)
+        if (offsets[i] < 0)
+            order[ordered++] = i;
+    for (unsigned pos = 0; pos < ordered; pos++)
     {
-        snprintf(ahead_keys[nahead], sizeof ahead_keys[0], "%s", visible[i]);
-        ahead[nahead] = ahead_keys[nahead]; nahead++;
+        unsigned i = order[pos];
+        const char *key = ahead[i];
+        if (cider_has_art(key, "M"))
+            continue;
+        bool local = cider_art_local(key, "M");
+        host_miss[i] = !local;
+        if (!local && !cider_cover_preview_local(key))
+        {
+            preview_needed = true;
+            if (!requested)
+                requested = cider_prefetch_art(key, "XS");
+        }
+        if (!local && nwarm < ARRAYLEN(warm))
+            warm[nwarm++] = key;
     }
-    unsigned int extra = cider_read_ahead_count(61, visible_count);
-    for (unsigned int i = 0; i < extra && nahead < ARRAYLEN(ahead); i++)
-    {
-        int at = center_index + travel * (5 + i);
-        if (at < 0 || at >= count() || !cider_page_peek(at, &row_ahead)) continue;
-        snprintf(ahead_keys[nahead], sizeof ahead_keys[0], "%s", row_ahead.art);
-        ahead[nahead] = ahead_keys[nahead]; nahead++;
-    }
-    cider_read_ahead(ahead, nahead, "M");
-    const char *xs[5];
-    unsigned int missing = 0;
-    bool full_requested = false;
-    for (unsigned int i = 0; i < nahead; i++)
-    {
-        const char *art_key = ahead[i];
-        if (cider_has_art(art_key, "M")) continue;
-        if (missing < ARRAYLEN(xs) && !cider_art_local(art_key, "M") &&
-            !cider_has_art(art_key, "XS"))
-            xs[missing++] = art_key;
-        if (!full_requested && i < visible_count && (!fast || !i))
-            full_requested = cider_prefetch_art(art_key, "M");
-    }
-    if (missing)
-        cider_request_xs(xs, missing);
-    unsigned int next = cider_art_revision();
+    /* Keep one foreground request alive across wheel steps. Short XS
+     * transfers fill holes before any 32 KiB medium image uses the link. */
+    if (!requested && !preview_needed && !flicking)
+        for (unsigned i = 0; i < full; i++)
+            if (host_miss[i] && cider_prefetch_art(ahead[i], "M"))
+                break;
+    cider_warm_art(warm, nwarm, "XS");
     if (revision != next)
     {
         revision = next;
@@ -260,7 +354,7 @@ static bool caption_at(int index, struct carousel_album_header *text)
 static void text(void)
 {
     struct cider_row row;
-    if (!cider_page_row(center_index, &row))
+    if (!cider_page_row(carousel_caption_index(), &row))
     {
         snprintf(row.title, sizeof row.title, "...");
         row.subtitle[0] = 0;
@@ -273,14 +367,10 @@ static unsigned int version(int index)
     struct cider_row row;
     if (!cider_page_peek(index, &row))
         return 0;
-    uint32_t hash = 2166136261u;
-    for (const char *p = row.id; *p; p++)
-        hash = (hash ^ (unsigned char)*p) * 16777619u;
-    for (const char *p = row.art; *p; p++)
-        hash = (hash ^ (unsigned char)*p) * 16777619u;
-    return (hash << 2) | (cider_has_art(row.art, "M") ? 3
-                          : cider_has_art(row.art, "XS") ? 2
-                                                         : 1);
+    unsigned int quality = cider_has_art(row.art, "M") ? 3 :
+                           cider_has_art(row.art, "XS") || cider_has_art(row.art, "S") ||
+                           cider_has_art(row.art, "L") ? 2 : 1;
+    return cover_version(&row, quality);
 }
 static const struct carousel_model model = {
     .build_index = build,
@@ -299,9 +389,11 @@ static const struct carousel_model model = {
     .blur_source = blur_source,
     .tick = tick,
     .panel_request = panel_request,
+    .play_album = play_album,
     .panel_play = panel_play,
-    .panel_play_status = cider_play_status,
+    .panel_play_status = play_status,
     .remember = remember,
+    .album_key = album_key,
 };
 
 static int wait_for_library(void)
@@ -389,13 +481,16 @@ int cider_covers(void)
         return GO_TO_PREVIOUS;
     }
     surface = core_get_data_pinned(scratch);
+    cider_cancel_art();
     revision = cider_art_revision();
     /* carousel_run joins the loader before it returns. Until then the handle
      * stays pinned across cache mutex waits and slide-buffer allocations. */
+    panel_perf_art_session(true);
     int ret = carousel_run(&model, NULL);
     surface = NULL;
     core_unpin(scratch);
     core_free(scratch);
     cider_cancel_art();
+    panel_perf_art_session(false);
     return ret == CAROUSEL_REMOTE_RETURN ? CIDER_COVERS_REMOTE_RETURN : ret;
 }

@@ -50,11 +50,13 @@ fork's USB work; the `tools/` changes are this fork's.
 | `powermgmt.c`, `export/powermgmt.h` | New `get_sleep_timer_duration()`, the length the running timer last started from | `%bsp` is a percentage of the timer's own length, which only the firmware still has after a keypress restart. |
 | `SOURCES` | `mikey-6g.c` wrapped in `#ifdef HAVE_MIKEY_REMOTE` | So the inline remote can be switched off with one line in `export/config.h`. |
 | `export/font.h` | `MAXUSERFONTS` 12 → 16 | Screens that load their own fonts share the slots with the theme. |
+| `font.c`, `font_pbf.c`, `export/font.h`, `include/font_pbf.h`, `font_pbf_speculative.h` (new) | Idle pages queue cancellable, lower-priority glyph batches. Speculative glyphs use a separate cache and enter the ordinary cache when drawn. | Child pages can show text when their push animation starts, while the visible page keeps its glyphs. |
 | `export/config.h` | `HAVE_MULTIMEDIA_KEYS` gated on `USB_ENABLE_IAP \|\| HAVE_MIKEY_REMOTE`, outside the `HAVE_USBSTACK` block | The 6G's inline remote produces the same key codes as USB iAP, without USB. |
 | `export/rbpaths.h` | New `DEFAULTCONFIGFILE`, `.rockbox/default-config.cfg` | The shipped first-boot config, read only when no `config.cfg` exists, so an install never resets the player's settings. |
 | `drivers/lcd-16bit-common.c`, `export/lcd.h` | New `lcd_blendrect()` and `LCD_BLEND_OPAQUE` | The skin engine's `%dr` opacity. Only useful drawn into the backdrop buffer. |
 | `drivers/lcd-color-common.c`, `export/lcd.h` | New `lcd_alpha_bitmap_part_img()`; `lcd.h` declares it and `lcd_alpha_bitmap_part()` | Draws an image through an alpha mask, for rounded corners on `%dr`, `%Cl` and `%La`. |
 | `drivers/lcd-16bit-common.c` | `lcd_alpha_bitmap_part_mix()`'s `DRMODE_FG` case skips fully transparent pixels | Every anti-aliased glyph gets cheaper. The local must not be named `alpha`, which `READ_ALPHA()` uses. |
+| `drivers/lcd-16bit-common.c`, `drivers/lcd-glyph8.c` (new), `export/font.h` | `lcd_font_glyph()` hands a PBF glyph with 8-bit coverage to `lcd-glyph8.c`, which blends at 8 bits per channel and truncates once to RGB565; new `lcd_set_glyph_palette()`; new `lcd_set_glyph_layer()` widens the RGB565 destination with zero low bits, as the LCD's layer blend does | Classic draws the stock firmware's Helvetica coverage unquantised, as the stock firmware does, and blend Now Playing text over the cover as its LCD layers do. |
 | `drivers/rtc/rtc_pcf50605.c` | Alarm code wrapped in `#ifdef HAVE_RTC_ALARM` | The 5G undefines it, and this was the one RTC driver without the guard. |
 | `export/system.h`, `target/arm/pp/debug-pp.c` | New `dbg_hw_info_lines()` for `IPOD_6G` and `IPOD_VIDEO`; `debug-pp.c`'s `dbg_hw_info()` becomes it | Hardware info as a themed list. `debug-pp.c` is shared by every PP target, and the others now have no `dbg_hw_info()`. |
 | `common/dircache.c`, `include/dircache.h` | New `dircache_is_ready()`, `dircache_foreach_name()`, `dircache_get_index_path()` | Whole-player search from the cache. The sweep takes the filesystem lock as **reader**, so audio buffering is not held off, and `dircache_is_ready()` reads unlocked so it does not wait out a scan. `dircache_get_index_path()` returns -1 for an out-of-range or freed index, which a caller holding one across a rebuild can have. |
@@ -83,12 +85,22 @@ fork's USB work; the `tools/` changes are this fork's.
 
 The player as a disk, a keyboard, a sound card or an iAP accessory's host.
 
+### Accessory shuffle
+
+| File | What changed | Why |
+|---|---|---|
+| `usbstack/iap/shuffle_mode.h` (new), `usbstack/iap/platform.c`, `usbstack/iap/platform.h`, `usbstack/iap/notification.c` | Read and set all three shuffle modes through the application queue and report their full wire values. | USB iAP can use album shuffle and its notifications describe the selected mode. |
+| `usbstack/iap/libiap/iap.c` | Pass Albums through both set commands and include it when cycling. Lingo 4 accepts the one-byte form of SetShuffle. | The accessory protocol has three modes and an optional second byte. |
+| `usbstack/usb_iap2_control.c` | Use the full shuffle mode in Now Playing updates and in their change detector. | The car can distinguish Tracks and Albums. Its Random Play button cycles the three modes on the library worker. |
+
 ### PodLink
 
 | File | What changed | Why |
 |---|---|---|
 | `usbstack/usb_serial.c` | Default PodLink IN to two 16 KiB DMA buffers on boot and reconfiguration | Higher transfer rate with less CPU time per MiB. |
 | `usbstack/usb_core.c`, `SOURCES`, `usbstack/podlink_shell_settings.c` (new), `export/podlink-shell-settings.h` (new) | Route PodLink Shell settings requests to a dedicated EP0 handler. It queues UI work and serves paged replies. | The settings CLI shares the cable with the CDC client. |
+| `usbstack/usb_core.c`, `export/podlink-shell-lcd.h` (new) | Route LCD timing, sync, UI pacing and diagnostic requests to the app-layer Shell handler. | Run and check LCD experiments from the host. |
+| `usbstack/usb_core.c`, `export/podlink-shell-playback.h` (new) | Route playback diagnostic requests to the app-layer Shell handler. | Playback control and status share the USB connection with CDC. |
 | `usbstack/usb_core.c`, `export/sm1-test-control.h` | Add PodLink Shell recording commands and a capture status reply | Start, stop and retrieve a WAV from the host over PodLink. |
 
 ### Host presence
@@ -231,6 +243,8 @@ no VBUS.
 
 | File | What changed | Why |
 | --- | --- | --- |
+| `target/arm/ipod/button-clickwheel-detent.inc` (new), `target/arm/ipod/button-clickwheel.c`, `export/button.h` | `wheel_set_detent_mode()` enables detent counting in native 6G firmware. The driver includes the implementation and lets `wheel_handle_detents()` handle the wheel sample while the mode and wheel events are enabled. | Cover Flow uses the physical step count without wheel acceleration. |
+| `target/arm/s5l8702/ipod6g/powermgmt-6g.c`, `battery-curve-6g.h` | The default charge and discharge tables sample the original iPod battery curve between 3569 and 4011 mV. | The status bar starts at the original iPod's full threshold. The app layer can scale the two tables to the battery's measured full voltages. |
 | `target/arm/s5l8702/ipod6g/storage_ata-6g.c` | SSD storage mode, ~150 lines: clock-gate instead of `STANDBY IMMEDIATE`, deep sleep once the backlight is off, 10 s or more after the clock-gate sleep, eager wake on `ata_spin()` and `Q_STORAGE_PRE_WAKE`, no HDD power/noise features, ranged cache maintenance, auto-detection in `ata_init()`; any power-down, hard reset or `ata_init()` forces the next power-up to be a full init (`ata_needs_full_init`), so the clock-ungate fast path runs only after a clock-gate sleep | Flash mods are common on this player, and upstream treats every device as a spinning disk. `ata_init()` runs again when USB ends, after the storage tick may have cut the drive's power behind a clock gate. |
 | `target/arm/s5l8702/ipod6g/storage_ata-6g.c` | Check flush and standby completion before cutting power across ATA sleep modes | A failed command leaves the drive powered and schedules another idle period. |
 | `target/arm/s5l8702/ipod6g/power-6g.c` | Defaults to stock-style charging at 100/500 mA regardless of host presence or backlight; off/suspend inhibit charge. A 10 ms monitor counts eight qualified 20-490 ms `!CHRG` dropouts in 90 s, then pauses battery charging for 1/2/4/8/16/30 minutes and retries. | The old blanket C1 gate prevented normal UI charging at 100 mA. The automatic guard handles weak sources even with a 500 mA host grant. Steady high/full/thermal holds do not count. Unplug/settings reset the guard; ten minutes of steady charging reset its delay. All input limits remain unchanged. |
@@ -238,6 +252,9 @@ no VBUS.
 | `drivers/audio/cs42l55.c`, `export/cs42l55.h`, `target/arm/s5l8702/pcm-s5l8702.c` | `audiohw_postinit()` writes only `CLSHCTL` and leaves the master mute on; new `audiohw_unmute()`, called by `sink_dma_start()` | Upstream unmutes at boot with no I2S data, which hisses until the first track; its writes to the output registers also reset the volume the settings had just set to 0 dB. |
 | `target/arm/s5l8702/ipod6g/cscodec-6g.c` | `cscodec_power()` switches LDO 3 | Upstream is a stub. |
 | `target/arm/s5l8702/lcd-s5l8702.c`, `pl080.c`, `export/pl080.h` | With interrupts off, `lcd_update_rect()` takes no lock and polls its DMA channel for the end of a transfer, through new `dmac_ch_poll()`, instead of yielding, and stops a channel not finished within 50 ms | A panic or a crash draws with interrupts off. Upstream then waits for a completion interrupt that never comes, while the other threads run with interrupts off: no screen, no sound and nothing in the log, the player frozen until it is reset (upstream's FIXME there). |
+| `target/arm/s5l8702/lcd-s5l8702.c`, `lcd-te-s5l8702.c`, `lcd-vsync-s5l8702.c` (new), `export/lcd-vsync.h` (new), `SOURCES` | UI animation follows the measured TE period and phase, refined from the rises the driver sees; `lcd_vsync_sleep_until()` sleeps a thread to a microsecond deadline on the user timer. **Debug > LCD TE diagnostics** reports the LCD type 1 TE refresh rate, current LCD bus timing and DMA timings. **LCD TE sync** defaults to on when the pulse qualifies. **LCD bus timing** starts at `0x33` and accepts per-boot overrides. | Compare like-sized DMA transfers and TE timeouts across settings. Select `0x33` or reboot to restore the stock bus timing. |
+| `target/arm/s5l8702/lcd-s5l8702.c`, `lcd-te-s5l8702.c`, `lcd-te-s5l8702.h`, `ipod6g/lcd-hwscroll.c` (new), `ipod6g/lcd-hwscroll.h` (new), `ipod6g/lcd-hwscroll-plan.c` (new), `ipod6g/lcd-hwscroll-plan.h` (new), `SOURCES` | Hardware list scrolling on LCD type 1. `lcd_hwscroll_present()` moves the panel's start line (DCS 0x33/0x37) in the TE pulse and sends only the changed bands, chained from the DMA interrupt; the TE timer interrupt and DMA completion hand over to it while it is pending. Every queued transfer is addressed through the scroll ring and split where it wraps (`lcd_te_start_dma()` returns the rows it started). `displaylcd_setup()` (transfers that bypass the queue), `lcd_awake()` and `lcd_init_device()` return the panel to normal mode first; the PodLink Shell probe does too, before and after. | A fast list scroll then costs a few strips per refresh instead of the whole list. Host test: `tools/tests/lcd_hwscroll_plan_test.c`. |
+| `drivers/button_queue.c`, `drivers/button-frame-deadline.inc`, `export/button.h` | An animation's input wait wakes on a microsecond deadline at the panel refresh. `button_arm_frame_deadline()` arms it for the thread's next timed wait only. | Compare frame cadence in `ui-perf.txt`, with **Debug > UI TE pacing** on and off. Button input or a bounded tick timeout can also end the wait. |
 | `target/arm/s5l8702/ipod6g/audio-6g.c` | `audio_input_mux()` keeps its last source only with `HAVE_RECORDING` | Read only on the recording paths, it is a set-but-unused warning in a build without them. |
 | `target/arm/s5l8702/ipod6g/mikey-6g.c` | `mikey_init()` returns early on `rec_hw_ver == 0` | The 80GB and fat 160GB have no Mikey to poll. |
 | `target/arm/s5l8702/ipod6g/mikey-6g.c`, `mikey-target.h` | New `mikey_probe()` | Returns the I2C status, so the debug screen can tell an empty jack from a missing chip. |
@@ -309,6 +326,7 @@ Serial iAP is `apps-ipod/iap/`. It reaches these firmware files:
 | `rbcodec/codecs/codecs.h`, `codec_recording_api.h` | On Classic, encoder callbacks follow the existing playback and SM1 ALAC API | Keeps the offsets used by existing AstraPod playback codecs. |
 | `rbcodec/metadata/mp4.c`, `metadata.h` | `has_video` on `struct mp3entry`, set only when a `vide` track's first sample entry is moving video (`avc1`/`avc3`/`hvc1`/`hev1`/`mp4v`/`av01`/`vp09`/`encv`) | Tagcache skips music videos, but keeps M4B/M4A files whose `vide` tracks hold only chapter pictures or covers. |
 | `rbcodec/metadata/mp4.c` | Verify atom headers and `chpl` sizes before reading. Keep the 6G SM1 fast path | Keep malformed atom lengths from wrapping the seek and retain support for SM1 MP4 files. |
+| `rbcodec/metadata/mp4.c`, `metadata_common.h` | New `mp4_has_video()`: the `has_video` test on a file's tracks alone, without reading its tags | The file browser and the Videos list ask it of every `.mp4`, to open one holding a film in the video player and play the rest as music. |
 | `rbcodec/metadata/dsd.c` | The parser documents the USB thread’s stack budget for the shared SACD sector buffer | A dock asking for an `.iso`'s tags runs this on the 6.8 KB USB thread. Rockbox now shares the sector buffer and bounds DFF chunks too. |
 | `rbcodec/metadata/id3tags.c` | Keep separate artist and album pictures, prefer the front cover and reclaim picture bytes in the text tag buffer. Apply the upstream unsync offset correction | Under an ID3v2.3 tag-wide unsync the read drops the zeros unsync inserted, so the subtraction landed late by however many there were -- 122 bytes into a JPEG cover in one test, which the decoder could not read.  |
 | `rbcodec/metadata/metadata.c` | **Debug > Metadata log** writes `/.rockbox/logs/metadata.log` instead of `/metadata.log` | Beside the other logs, which head it with the time and version when it is switched on. |
@@ -354,6 +372,7 @@ and produces the wrong firmware.
 | `bitperfect/bitperfect.c`, `bitperfect/run.sh`, `bitperfect/files.sh`, `bitperfect/wavtool.py` | Host DSP and decoded WAV/FLAC comparisons | Check bit-exact output and Auto dither transitions. |
 | `artcache_pb/stubs.c` | Stub the timer cancellation used by the artwork cache | The desktop utility runs artwork generation without the firmware timer thread. |
 | `tests/fu55_dock_rolo_test.py` | Follow the firmware restart helper and check USB detach and recovery ordering | Keep coverage of the post-eject ROLO path. |
+| `tests/ui_child_glyph_prefetch_sim.py` (new), `tests/ui_list_hwscroll_sim.py` | Compare the first CJK push frame after idle and keep a cold-folder row-repair fixture. | Verify the glyphs that reach the panel with delayed reads. |
 
 ### New tools
 

@@ -14,6 +14,54 @@ HarmonyOS Sans SC supplies CJK. Noto supplements missing glyphs at the
 same size. Each bitmap has a fixed common baseline. Index and active lyrics
 each load a separate native size. The UI reads alpha samples at 1:1.
 
+## Stock firmware fonts
+
+The `NN-helvetica*` fonts of the Classic theme start from
+Apple's Helvetica and its CJK bitmap strikes in the stock iPod Classic
+firmware. `python3 tools/fonts/stock.py FONT_DIR` converts the stock Fonts
+folder into the SGL1 glyph sets in `apps-ipod/fonts/stock/`, which are
+committed; the stock files stay outside Git. `compile.py` then builds one
+PBF1 font per set: the stock Helvetica glyphs first, then the CJK strike
+named in the set, then the faces above at the set's whole pixel size. Every
+glyph of these fonts has one phase and a whole-pixel advance, and none is
+kerned, as on the stock firmware.
+
+The sets named in `stock.py`'s `LATIN_ONLY` compile to their stock glyphs
+alone, with no CJK strike and no fallback faces, so each is a few hundred
+kilobytes instead of several megabytes. Text drawn in one of them falls back
+to a theme font for any character it lacks.
+
+The stock firmware renders Helvetica with FreeType 2.3.5: unhinted, 8-bit
+grey coverage at whole-pixel origins, each advance FreeType's own rounded to
+a whole pixel. FreeType does not read the fonts' AAT `kern` table, so the
+stock text has no kerning. `stock.py` builds the same FreeType release from
+a pinned archive, cached in `~/.cache/podbox-font` (`--cache`), and stores
+the coverage unquantised in 8-bit records, so these glyphs match the stock
+screens pixel for pixel. A later FreeType moves the coverage of curved edges
+by up to 11 levels.
+
+An SGL1 file is a little-endian header (`SGL1`, the scale in 1/64 px, the
+fallback weight, line height, ascent, CJK strike ppem or 0, glyph count),
+one entry per glyph (32-bit codepoint, 16-bit advance in 1/64 px, 16-bit
+record size), then the PBF1 bitmap records in the same order.
+
+| Basename | Stock face | Scale |
+|---|---|---|
+| `13-helvetica` | Helvetica | 13.125 px |
+| `13-helvetica-bold` | Helvetica Bold | 13.125 px |
+| `14-helvetica-bold` | Helvetica Bold | 13.796875 px |
+| `14-helvetica-bold-calendar` | Helvetica Bold | 14.25 px |
+| `16-helvetica-bold` | Helvetica Bold | 16.265625 px |
+| `17-helvetica-bold` | Helvetica Bold | 16.984375 px |
+| `17-helvetica-bold-pane` | Helvetica Bold | 17.40625 px |
+| `18-helvetica-bold` | Helvetica Bold | 17.96875 px |
+| `21-helvetica-bold` | Helvetica Bold | 21.9375 px |
+| `21-helvetica-bold-stopwatch` | Helvetica Bold | 21.25 px |
+| `23-helvetica-bold` | Helvetica Bold | 22.875 px |
+| `29-helvetica-bold` | Helvetica Bold | 29.4375 px |
+
+The scale is `FT_Set_Char_Size`'s, in 1/64 px at 72 dpi.
+
 ## PBF1 layout
 
 All multibyte fields are little-endian. The header contains the magic
@@ -40,7 +88,10 @@ Alpha 0 is opaque and 15 is transparent. Bit 7 of the phase count marks
 an RGB glyph. Each phase of an RGB glyph appends a second packed mask
 with three samples per pixel, in R, G, B order. The first mask remains
 available for grayscale drawing. Readers that support RGB also accept
-older records with bit 7 clear.
+older records with bit 7 clear. Bit 6 marks an 8-bit glyph, which has one
+phase and no RGB mask: its mask holds one coverage byte per pixel, 0
+transparent and 255 opaque. The stock Helvetica glyphs are 8-bit; every
+other glyph keeps 4-bit records.
 
 The 8 and 10 px faces use native Fusion Pixel bitmaps for covered Han
 characters and the usual outline fallback for other characters. The

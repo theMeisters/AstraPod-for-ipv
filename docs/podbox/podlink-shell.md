@@ -23,6 +23,107 @@ python3 podlink_shell.py --serial USB_SERIAL open-bench
 `record-stop` 直接交给录音器。录音器关闭文件并更新录音状态后确认完成。
 其他命令的计数表示界面处理进度。PCM 等测试结果由相应诊断功能提供。
 
+## 播放诊断
+
+```sh
+python3 podlink_shell.py --serial USB_SERIAL play "/iPod_Control/Music/F09/libgpod243817.m4a"
+python3 podlink_shell.py --serial USB_SERIAL play --start-ms 1000 "/Music/Example.m4a"
+python3 podlink_shell.py --serial USB_SERIAL --json playback-status
+python3 podlink_shell.py --serial USB_SERIAL open-lyrics
+python3 podlink_shell.py --serial USB_SERIAL seek 6237
+python3 podlink_shell.py --serial USB_SERIAL next
+python3 podlink_shell.py --serial USB_SERIAL prev
+python3 podlink_shell.py --serial USB_SERIAL log-fetch /.rockbox/crumbs-last.txt ./crumbs-last.txt
+```
+
+- `play PATH` 用设备上的绝对路径建立单曲播放列表。执行前备份当前播放列表。
+  `--start-ms` 指定起始位置，单位为毫秒。省略路径时保留原有测试曲目命令。
+- `seek MS` 定位当前曲目，单位为毫秒。位置必须在曲目时长内。省略参数时保留原有固定位置命令。
+- `next` 和 `prev` 使用当前播放列表的跳曲规则。用多曲播放列表检查跳曲。
+- `open-lyrics` 打开 Now Playing 的歌词页。页面保持打开时可以发送播放命令。
+  使用 `screenshot` 确认设备画面。要复现歌词行选择，用机身转盘或遥控滚动和 Select。
+- `playback-status` 显示播放状态、路径、进度、时长、编码、采样率、源位深和错误。
+  未知位深显示为 0。`command_error` 是最后一条带参数播放命令的错误号，
+  `playback_error` 是音频引擎的错误。命令返回 `processed` 表示界面收到请求。
+  用 `playback-status` 观察播放或 seek 的实际结果。
+- `log-fetch PATH OUTPUT` 用 MS3 借用 HerdRemote 串口并校验长度和 CRC32。
+  可读取 `/.rockbox/crumbs-last.txt`、`/.rockbox/lyrics-perf.txt`、
+  `/.rockbox/lyrics-perf.1.txt`、`/.rockbox/sm1/codec-trace.txt`
+  和 `/.rockbox/logs/` 下的调试日志，例如 `tasks.log`。
+  其他路径返回 `MS3 ERR sample path`。
+  崩溃后，固件在重启时保存 `crumbs-last.txt`。先下载该文件，再重现下一次崩溃。
+
+分析 `crumbs-last.txt` 时，先核对构建版本和崩溃时钟。用 `mp4-moov` 和
+`mp4-mdat` 查看容器偏移。用 `seek`、`seek-now` 和 `seek-done`
+对齐定位过程。状态行的 `seek-step`、`codec-op`、`buf-op`、
+`buf-fill` 和 `lyrics` 记录各路径的最后阶段。`freeze-ctx` 的高位
+记录看门狗类型，低 8 位记录中断前的 CPSR 标志。
+
+播放控制使用请求 `0x5d`、索引 `0x4954`。OUT 值 1 为播放，
+负载是 32 位起始毫秒值和 2 至 259 字节 UTF-8 路径。OUT 值 2 为定位，
+负载是 32 位毫秒值。OUT 值 3、4、5 分别是下一曲、上一曲、打开歌词页，
+负载为空。IN 值 0 返回 `<IIIi6Ii24s260s>`，各字段依次为版本 1、
+完成计数、操作号、命令错误号、播放标志、进度毫秒、时长毫秒、编码 ID、
+采样率、位深、播放错误号、编码标签、路径。整数均为小端。两个字符串以 NUL 结尾。
+
+## LCD 实验
+
+`lcd-pacing` 适用于任何 LCD。其他 LCD 命令只适用于 LCD type 1。
+命令不打开调试菜单。设置只在本次开机期间有效。
+
+```sh
+python3 podlink_shell.py --serial USB_SERIAL lcd-timing
+python3 podlink_shell.py --serial USB_SERIAL lcd-te-sync get
+python3 podlink_shell.py --serial USB_SERIAL lcd-async get
+python3 podlink_shell.py --serial USB_SERIAL lcd-async off
+python3 podlink_shell.py --serial USB_SERIAL lcd-async on
+python3 podlink_shell.py --serial USB_SERIAL lcd-pacing off
+python3 podlink_shell.py --serial USB_SERIAL lcd-pacing status
+python3 podlink_shell.py --serial USB_SERIAL lcd-diag
+python3 podlink_shell.py --serial USB_SERIAL log-fetch /.rockbox/lcd-te-diag.txt ./lcd-te-diag.txt
+python3 podlink_shell.py --serial USB_SERIAL ui-perf ./ui-perf.txt
+```
+
+- `lcd-timing` 读取固定的 `LCD_PHTIME` 值 `0x33`。
+- `lcd-te-sync` 和 `lcd-pacing` 都接受 `on`、`off` 和 `get`。
+  TE 同步默认开启。信号连续丢失时，驱动记录无 TE 定时的启动。
+- `lcd-async on|off|get` 切换或查询 LCD type 1 的异步提交。默认开启。
+  对比两种提交方式时，保持 `lcd-te-sync on`，执行相同的滑动，再分别下载日志。
+- `lcd-pacing` 选择界面动画的时钟，默认开启。开启时，动画帧跟随面板刷新，
+  约 66.96 Hz。一帧在一次刷新内画不完时，该动画改为每两次刷新显示一帧。
+  关闭时，动画按 60 fps 运行。机身的「Debug → UI TE pacing」是同一开关。
+- `lcd-pacing status` 显示帧周期，单位为微秒和 Hz。周期来源为
+  `measured TE`（实测）、`nominal TE`（未测得 TE 时的标称值）或
+  `authored 60 fps`（关闭时）。`TE phase` 表示是否已知刷新相位。
+  其余各行描述最近一次动画：`full` 或 `half` 帧率、已显示帧数、
+  错过的刷新数、TE 后的唤醒偏移、每帧平均耗时和最长 DMA 耗时。
+  开机后尚无动画时显示 `last animation: none`。
+  要比较两种设置，切换后在机身滑动一次列表或 Cover Flow，再读取状态。
+- `lcd-diag` 等待 `/.rockbox/lcd-te-diag.txt` 写入成功。`lcd-diag survey`
+  另外用一秒采样全部 GPIO 和 LCD 信号，这一秒内机身画面停止更新。
+  机身预览不做这项采样。报告开头是
+  `lcd-pacing status` 的内容。其后是 `LCD_PHTIME`、DMA 次数与耗时，
+  以及排队、推迟和无 TE 定时启动的计数。运行前保持 LCD 唤醒。
+  `debug "LCD TE diagnostics"` 仍打开机身预览，命令计数在退出预览时更新。
+- `log-fetch` 下载本次诊断报告。`ui-perf OUTPUT` 下载已有的
+  `/.rockbox/ui-perf.txt`。要启用帧耗时采集，开机前放置
+  `/.rockbox/ui-perf.enable`。两种下载都使用 MS3。
+  异步模式下，`submit_f` 记录复制耗时。`submit_overhead_f` 记录其余提交耗时。
+  `last_dma_start_phase_us` 记录采样时最近一次 DMA 相对其调度 TE 边沿的启动相位。
+
+LCD 控制使用 EP0 请求 `0x5d`、索引 `0x4955`。OUT 值 1、2、3、4、10、11
+对应时序、TE 同步、动画节奏开关、诊断、动画节奏状态和异步提交开关。值 5 至 9
+保留给 LCD 吞吐实验，本固件拒绝这些值。负载为小端 `<IB>`，
+包含非零请求标识和一个参数字节。时序参数 0 表示读取。三个开关的参数
+0、1、2 分别表示关闭、启用、读取。诊断参数 0 跳过信号采样，1 加入采样。
+状态的参数选择一个字段：0 周期（µs），1 帧率除数（1 全速，2 半速，
+0 尚无动画），2 已显示帧数，3 错过的刷新数，4 唤醒偏移（µs），
+5 每帧平均耗时（µs），6 最长 DMA 耗时（µs），7 标志。标志位 0 表示开启，
+位 1 表示周期为实测值，位 2 表示刷新相位已知。每次请求只返回一个字段。
+IN 值 0 返回小端 `<4I>`，依次为版本 1、完成请求标识、固件错误号和结果。
+错误号 0 表示成功。时序结果为当前值，开关结果为 0 或 1。
+诊断在关闭临时文件并替换报告后才发布成功结果。
+
 ## 设置
 
 保持 iPod classic 处于 PodLink USB 模式。HerdRemote 可以继续使用串口。
@@ -47,6 +148,19 @@ python3 podlink_shell.py --serial USB_SERIAL settings-action "Update Database" -
 
 每个动作都必须加 `--yes`。播放器仍按原有流程显示界面和确认提示。
 如果播放器要求确认，请在机身选择。动作打开后，等待其结束或退出界面，再发送下一条命令。
+
+## 电池校准
+
+```sh
+python3 podlink_shell.py --serial USB_SERIAL --json settings-get battery-calibration
+python3 podlink_shell.py --serial USB_SERIAL settings-set battery-calibration reset
+```
+
+- `charge` 和 `discharge` 分别显示充电和放电校准。各项包含平滑后的参考电压
+  `mv`、当前满电阈值 `full_mv`、上次采样数量 `samples` 和记录时间
+  `recorded_at`。电压单位为 mV。时间以设备本地时钟计算，自 1970 年起按秒计。
+  参考电压为 0 表示尚未校准。时间为 0 表示设备时钟无效或尚未校准。
+- `reset` 清除两项校准，从原厂曲线重新开始。用户电压表继续优先。
 
 ## 插件测试与截图
 

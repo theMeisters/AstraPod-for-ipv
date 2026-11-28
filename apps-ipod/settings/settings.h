@@ -151,6 +151,14 @@ enum {
     FOLDER_ADVANCE_RANDOM_START,
 };
 
+/* Values also used on the accessory wire. */
+enum {
+    SHUFFLE_OFF = 0,
+    SHUFFLE_SONGS,
+    SHUFFLE_ALBUMS,
+    NUM_SHUFFLE_MODES
+};
+
 /* repeat mode options */
 enum
 {
@@ -538,6 +546,8 @@ struct user_settings
 
     bool sync_time_from_computer;
     int timeformat;    /* time format: 0=24 hour clock, 1=12 hour clock */
+    bool time_in_title; /* the time in place of a screen's title, on a
+                           status bar with no clock of its own */
 
     int disk_spindown; /* time until disk spindown, in seconds (0=off) */
     int buffer_margin; /* audio buffer watermark margin, in seconds */
@@ -768,14 +778,12 @@ struct user_settings
     /* Flat view only: how far below the middle cover the piles sit, in pixels.
      * A cover eases down to it on its way out and back up on its way in. */
     int  album_covers_pile_offset;
-    /* The three below shape the tilted view only; flat mode ignores them and
+    /* The two below shape the tilted view only; flat mode ignores them and
      * the menu hides them. */
     int  album_covers_center_margin;
     int  album_covers_slide_tuck;
-    bool album_covers_parallel_slides;
     int  album_covers_scroll_speed;
     int  album_covers_random_spin;  /* 0..2: covers a held PLAY passes */
-    int  album_covers_transition_speed;
     int  album_covers_show_album_name;
     int  album_covers_sort_albums_by;
     int  album_covers_sort_artists_by; /* SORT_ARTISTS_*: portraits ordering */
@@ -805,6 +813,12 @@ struct user_settings
      * whose signature is stored beside it. See browser_db.h. */
     int  music_menu_hidden;
     int  music_menu_sig;
+    /* Fruit Company's main menu and Music menu rows that are on: one bit per
+     * row of each, in the order Settings > Main Menu and Music Menu list
+     * them (screens/fruit_menu.c). */
+    int  fruit_main_menu;
+    int  fruit_music_menu;
+    int  contacts_sort; /* Extras > Contacts by 0 first or 1 last name */
     /* Rows hidden from each kind of context menu: a bit per row of the kind's
      * list in screens/context_menu.c, saved by the rows' names. */
 #define CONTEXT_MENU_KINDS 8
@@ -882,7 +896,7 @@ struct user_settings
     int  next_folder; /* move to next folder */
     int  recursive_dir_insert; /* should directories be inserted recursively */
     bool fade_on_stop; /* fade on pause/unpause/stop */
-    bool playlist_shuffle;
+    bool playlist_shuffle; /* legacy plugin view of shuffle_mode */
     bool warnon_erase_dynplaylist; /* warn when erasing dynamic playlist */
     bool keep_current_track_on_replace_playlist;
     bool show_shuffled_adding_options; /* whether to display options for adding shuffled tracks to dynamic playlist */
@@ -1091,6 +1105,7 @@ struct user_settings
     bool spike_caption_scroll;  /* ...and whether it travels or is cropped */
     bool animations;
     char native_theme[32];
+    int shuffle_mode; /* SHUFFLE_* */
 };
 
 /* global settings */

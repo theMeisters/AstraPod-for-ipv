@@ -40,6 +40,7 @@
 #endif
 #include "wifi.h"
 #include "powermgmt.h"
+#include "system/battery_calibration.h"
 #include "adc.h"
 #include "i2c.h"
 #ifndef DEBUG
@@ -95,6 +96,12 @@
 #include "ui/scene.h"
 #include "ui/native_wps.h"
 #include "ui/statusbar.h"
+#include "ui/stock_art.h"
+#include "ui/theme_art.h"
+#include "widgets/list_render.h"
+#ifdef ASTRAPOD_ROCK_COMPAT
+#include "plugins/app_tray.h"
+#endif
 #include "bootchart.h"
 #include "logdiskf.h"
 #include "bootdata.h"
@@ -189,6 +196,9 @@ int main(void)
     paint_startup_background();
     list_init();
     browser_init();
+#ifdef ASTRAPOD_ROCK_COMPAT
+    app_tray_init();
+#endif
     /* Keep the order of this 3
      * Must be done before any code uses the multi-screen API */
     /* All threads should be created and public queues registered by now */
@@ -902,6 +912,9 @@ static void init(void)
 
     CHART(">init_battery_tables");
     init_battery_tables();
+#if defined(IPOD_6G) && !defined(SIMULATOR)
+    battery_calibration_init();
+#endif
     CHART("<init_battery_tables");
     logfile_init();
     init_library_files();
@@ -932,6 +945,14 @@ static void init(void)
     CHART(">init_tagcache");
     init_tagcache();
     CHART("<init_tagcache");
+
+    /* Warm UI resources while startup already has the disk active. */
+    ui_scene_warm_workspace();
+    list_render_warm();
+    struct ui_theme theme;
+    ui_theme_snapshot(&theme);
+    if (ui_theme_art(&theme))
+        stock_art_ready();
 
     playlist_init();
     browser_mem_init();

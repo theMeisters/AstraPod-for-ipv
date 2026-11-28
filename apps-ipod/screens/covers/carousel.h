@@ -45,25 +45,25 @@ typedef fb_data pix_t;
 
 /* Number of slide slots the engine keeps decoded at once. */
 #define SLIDE_CACHE_SIZE 100
+#define ALBUM_COVERS_NUM_SLIDES 6
+#define CIDER_COVER_LEAD 4
 
 /* Caption geometry, owned by the engine because three things have to agree on
  * it: each model's draw_text() places the text, and init() reserves a band of
  * clear height beside the covers for it. They were separate copies of the same
  * arithmetic, which is how the text and the band drifted apart.
  *
- * Band and text are sized separately, on purpose:
+ * Band and text are sized separately:
  *
- *   The band fixes where the covers stop, and nothing else. It is always sized
- *   for a two-line caption, so the covers come out the same size on the album
- *   and artist screens.
+ *   The band fixes where the covers stop, and nothing else. It is a fixed
+ *   number of rows, whatever the caption's font, so the covers come out the
+ *   same size and in the same place on the album and artist screens.
  *
- *   The text is then centred in the clear space the band opens up, so a
- *   one-line caption lands in the middle of it rather than sitting high in
- *   room meant for two, and neither has to be kept numerically in step with
- *   the other. */
+ *   The text then sits against the covers, a few clear rows from them, its
+ *   first line in the same place whether one line is drawn or two. */
 struct pf_caption {
-    int y1;   /* top of the first line, drawn in the title font */
-    int y2;   /* top of the second line, drawn in the UI font */
+    int y1;   /* top of the first line */
+    int y2;   /* top of the second line; both are drawn in the caption font */
 };
 
 enum pf_scroll_line_type {
@@ -103,6 +103,16 @@ struct carousel_album_header {
     char title[CAROUSEL_TRACK_TEXT], artist[CAROUSEL_TRACK_TEXT];
 };
 
+/* An album as the track playing names it, kept past the screen's index so
+ * Now Playing can tell whether Cover Flow's centre holds that track. A
+ * shared title is one another album of the index also has; such an album
+ * also needs its artist to match. */
+struct carousel_album_key {
+    bool remote, shared_title;
+    char title[TAGCACHE_BUFSZ], artist[TAGCACHE_BUFSZ];
+    char art[65];
+};
+
 /* The seam between the generic coverflow engine and the data it shows. */
 struct carousel_model {
     int  (*build_index)(void);                         /* build the slide data; SUCCESS/ERROR_* */
@@ -124,17 +134,21 @@ struct carousel_model {
     void (*speak)(int index); /* say a slide, once it comes to rest */
     bool owns_cache_version;                           /* honours pf_cfg.cache_version */
     const char *title;                                 /* status-bar title */
+    const char *stock_title;   /* its title under the stock look; NULL = title */
     const char *motion_trace;                          /* optional frame-log route */
     bool external;                                    /* independent library */
-    bool (*read_art)(int index, struct bitmap *bitmap); /* native columns */
+    /* Native columns and the version of the pixels actually copied. */
+    bool (*read_art)(int index, struct bitmap *bitmap, unsigned int *version);
     unsigned int (*art_version)(int index);
     void (*blur_source)(int index, struct album_blur_source *source);
     void (*tick)(void);                                /* nonblocking provider */
     bool (*panel_request)(int index, struct panel_request *request);
+    int (*play_album)(int index); /* PLAY on a stopped 3D carousel */
     int (*panel_play)(int index, int track, const struct panel_request *request,
                       const struct panel_cache_row *row);
     int (*panel_play_status)(void);                    /* 0 pending, +1 success, -1 error */
     bool (*remember)(int index);                       /* update resume state in RAM */
+    bool (*album_key)(int index, struct carousel_album_key *key);
 };
 
 /* Engine-owned persistent config for the album carousel (cache version + resume
@@ -170,7 +184,7 @@ void set_scroll_line(const char *str, enum pf_scroll_line_type type);
  * font with "..." -- which set_scroll_line() then centres and never moves.
  * 'buf' is TEXT_FIT_BUF bytes. */
 const char *carousel_caption_fit(const char *str, char *buf, size_t size);
-int  get_scroll_line_offset(enum pf_scroll_line_type type);
+int  get_scroll_line_offset(enum pf_scroll_line_type type, int y);
 /* True when the caption needs building again -- a different slide, or a
  * different `variant` (whatever else the model's caption text depends on;
  * pass 0 if nothing does). A model calls this once per draw and re-runs
@@ -183,13 +197,16 @@ int  get_scroll_line_offset(enum pf_scroll_line_type type);
  * set_scroll_line() never ran, and a caption too long for the box sat still at
  * the previous session's offset. */
 bool carousel_caption_changed(int index, int variant);
+/* The slide the caption names: the one a scroll is heading to, so a wheel
+ * click changes the caption at once, and otherwise the centre slide. */
+int carousel_caption_index(void);
 /* Clip drawing to the inset caption box; offsets from get_scroll_line_offset()
  * are relative to it. Enter before setting the font or colour, and pass the
  * returned viewport back to carousel_text_end() when the caption is drawn. */
 struct viewport *carousel_text_begin(void);
 void carousel_text_end(struct viewport *saved);
-/* Where the caption's lines go, centred in the space the band opens up. y2 is
- * meaningful only when two_lines is set. */
+/* Where the caption's lines go, against the covers. y2 is meaningful only
+ * when two_lines is set. */
 void carousel_caption_layout(bool two_lines, struct pf_caption *out);
 void carousel_album_caption(const char *album, const char *artist,
                             int year, bool untagged, int revision);
@@ -225,6 +242,11 @@ void carousel_provider_changed(void);
 
 void carousel_forget_resume(void);
 bool carousel_wps_pending(void);
+bool carousel_wps_present_pending(void);
+struct wps_state;
+void carousel_wps_present(struct wps_state *state);
+void carousel_wps_note_playlist(uint32_t elapsed, bool started);
+void carousel_wps_capture_return(uint32_t action_us);
 void carousel_wps_begin(void);
 void carousel_wps_end(bool back);
 int carousel_wps_back(void);

@@ -91,6 +91,7 @@
 #include "screens/shortcuts.h"
 #include "system/appevents.h"
 #include "ui/scene.h"
+#include "ui/stock_art_ids.h"
 
 #include "root_menu.h"
 
@@ -137,7 +138,7 @@ static struct entry *get_valid_entry(const char* funcname,
     return entry;
 }
 
-static bool ext_stripit(bool isdir, int attr, int dirfilter)
+bool browser_disk_hide_extension(bool isdir, int attr, int dirfilter)
 {
     if((dirfilter != SHOW_ID3DB) && !isdir)
     {
@@ -182,7 +183,7 @@ static const char* browser_get_filename(int selected_item, void *data,
         attr = entry->attr;
     }
 
-    if(ext_stripit((attr & ATTR_DIRECTORY), attr, *(local_tc->dirfilter)))
+    if(browser_disk_hide_extension((attr & ATTR_DIRECTORY), attr, *(local_tc->dirfilter)))
     {
         return(strip_extension(buffer, buffer_len, name));
     }
@@ -247,6 +248,21 @@ static const char *browser_get_value(int selected_item, void *data,
     return NULL;
 }
 
+/* Shuffle Songs shows stock's shuffle pane; every other row of the Music
+ * menu its covers, or with none to show stock's music note. */
+static enum list_pane_kind browser_get_pane(int selected_item, void *data,
+                                            int *art)
+{
+    struct browser_context *local_tc = (struct browser_context *)data;
+    int selected = local_tc->selected_item;
+    *art = STOCK_ART_NO_CONTENT_MUSIC_PREVIEW;
+    local_tc->selected_item = selected_item;
+    int action = browser_db_get_custom_action(local_tc);
+    local_tc->selected_item = selected;
+    return action == ONPLAY_CUSTOMACTION_SHUFFLE_SONGS ? LIST_PANE_SHUFFLE :
+                                                         LIST_PANE_ART;
+}
+
 static int browser_get_range(int selected_item, void * data)
 {
     struct browser_context * local_tc=(struct browser_context *)data;
@@ -254,6 +270,26 @@ static int browser_get_range(int selected_item, void * data)
     if (*local_tc->dirfilter == SHOW_ID3DB)
         return browser_db_get_entry_range(&tc, selected_item);
     return -1;
+}
+
+static bool browser_child_texts(int item, void *data, int rows,
+                                unsigned token, list_child_text *text,
+                                void *context)
+{
+    struct browser_context *c = data;
+    if (*c->dirfilter == SHOW_ID3DB)
+        return browser_db_child_texts(c, item, rows, text, context);
+
+    struct entry *e = browser_get_entry_at(c, item);
+    if (!e || !(e->attr & ATTR_DIRECTORY))
+        return true;
+    if (!browser_disk_child_texts(c, e->name, rows, token, text, context))
+        return false;
+    if ((c->browse->flags & BROWSE_HOME_LIBRARY) ||
+        (!c->browse->title &&
+         global_settings.show_path_in_browser != SHOW_PATH_OFF))
+        text(-1, e->name, context);
+    return true;
 }
 
 static const char *browser_get_description(int selected_item, void *data,
@@ -663,7 +699,7 @@ static int browser_voice_cb(int selected_item, void * data)
 
     /* spell name AFTER voicing filetype */
     if (spell_name) {
-            bool stripit = ext_stripit(is_dir, attr, *(local_tc->dirfilter));
+            bool stripit = browser_disk_hide_extension(is_dir, attr, *(local_tc->dirfilter));
             char *ext = NULL;
 
             /* Don't spell the extension if it's not displayed */
@@ -786,7 +822,8 @@ static const struct bitmap *header_cover(void *data, struct dim *size)
  * Called when a new dir is loaded (for example when returning from other apps ...)
  * also completely redraws the tree
  */
-static int update_dir(struct browser_album_panel *panel)
+static int update_dir(struct browser_album_panel *panel,
+                      struct ui_scene *entry_scene)
 {
     struct gui_synclist * const list = &browser_lists;
     int show_path_in_browser = global_settings.show_path_in_browser;
@@ -943,6 +980,13 @@ static int update_dir(struct browser_album_panel *panel)
     gui_synclist_set_unnumbered(list, id3db && browser_db_unnumbered(&tc));
     gui_synclist_set_description_callback(list, browser_get_description);
     gui_synclist_set_index_key_callback(list, browser_get_index_key);
+    if (tc.browse && !(tc.browse->flags & BROWSE_SELECTONLY))
+        gui_synclist_set_child_texts_callback(list, browser_child_texts);
+    /* Home's Music menu is a split-screen menu; every level under it is a
+     * list of its own. */
+    gui_synclist_set_pane_callback(list, id3db && tc.dirlevel == 0 && tc.browse &&
+                                   (tc.browse->flags & BROWSE_HOME_LIBRARY) ?
+                                   browser_get_pane : NULL);
     /* Art (cover callback + tall uniform rows) on album lists (album art) and
      * artist lists (artist art), each behind its own toggle -- so ordinary lists
      * and the whole off path never touch the art-resolution code.
@@ -961,11 +1005,13 @@ static int update_dir(struct browser_album_panel *panel)
      * Every level of an audiobook browse is a spoken one, the tracks under a
      * book included, which is the other reason the level test governs: a track
      * list carries no art in any menu. */
+    bool album = id3db && browser_db_is_album_list(&tc);
+    list->require_row_glyphs = album ||
+        (id3db && browser_db_get_attr(&tc) == FILE_ATTR_AUDIO);
     {
         bool tall_rows = false, artist_tiles = false;
         if (*tc.dirfilter == SHOW_ID3DB)
         {
-            bool album = browser_db_is_album_list(&tc);
             bool artist = !album && browser_db_is_artist_list(&tc);
 
             if (browser_db_list_spoken_kind(&tc) == 2)
@@ -1017,6 +1063,8 @@ static int update_dir(struct browser_album_panel *panel)
                  < top_item + gui_synclist_get_nb_lines(list, SCREEN_MAIN))
             gui_synclist_set_top_item(list, top_item);
     }
+    if (entry_scene && tc.filesindir > 0 && list->require_row_glyphs)
+        ui_scene_capture(entry_scene, tc.browse, list, true);
     gui_synclist_draw_settled(list);
     gui_synclist_speak_item(list);
     return tc.filesindir;
@@ -1501,7 +1549,8 @@ static int browse_loop(struct browser_album_panel *panel, struct ui_scene *scene
     lastextra = -1;
 
     start_wps = false;
-    numentries = update_dir(panel);
+    numentries = update_dir(panel, tc.browse->flags & BROWSE_MUSIC_PUSH ?
+                                  scene : NULL);
     reload_dir = false;
     if (numentries == -1)
         return exit_to_new_screen(GO_TO_PREVIOUS);  /* currdir is not a directory */
@@ -1513,6 +1562,7 @@ static int browse_loop(struct browser_album_panel *panel, struct ui_scene *scene
         return exit_to_new_screen(GO_TO_PREVIOUS);  /* No files found for rockbox_browse() */
     }
 
+    ui_scene_start(scene);
     while(tc.browse && tc.is_browsing) {
         bool restore = false;
         if (tc.dirlevel < 0)
@@ -1529,7 +1579,7 @@ static int browse_loop(struct browser_album_panel *panel, struct ui_scene *scene
         if (home_library && button == ACTION_STD_MENU)
             button = ACTION_STD_CANCEL;
         ui_scene_update(scene, redrew);
-        if (button == ACTION_NONE)
+        if (button == ACTION_NONE && !gui_synclist_moving(&browser_lists))
             lcd_update();
         tc.selected_item = gui_synclist_get_sel_pos(&browser_lists);
 
@@ -1551,7 +1601,7 @@ static int browse_loop(struct browser_album_panel *panel, struct ui_scene *scene
                 }
                 if (!reload_dir)
                 {
-                    numentries = update_dir(panel);
+                    numentries = update_dir(panel, NULL);
                     list_select_retitle();
                     continue;
                 }
@@ -1836,7 +1886,7 @@ static int browse_loop(struct browser_album_panel *panel, struct ui_scene *scene
                         break;
 
                     case ONPLAY_SELECT:
-                        numentries = update_dir(panel);
+                        numentries = update_dir(panel, NULL);
                         list_select_begin(&browser_lists, tc.selected_item,
                                           row_selectable, &tc);
                         continue;
@@ -1919,7 +1969,7 @@ static int browse_loop(struct browser_album_panel *panel, struct ui_scene *scene
             if (reload_dir)
                 list_select_end();
             /* restore display */
-            numentries = update_dir(panel);
+            numentries = update_dir(panel, NULL);
             list_select_retitle();
             reload_dir = false;
             if (currdir[1] && (numentries < 0))
@@ -2139,7 +2189,7 @@ bool bookmark_play(char *resume_file, int index, unsigned long elapsed,
 
             if (playlist_create(cp, slash+1) != -1)
             {
-                if (global_settings.playlist_shuffle)
+                if (global_settings.shuffle_mode)
                     playlist_shuffle(seed, -1);
                 started = true;
             }
@@ -2155,7 +2205,7 @@ bool bookmark_play(char *resume_file, int index, unsigned long elapsed,
             char filename_buf[MAX_PATH + 1];
             const char* peek_filename;
             resume_directory(resume_file);
-            if (global_settings.playlist_shuffle)
+            if (global_settings.shuffle_mode)
                 playlist_shuffle(seed, -1);
 
             /* Check if the file is at the same spot in the directory,

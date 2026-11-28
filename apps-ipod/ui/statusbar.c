@@ -2,6 +2,7 @@
 #include "config.h"
 #include "plugins/rock_compat.h"
 #include "statusbar.h"
+#include "menu_pane.h"
 
 #include <string.h>
 
@@ -14,6 +15,7 @@
 #include "draw/viewport.h"
 #include "files/file_index.h"
 #include "frame.h"
+#include "input/action.h"
 #include "kernel.h"
 #include "lcd.h"
 #include "led.h"
@@ -33,12 +35,18 @@
 #define BUSY_REDRAW_FRAMES ANIM_F(8)
 #define IDLE_REDRAW_FRAMES ANIM_F(60)
 #define INDICATOR_FRAMES ANIM_F(8)
+/* Time in Title, as stock: a screen's title shows for 2 s once the screen
+ * opens, and again until 3.5 s after the last turn or press within it;
+ * then the time. */
+#define TITLE_OPEN_HOLD (2 * HZ)
+#define TITLE_INPUT_HOLD (7 * HZ / 2)
 
 struct status_title {
     char text[260];
     enum themable_icons icon;
     bool persistent;
     bool dirty;
+    long shown;                 /* the tick the text last changed */
 };
 
 struct indicator_motion {
@@ -62,13 +70,21 @@ struct statusbar {
 };
 
 static int status_handle;
-static int update_delay = BUSY_REDRAW_FRAMES * HZ / UI_ANIM_FPS;
+/* Negative: the busy redraw interval. */
+static int update_delay = -1;
 static bool invalidated;
+static int drawn_width;
 static volatile bool indicators_moving;
 static uint32_t motion_start;
 static unsigned motion_duration;
 static unsigned motion_trace, final_flush_count;
 static bool trace_finished, trace_needs_flush;
+
+/* Kernel ticks of a redraw interval authored in frames. */
+static int redraw_ticks(unsigned frames)
+{
+    return ui_frame_clock(frames) / (1000000 / HZ);
+}
 
 static int mix_indicator(int from, int to, int amount)
 {
@@ -179,6 +195,7 @@ static bool set_title(const char *title, enum themable_icons icon,
         {
             strlcpy(state->text, title, sizeof(state->text));
             state->dirty = true;
+            state->shown = current_tick;
         }
         state->icon = icon;
         state->persistent = persistent;
@@ -261,8 +278,10 @@ static unsigned int viewport_color(const struct ui_theme *theme, enum ui_color_r
 
 static bool refresh_status_colors(struct statusbar *bar)
 {
+    /* A status gradient replaces the cover tint. */
     bool adaptive = global_settings.status_cover_tint &&
-                    bar->theme.background[UI_BG_STATUS] == UI_BG_COVER_TINT;
+                    bar->theme.background[UI_BG_STATUS] == UI_BG_COVER_TINT &&
+                    !bar->theme.gradient[UI_GRADIENT_STATUS].stops;
     bool changed = bar->adaptive != adaptive;
     bar->adaptive = adaptive;
     if (!adaptive)
@@ -330,6 +349,17 @@ int sb_visible_height(void)
     return height;
 }
 
+/* The tick from which Time in Title shows the time in place of `title` */
+static long title_until(const struct status_title *title)
+{
+    long input = get_action_tick();
+    long until = title->shown + TITLE_OPEN_HOLD;
+    if (TIME_AFTER(input, title->shown) &&
+        TIME_AFTER(input + TITLE_INPUT_HOLD, until))
+        until = input + TITLE_INPUT_HOLD;
+    return until;
+}
+
 void sb_update(enum screen_type screen, bool force)
 {
     if (rock_ui_raw() || status_handle <= 0 || screen != SCREEN_MAIN)
@@ -348,6 +378,9 @@ void sb_update(enum screen_type screen, bool force)
     unsigned palette_generation = album_palette_generation();
     force |= invalidated || title->dirty || palette_generation != bar->palette_generation;
     force |= refresh_status_colors(bar);
+    int split = menu_pane_split();
+    int width = split ? split : LCD_WIDTH;
+    force |= width != drawn_width;
     bool poll = force || !TIME_BEFORE(current_tick, bar->next_update);
     if (!poll && !indicators_moving)
         goto done;
@@ -361,6 +394,7 @@ void sb_update(enum screen_type screen, bool force)
     {
         /* The store is movable between pins. */
         bar->chrome.theme = &bar->theme;
+        bar->chrome.title_until = title_until(title);
         bool changed = poll && native_chrome_poll(&bar->chrome);
         struct native_chrome_indicators target;
         native_chrome_indicators(&bar->chrome.state, &target);
@@ -382,8 +416,10 @@ void sb_update(enum screen_type screen, bool force)
             retire_trace(changed || force);
         if (changed || force)
         {
-            struct ui_rect area = { 0, 0, LCD_WIDTH,
+            /* Beside a menu's pane the bar spans the rows only. */
+            struct ui_rect area = { 0, 0, width,
                 bar->theme.metric[UI_METRIC_STATUS_HEIGHT] };
+            drawn_width = width;
             struct ui_view_frame frame = { .bounds = area, .clip = area,
                 .opacity = UI_FULL_OPACITY, .brightness = UI_FULL_OPACITY };
             struct ui_album_palette palette;
@@ -404,10 +440,21 @@ void sb_update(enum screen_type screen, bool force)
     }
     bar->palette_generation = palette_generation;
     if (poll)
-        bar->next_update = current_tick + update_delay;
+        bar->next_update = current_tick + (update_delay < 0 ?
+            redraw_ticks(BUSY_REDRAW_FRAMES) : update_delay);
     title->dirty = invalidated = false;
 done:
     core_put_data_pinned(bar);
+}
+
+int sb_title_font(void)
+{
+    if (status_handle <= 0)
+        return -1;
+    struct statusbar *bar = core_get_data_pinned(status_handle);
+    int font = bar->fonts_ready ? bar->chrome.title_font : -1;
+    core_put_data_pinned(bar);
+    return font;
 }
 
 void sb_settle(enum screen_type screen) { sb_update(screen, true); }
@@ -446,12 +493,12 @@ static void wake_statusbar(void)
         bool active = indicators_moving || native_chrome_volume_visible() || sb_show_disk_activity() ||
                       sb_show_background_tasks() || sb_show_working();
         unsigned frames = active || was_active ? BUSY_REDRAW_FRAMES : IDLE_REDRAW_FRAMES;
-        next_check = current_tick + frames * HZ / UI_ANIM_FPS;
+        next_check = current_tick + redraw_ticks(frames);
         was_active = active;
         button_queue_post(BUTTON_NONE, 0);
     }
     else
-        next_check = current_tick + BUSY_REDRAW_FRAMES * HZ / UI_ANIM_FPS;
+        next_check = current_tick + redraw_ticks(BUSY_REDRAW_FRAMES);
 }
 
 void sb_init(void)

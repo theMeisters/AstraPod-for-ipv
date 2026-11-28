@@ -33,6 +33,17 @@
 static struct event_queue button_queue SHAREDBSS_ATTR;
 static intptr_t button_data; /* data value from last message dequeued */
 
+#ifdef HAVE_BUTTON_FRAME_DEADLINE
+#include "button-frame-deadline.inc"
+#else
+static inline bool button_frame_wait(struct queue_event *ev, int ticks)
+{
+    queue_wait_w_tmo(&button_queue, ev, ticks);
+    return false;
+}
+#define button_discard_frame_wake() ((void)0)
+#endif
+
 #ifdef HAVE_ADJUSTABLE_CPU_FREQ
 static bool button_boosted = false;
 static long button_unboost_tick;
@@ -80,7 +91,7 @@ static void button_queue_wait(struct queue_event *evp, int timeout)
             ticks = BUTTON_UNBOOST_TMO;
         }
 
-        queue_wait_w_tmo(&button_queue, evp, ticks);
+        button_frame_wait(evp, ticks);
         if (evp->id != SYS_TIMEOUT)
         {
             /* GUI boost build gets immediate kick, otherwise at least 3
@@ -131,6 +142,7 @@ static inline void button_queue_wait(struct queue_event *evp, int timeout)
 void button_queue_post(long id, intptr_t data)
 {
     int oldlevel = disable_irq_save();
+    button_discard_frame_wake();
     if (queue_full(&button_queue))
     {
 #if defined(HAVE_EXTENDED_MESSAGING_AND_NAME) && \
@@ -161,6 +173,7 @@ void button_queue_post_remove_head(long id, intptr_t data)
 bool button_queue_try_post(long button, int data)
 {
     int oldlevel = disable_irq_save();
+    button_discard_frame_wake();
 #ifdef HAVE_TOUCHSCREEN
     /* one can swipe over the scren very quickly,
      * for this to work we want to forget about old presses and
@@ -226,6 +239,7 @@ bool button_queue_wait_pending(int ticks)
 {
     const bool forever = ticks == TIMEOUT_BLOCK;
     long deadline = current_tick + MAX(ticks, 0);
+    bool frame_due = false;
     do {
 #ifdef HAVE_EXTENDED_MESSAGING_AND_NAME
         /* A release from the gesture which closed the sheet still belongs
@@ -244,14 +258,14 @@ bool button_queue_wait_pending(int ticks)
             return true;
         queue_remove_from_head(&button_queue, BUTTON_NONE);
         queue_remove_from_head(&button_queue, BUTTON_REDRAW);
-        if (ticks == TIMEOUT_NOBLOCK)
+        if (ticks == TIMEOUT_NOBLOCK || frame_due)
             return false;
         if (!queue_empty(&button_queue))
             sleep(1); /* Queue waits wake immediately while a release is pending. */
         else
-            queue_wait_w_tmo(&button_queue, NULL, ticks);
+            frame_due = button_frame_wait(NULL, ticks);
 #else
-        queue_wait_w_tmo(&button_queue, NULL, ticks);
+        button_frame_wait(NULL, ticks);
         return !queue_empty(&button_queue);
 #endif
         if (!forever)

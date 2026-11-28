@@ -1,5 +1,6 @@
 /* AstraPod foreground plugin runtime. GNU GPL version 2 or later. */
 #include "plugins/rock_compat.h"
+#include "plugins/app_tray.h"
 #include "plugins/rock_iram.h"
 #include "plugins/rock_iram_layout.h"
 #include "plugins/rock_large_stack.h"
@@ -399,7 +400,13 @@ void rock_flush_settings(void)
 {
 #ifdef ROCK_COMPAT_GENERATED
     if (!usb_taken)
+    {
+        bool was_shuffled = global_settings.playlist_shuffle;
         rock_compat_flush(&settings_view, &settings_baseline, &global_settings);
+        if (global_settings.playlist_shuffle != was_shuffled)
+            global_settings.shuffle_mode = global_settings.playlist_shuffle ?
+                                           SHUFFLE_SONGS : SHUFFLE_OFF;
+    }
 #endif
 }
 
@@ -602,10 +609,12 @@ static int rock_do_menu(const struct menu_item_ex *menu, int *selected,
     if (usb_taken)
         return MENU_ATTACHED_USB;
     struct rock_native_scope scope = rock_modal_begin();
+    bool first_page = rock_display_first_page();
     int result = do_menu(menu, selected, parent, hide_theme);
     if (result == MENU_ATTACHED_USB)
         rock_usb_takeover();
-    rock_modal_end(&scope);
+    rock_modal_end_with_resume(&scope, first_page ? ROCK_RESUME_DISCARD
+                                                 : ROCK_RESUME_PRESENT);
     return result;
 }
 
@@ -672,7 +681,8 @@ static const struct settings_list *rock_find_setting(const void *variable)
 #define ROCK_FIND_MEMBER(member) \
     if (variable == &settings_view.member) \
         return find_setting(&global_settings.member)
-    ROCK_FIND_MEMBER(playlist_shuffle);
+    if (variable == &settings_view.playlist_shuffle)
+        return find_setting(&global_settings.shuffle_mode);
     ROCK_FIND_MEMBER(repeat_mode);
     ROCK_FIND_MEMBER(brightness);
     ROCK_FIND_MEMBER(backlight_timeout);
@@ -680,6 +690,8 @@ static const struct settings_list *rock_find_setting(const void *variable)
     ROCK_FIND_MEMBER(backlight_on_button_hold);
 #undef ROCK_FIND_MEMBER
 #endif
+    if (variable == &global_settings.playlist_shuffle)
+        return find_setting(&global_settings.shuffle_mode);
     return find_setting(variable);
 }
 
@@ -809,6 +821,53 @@ static bool rock_select_db_folders(bool autoresume)
 static bool rock_image_decoder_open(const char *name,
                                     struct rock_image_decoder_request *request);
 static void rock_image_decoder_close(void);
+
+static bool rock_app_tray_available(void)
+{
+    return foreground_owner && thread_self() == foreground_owner && !usb_taken;
+}
+
+static bool rock_app_tray_writable(void)
+{
+    if (!rock_app_tray_available() || usb_host_wants_storage())
+        return false;
+#ifdef HAVE_USBSTACK
+    if (usb_exclusive_storage())
+        return false;
+#endif
+    return true;
+}
+
+static bool rock_app_tray_register(const struct rock_tray_bitmap *frames,
+                                   unsigned count)
+{
+    return rock_app_tray_writable() &&
+           app_tray_register8(filename, frames, count);
+}
+
+static bool rock_app_tray_register12(const struct rock_tray_icon12 *frames,
+                                     unsigned count)
+{
+    return rock_app_tray_writable() &&
+           app_tray_register(filename, frames, count);
+}
+
+static bool rock_app_tray_set(unsigned frame)
+{
+    return rock_app_tray_writable() && app_tray_set(filename, frame);
+}
+
+static int rock_app_tray_get(void)
+{
+    return rock_app_tray_available() ? app_tray_get(filename, get_time()) : -1;
+}
+
+static bool rock_app_background_schedule(const struct rock_tray_rule *rules,
+                                         unsigned count)
+{
+    return rock_app_tray_writable() &&
+           app_background_schedule(filename, rules, count, get_time());
+}
 
 static const struct plugin_api api = {
 #define ROCK_DIRECT(name) .name = name,
@@ -1038,7 +1097,7 @@ static int invoke_module(void *opaque)
     rock_quake_heap_release();
     rock_list_discard();
     button_clear_pressed();
-    rock_display_stop();
+    rock_display_stop(result == PLUGIN_OK);
     if (engine_heap)
     {
         core_unpin(engine_heap);
@@ -1130,6 +1189,7 @@ static int run_rock(const char *path, const char *file,
         decoder_capacity = capacity - ROCK_IMAGE_DECODER_OFFSET;
         tail_size = decoder_base - tail;
     }
+    rock_display_init();
     *module->api = &api;
 
     struct rock_invocation call = {

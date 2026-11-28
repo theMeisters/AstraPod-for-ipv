@@ -217,6 +217,7 @@ static struct agents_remote_state remote;
 #include "ui/statusbar.h"
 #include "usb.h"
 #include "widgets/dialog.h"
+#include "screens/extras/extras_alarm_ring.h"
 #include "widgets/usb_confirm.h"
 
 
@@ -1395,6 +1396,7 @@ static int get_rock_action(int context, int timeout,
 
 int get_action(int context, int timeout)
 {
+    wheel_set_detent_mode(false);
 #ifdef ASTRAPOD_ROCK_COMPAT
     if (rock_ui_raw())
         return get_rock_action(context, timeout, NULL);
@@ -1406,6 +1408,8 @@ int get_action(int context, int timeout)
     if (agents_nav_pending() != AGENTS_NAV_NONE && !shortcut_screen_context(context))
         return ACTION_STD_CANCEL;
 #endif
+    if (extras_alarm_ring_poll(&timeout))
+        return ACTION_REDRAW;
     action_cur_t current;
     init_act_cur(&current, context, ui_scene_poll(timeout), NULL);
 
@@ -1474,6 +1478,8 @@ int action_set_keymap_handle(int handle, int count)
 int get_custom_action(int context,int timeout,
                       const struct button_mapping* (*get_context_map)(int))
 {
+    wheel_set_detent_mode((context & CONTEXT_WHEEL_DETENTS) != 0);
+    context &= ~CONTEXT_WHEEL_DETENTS;
 #ifdef ASTRAPOD_ROCK_COMPAT
     if (rock_ui_raw())
         return get_rock_action(context, timeout, get_context_map);

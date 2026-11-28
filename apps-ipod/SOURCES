@@ -58,6 +58,7 @@ screens/browse/ebook_shelf.c
 
 playlist/catalog.c
 playlist/playlist.c
+playlist/album_shuffle.c
 playlist/viewer.c
 
 metadata/chapters.c
@@ -113,18 +114,35 @@ widgets/dialog_prose.c
 widgets/edit_line.c
 widgets/keyboard.c
 widgets/list.c
+widgets/list_hwscroll.c
+widgets/list_quickscroll.c
 widgets/list_render.c
 widgets/list_select.c
 widgets/menu.c
+widgets/row_glyphs.c
 ui/animation.c
+ui/pace.c
+ui/hwscroll.c
 ui/native_chrome.c
+ui/menu_pane.c
 ui/native_theme.c
 ui/native_theme_runtime.c
+ui/theme_art.c
+ui/stock_art.c
+ui/stock_art_table.c
 ui/native_wps.c
 ui/perf.c
 ui/retained.c
 ui/scene.c
 ui/sheet.c
+ui/ultra.c
+widgets/list_ultra.c
+ui/ultra_pane.c
+ui/ultra_scene.c
+screens/covers/ultra_flow.c
+ui/ultra_sheet.c
+ui/ultra_wps.c
+screens/system/usb_ultra.c
 widgets/option_select.c
 widgets/rating_dialog.c
 #ifdef HAVE_RECORDING
@@ -160,10 +178,12 @@ widgets/mask_select.c
 
 screens/browse/browser.c
 screens/browse/browser_disk.c
+screens/browse/app_list.c
 #ifdef ASTRAPOD_ROCK_COMPAT
 plugins/rock_browser.c
 plugins/rock_files.c
 plugins/rock_runtime.c
+plugins/app_tray.c
 plugins/rock_execution.c
 plugins/rock_large_stack.c
 #ifdef HAVE_HW_H264
@@ -198,8 +218,19 @@ sim/rock_host.c
 #endif
 #endif
 screens/browse/browser_flat.c
+screens/extras/extras_alarm_ring.c
+screens/extras/extras_alarms.c
+screens/extras/extras_bar.c
+screens/extras/extras_calendars.c
+screens/extras/extras_clock.c
+screens/extras/extras_contacts.c
+screens/extras/extras_font.c
+screens/extras/extras_notes.c
+screens/extras/extras_screen_lock.c
+screens/extras/extras_stopwatch.c
 screens/context_menu.c
 screens/system/about.c
+screens/system/fruit_about.c
 screens/system/art_health.c
 screens/system/art_check.c
 screens/system/bg_task_info.c
@@ -229,6 +260,9 @@ screens/system/probe_debug.c
 screens/system/sound_scan.c
 screens/system/sound_library.c
 screens/system/debug_menu.c
+#if defined(IPOD_6G) && (CONFIG_PLATFORM & PLATFORM_NATIVE)
+screens/system/lcd_te_debug.c
+#endif
 files/file_ops.c
 files/file_index.c
 files/book_index.c
@@ -254,6 +288,7 @@ screens/playback/quick_screen.c
 #endif
 #ifndef USB_NONE
 screens/system/usb_screen.c
+screens/system/usb_stock.c
 #endif
 
 /* Core-linked "Album covers" screen, ported from the pictureflow plugin.
@@ -263,6 +298,7 @@ screens/system/usb_screen.c
 screens/covers/album_covers.c
 screens/covers/artist_portraits.c
 screens/covers/carousel.c
+screens/covers/reflection.c
 screens/covers/panel_perf.c
 screens/covers/panel_cache.c
 #endif
@@ -325,6 +361,7 @@ screens/settings/eq_editor.c
 screens/settings/eq_curve.c
 screens/main_menu.c
 screens/main_menu_config.c
+screens/fruit_menu.c
 screens/context_menu_config.c
 screens/music_menu_config.c
 screens/settings/common_settings.c
@@ -472,6 +509,10 @@ system/bg_task.c
 system/library_files.c
 system/debug_log.c
 system/battery_log.c
+#if defined(IPOD_6G) && !defined(SIMULATOR)
+system/battery_calibration.c
+system/battery_calibration_model.c
+#endif
 #ifdef HAVE_USBSTACK
 system/usb_log_file.c
 #endif
@@ -479,6 +520,10 @@ draw/color.c
 audio/sound_feedback.c
 #ifdef HAVE_USB_PODLINK
 system/podlink_time.c
+#ifdef IPOD_6G
+system/podlink_shell_playback.c
+system/podlink_shell_lcd.c
+#endif
 #endif
 system/format_time.c
 system/shutdown.c
@@ -516,7 +561,15 @@ iap/iap-library.c
 #ifdef SIMULATOR
 sim/shim-board.c
 sim/shim-buffer.c
+sim/shim-cider.c
+screens/playback/cider_model.c
+screens/playback/cider_store.c
+screens/covers/cider_covers.c
 sim/shim-dircache.c
 sim/shim-fs.c
+sim/shim-glyphs.c
+sim/shim-hwscroll.c
 sim/shim-usb.c
+/* Not a shim: tools/tests/row_glyphs_test.py's menu-row dump. */
+sim/menu-dump.c
 #endif

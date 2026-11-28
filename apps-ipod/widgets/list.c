@@ -186,6 +186,7 @@ void gui_synclist_init(struct gui_synclist * gui_list,
         list_init_item_height(gui_list, i);
     gui_list->data = data;
     gui_list->scroll_all = scroll_all;
+    gui_list->require_row_glyphs = false;
     gui_list->selected_size = selected_size;
     gui_list->title = NULL;
     gui_list->title_icon = Icon_NOICON;
@@ -202,10 +203,12 @@ void gui_synclist_init(struct gui_synclist * gui_list,
     gui_list->callback_get_item_description = NULL;
     gui_list->callback_get_index_key = NULL;
     gui_list->callback_draw_status = NULL;
+    gui_list->callback_get_item_pane = NULL;
     gui_list->count_down = false;
     gui_list->unnumbered = false;
     gui_list->show_notes = false;
     gui_list->header = NULL;
+    gui_list->callback_child_texts = NULL;
     gui_list->generation = ++last_generation;
 }
 
@@ -597,6 +600,18 @@ void gui_synclist_set_description_callback(struct gui_synclist * lists,
     lists->callback_get_item_description = callback;
 }
 
+void gui_synclist_set_pane_callback(struct gui_synclist * lists,
+                                    list_get_pane callback)
+{
+    lists->callback_get_item_pane = callback;
+}
+
+void gui_synclist_set_child_texts_callback(struct gui_synclist * lists,
+                                           list_get_child_texts callback)
+{
+    lists->callback_child_texts = callback;
+}
+
 void gui_synclist_set_index_key_callback(struct gui_synclist * lists,
                                          list_get_name callback)
 {
@@ -707,6 +722,25 @@ static bool list_wheel_event(void)
 #endif
 }
 
+/* A frame of selection movement, which leaves the rows' contents alone. */
+static void draw_moved(struct gui_synclist *list)
+{
+    if (UNLIKELY(!list->parent[SCREEN_MAIN]))
+        return;
+    gui_synclist_layout(list);
+    list_render_draw_moved(list);
+}
+
+/* A wake with motion due: a frame of the list, of the pane beside it, or
+ * both. */
+static void draw_due(struct gui_synclist *list)
+{
+    if (UNLIKELY(!list->parent[SCREEN_MAIN]))
+        return;
+    gui_synclist_layout(list);
+    list_render_draw_due(list);
+}
+
 static void list_move(struct gui_synclist *list, int offset, bool wrap,
                       bool wheel)
 {
@@ -715,7 +749,7 @@ static void list_move(struct gui_synclist *list, int offset, bool wrap,
     int top = list->start_item[SCREEN_MAIN];
     gui_list_select_at_offset(list, offset, wrap);
     list_render_retarget(list, selection, top, offset, wheel);
-    gui_synclist_draw(list);
+    draw_moved(list);
 }
 
 static void list_page(struct gui_synclist *list, int direction)
@@ -730,19 +764,32 @@ bool gui_synclist_do_button(struct gui_synclist * lists, int *actionptr)
 {
     int action = *actionptr;
     static bool pgleft_allow_cancel = false;
-
-    /* A step count comes only with a wheel event. A button -- an accessory
-     * remote's up and down -- carries none and moves one row. */
-    unsigned int data = get_action_data();
-    bool wheel = list_wheel_event();
-    if (list_render_index_action(lists, actionptr, wheel, MAX(1, (data >> 24) & 0x7f)))
-        return true;
-    int next_item_modifier = button_apply_acceleration(data);
-    if (next_item_modifier < 1)
-        next_item_modifier = 1;
+    if (action != ACTION_NONE && action != ACTION_REDRAW && !IS_SYSEVENT(action))
+        list_render_child_input(lists);
 
     /* Repeat actions block list wraparound. */
     bool allow_wrap = lists->wraparound;
+
+    /* The wheel moves the list as stock's does, from the positions it
+     * turned: its event carries the detents, four positions each. A button
+     * -- an accessory remote's up and down -- moves one row. */
+    bool wheel = list_wheel_event();
+    int next = action == ACTION_STD_NEXT || action == ACTION_STD_NEXTREPEAT ?
+               1 : action == ACTION_STD_PREV || action == ACTION_STD_PREVREPEAT ?
+               -1 : 0;
+    if (wheel && next)
+    {
+        int detents = MAX(1, (get_action_data() >> 24) & 0x7f);
+        int rows;
+        bool repeat = action == ACTION_STD_NEXTREPEAT ||
+                      action == ACTION_STD_PREVREPEAT;
+        if (!list_render_wheel(lists, next * detents * 4, &rows) && rows)
+            list_move(lists, rows, allow_wrap && !repeat, wheel);
+        yield();
+        *actionptr = next > 0 ? ACTION_STD_NEXT : ACTION_STD_PREV;
+        return true;
+    }
+    int next_item_modifier = 1;
 
     switch (action)
     {
@@ -834,7 +881,7 @@ bool gui_synclist_do_button(struct gui_synclist * lists, int *actionptr)
         _gui_synclist_speak_item(lists, true);
     if (action == ACTION_NONE && list_render_motion_due(lists))
     {
-        gui_synclist_draw(lists);
+        draw_due(lists);
         return true;
     }
     {
@@ -905,8 +952,9 @@ bool list_do_action(int context, int timeout,
     if (*action == ACTION_NONE)
     {
         if (list_render_motion_due(lists))
-            gui_synclist_draw(lists);
-        lcd_update();
+            draw_due(lists);
+        if (!gui_synclist_moving(lists))
+            lcd_update();
     }
     return handled;
 }

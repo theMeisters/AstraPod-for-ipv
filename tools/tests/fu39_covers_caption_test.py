@@ -23,7 +23,7 @@ else:
     # Execute the old loop's missing notification to prove the same fixture fails.
     update = 'static bool update_caption_version(unsigned int *seen) {(void)seen;return false;}'
 assert 'if (!dark && (art_owed || caption_owed)' in loop
-assert 'current_tick - last_frame_tick >= PF_FRAME_TICKS' in loop
+assert 'frame_due(flow_due)' in loop
 assert 'get_custom_action(CONTEXT_PLUGIN, timeout, get_context_map)' in loop
 quick = loop[loop.index('        case ACTION_STD_QUICKSCREEN:',loop.index('        enum agents_nav_screen nav =')):loop.index('        case PF_MENU:')]
 pre = r'''
@@ -71,6 +71,7 @@ struct carousel_model {unsigned int (*art_version)(int);void (*draw_text)(void);
 static const struct carousel_model provider_model;
 static const struct carousel_model *model=&provider_model;
 static int center_index,resume_index,previous_center;
+enum {pf_idle,pf_scrolling};static int pf_state,target;static bool pf_random_spinning;
 static bool flicking,caption_valid;
 static long moved_at;
 long current_tick;
@@ -122,6 +123,13 @@ static void set_scroll_line(const char*s,int n){snprintf(scroll[n],sizeof scroll
 static void carousel_caption_layout(bool two,struct pf_caption*c){c->y1=0;c->y2=two?1:0;}
 static int get_scroll_line_offset(int n){(void)n;return 0;}
 static void lcd_putsxy(int x,int y,const char*s){(void)x;assert(y>=0&&y<2);snprintf(drawn[y],sizeof drawn[y],"%s",s);draws++;}
+static int caption_rows_y,caption_rows_h,caption_clear_y,caption_clear_h;
+static bool caption_clears_itself;
+static struct {uint32_t text;int x,y,font,fg;bool valid;} caption_artist;
+static uint32_t fnv1a_str(const char*s){uint32_t h=2166136261u;while(*s)h=(h^(unsigned char)*s++)*16777619u;return h;}
+struct font {int height;};static struct font caption_test_font={1};
+static struct font*font_get(int f){(void)f;return &caption_test_font;}
+static void pf_clear_band(int y,int h){(void)y;(void)h;}
 static int agents_nav_pending(void){return AGENTS_NAV_NONE;}
 static void splash(int n,const char*s){(void)n;(void)s;assert(0);}
 static int quick_mode,overlay_calls,waits,joins,restarts;
@@ -223,7 +231,7 @@ int main(void){
 '''.replace('QUICK_BRANCH',quick)
 (O/'config.h').write_text('')
 (O/'kernel.h').write_text('#define HZ 100\nextern long current_tick;\n#define TIME_BEFORE(a,b) ((long)((a)-(b))<0)\n')
-functions='\n'.join([fn(carousel,'carousel_caption_changed'),update,fn(carousel,'carousel_album_caption'),fn(provider,'initial'),fn(provider,'remember').replace('global_status.', 'global_status_cover.'),fn(provider,'text'),fn(provider,'version')])
+functions='\n'.join([fn(carousel,'carousel_caption_index'),fn(carousel,'carousel_caption_changed'),update,fn(carousel,'carousel_album_caption'),fn(provider,'initial'),fn(provider,'remember').replace('global_status.', 'global_status_cover.'),fn(provider,'text'),fn(provider,'version')])
 model='static const struct carousel_model provider_model={version,text,initial};\n'
 entry='\n'.join(fn(provider,name).replace('global_status.', 'global_status_cover.').replace('&model,','&provider_model,')
                 for name in ['wait_for_library','restore_album','cider_covers'])

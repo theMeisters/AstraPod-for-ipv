@@ -33,18 +33,23 @@ fixture = r"""
 #define UNLIKELY(x) (x)
 #define USEC_TIMER 0u
 #define HZ 100
-#define UI_ANIM_FPS 60u
 #define TIMEOUT_BLOCK -1
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
+#define STOCK_MARQUEE_TICK 34000
+#define INDICATOR_HOLD 270000
+#define INDICATOR_STEP_US STOCK_MARQUEE_TICK
 
 struct gui_synclist {
     const int *parent[1];
     unsigned generation;
     void (*callback_prefetch_art)(int,void*,int);
+    void (*callback_child_texts)(void);
 };
 struct list_motion {
     int visible;
     unsigned painted, trace;
     uint32_t started;
+    bool snap;
 };
 struct native_list {
     struct gui_synclist *owner;
@@ -52,9 +57,11 @@ struct native_list {
     bool has_marquee;
     int art_handle, backdrop;
     unsigned font_epoch, artist_generation;
-    struct { bool visible; int last_sel; } overlay;
+    struct { struct { int mode; } qs; bool visible; } overlay;
     struct list_motion motion;
+    struct { bool valid; int indicator; } shown;
     uint32_t marquee_started, marquee_frame;
+    bool batched, repairing;
 };
 static struct native_list state;
 static int renderer_handle = 1;
@@ -67,10 +74,14 @@ static unsigned font_prefetch_epoch(void){return 0;}
 static unsigned artist_tile_generation(void){return 0;}
 static void ui_perf_end(unsigned token) { traces_ended += token != 0; }
 static bool motion_enabled(void) { return true; }
-static unsigned motion_duration(const struct list_motion *motion)
-{ assert(motion->visible); return 8; }
-static int ui_clock_poll_timeout(uint32_t elapsed, unsigned duration, unsigned hz)
-{ assert(elapsed == 0 && duration == 9 && hz == HZ); return 1; }
+static bool stock_marquee(const struct native_list *r) { (void)r; return false; }
+static int indicator_level(const struct native_list *r) { (void)r; return 0; }
+struct ui_pace { uint32_t due; };
+static struct ui_pace glide_pace;
+static uint32_t ui_pace_next(struct ui_pace *pace, uint32_t start)
+{ assert(pace == &glide_pace && start == 0); return pace->due = 5; }
+static int ui_clock_wait_until(uint32_t deadline)
+{ assert(deadline == 5); return 1; }
 static void *core_get_data_pinned(int handle)
 { assert(handle == 1); return &state; }
 static void core_put_data_pinned(void *data)
@@ -79,16 +90,35 @@ static void ui_layer_free(int *layer) { *layer = 0; released++; }
 static bool ui_scrolling_held(void) { return false; }
 static unsigned marquee_frames(void) { return 3; }
 static uint32_t ui_clock_frame(uint32_t clock) { return clock; }
+static uint32_t ui_frame_clock(unsigned frame) { return frame; }
+static uint32_t snap_deadline(const struct native_list *render)
+{ (void)render; return 5; }
+static bool snap_due(const struct native_list *render, uint32_t now)
+{ (void)render; (void)now; return false; }
+static uint32_t batch_deadline(const struct native_list *render)
+{ (void)render; return 5; }
 static void list_render_draw(struct gui_synclist *list)
 { assert(list->parent[0]); drawn++; }
 static void gui_synclist_layout(struct gui_synclist *list)
 { assert(list->parent[0]); laid_out++; }
+static bool split_list(const struct gui_synclist *list) { (void)list; return false; }
+static int menu_pane_deadline(void) { return TIMEOUT_BLOCK; }
+static void child_reset(struct native_list *render)
+{ assert(render == &state && render->owner->callback_child_texts); }
+static int child_deadline(const struct native_list *render,
+                          const struct gui_synclist *list, bool poll)
+{
+    (void)poll;
+    assert(render == &state && !list->callback_child_texts);
+    return TIMEOUT_BLOCK;
+}
 
 @MOTION_OWNER@
 @MOTION_STOP@
 @FORGET_RENDERER@
 @FORGET_LIST@
 @DRAW_LIST@
+@LIST_DEADLINE@
 @MOTION_DEADLINE@
 
 int main(void)
@@ -105,7 +135,8 @@ int main(void)
     state.backdrop = 4;
     state.motion.visible = 6;
     state.motion.trace = 1;
-    state.overlay.last_sel = 2;
+    state.shown.valid = true;
+    state.overlay.visible = true;
     gui_synclist_forget(&b);
     assert(motion_deadline(&a, true) == 1 && motion_deadline(&b, true) == TIMEOUT_BLOCK);
     assert(released == 0 && state.backdrop == 4);
@@ -114,8 +145,9 @@ int main(void)
     assert(motion_deadline(&a, true) == TIMEOUT_BLOCK);
     gui_synclist_forget(&a);
     assert(!state.owner && !state.has_marquee && state.art_handle == -1);
+    assert(!state.shown.valid);
     assert(released == 1 && state.backdrop == 0 && font_releases == 1);
-    assert(traces_ended == 1 && state.motion.visible == 0 && state.overlay.last_sel == -1);
+    assert(traces_ended == 1 && state.motion.visible == 0 && !state.overlay.visible);
 
     gui_synclist_draw(&no_parent);
     assert(laid_out == 0 && drawn == 0);
@@ -130,6 +162,7 @@ for token, source, name in (
     ("@FORGET_RENDERER@", renderer, "list_render_forget"),
     ("@FORGET_LIST@", list_source, "gui_synclist_forget"),
     ("@DRAW_LIST@", list_source, "gui_synclist_draw"),
+    ("@LIST_DEADLINE@", renderer, "list_deadline"),
     ("@MOTION_DEADLINE@", renderer, "motion_deadline"),
 ):
     fixture = fixture.replace(token, function(source, name))

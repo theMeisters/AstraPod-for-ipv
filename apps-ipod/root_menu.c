@@ -22,6 +22,8 @@
 #include "system/appevents.h"
 #include "widgets/menu.h"
 #include "ui/scene.h"
+#include "ui/statusbar.h"
+#include "ui/stock_art_ids.h"
 #include "root_menu.h"
 #include "screens/playback/cider.h"
 #include "screens/covers/carousel.h"
@@ -78,6 +80,7 @@
 #include "viewers/playback_viewer/pv_row.h"
 #include "disk.h"
 #include "sound.h"
+#include "screens/fruit_menu.h"
 #ifdef USB_ENABLE_AUDIO
 #include "usbstack/usb_audio.h"
 #endif
@@ -101,6 +104,11 @@ static int last_screen = GO_TO_ROOT; /* unfortunatly needed so we can resume
 
 /* Set while the screen being loaded was reached by BACK */
 static bool came_back;
+/* The row GO_TO_LIBRARY_ROW opens */
+static const char *library_menu_id, *library_label;
+/* A screen a row of the stock tree left for, whose code do_menu() cannot
+ * return: GO_TO_FILEBROWSER is 0, which is staying in the menu */
+static bool fruit_files_next;
 
 /* Set when Now Playing left by going back, for root_menu() to choose a screen
  * that can be reopened: see wps_back_to() */
@@ -316,8 +324,8 @@ static int browser(void* param)
     static int last_db_dirlevel = 0, last_db_selection = 0, last_ft_dirlevel = 0;
     /* A main-menu row's browse left for a screen one of its rows opens, kept
      * so BACK from that screen lands on the list it was opened from: a
-     * tagnavi row's slot, or ROW_SLOT_PODCASTS */
-    enum { ROW_SLOT_PODCASTS = -2 };
+     * tagnavi row's slot or one of the named shortcut slots */
+    enum { ROW_SLOT_LIBRARY = -3, ROW_SLOT_PODCASTS = -2 };
     static int row_slot = -1, row_dirlevel, row_selection, row_table;
     bool from_home = last_screen == GO_TO_ROOT && !came_back;
 
@@ -441,6 +449,32 @@ static int browser(void* param)
             push_current_activity(ACTIVITY_DATABASEBROWSER);
         break;
 
+        case GO_TO_LIBRARY_ROW:
+            /* Resumed at boot, with no row named since */
+            if (!library_menu_id)
+                return GO_TO_ROOT;
+            if (!wait_for_tagcache_ready() || !db_browser_ready())
+                return GO_TO_PREVIOUS;
+            filter = SHOW_ID3DB;
+            last_ft_dirlevel = tc->dirlevel;
+            tc->dirlevel = 0;
+            tc->currtable = 0;
+            if (came_back && row_slot == ROW_SLOT_LIBRARY)
+            {
+                tc->dirlevel = row_dirlevel;
+                tc->selected_item = row_selection;
+                tc->currtable = row_table;
+                row_slot = -1;
+                push_current_activity(ACTIVITY_DATABASEBROWSER);
+                break;
+            }
+            row_slot = -1;
+            browser_db_clear_shortcut_base();
+            browser_db_enter_menu_row_on_next_load(library_menu_id,
+                                                   library_label);
+            push_current_activity(ACTIVITY_DATABASEBROWSER);
+        break;
+
         case GO_TO_ALBUM_COVERS_TRACKS:
             if (!wait_for_tagcache_ready() || !db_browser_ready())
                 return GO_TO_PREVIOUS;
@@ -469,6 +503,10 @@ static int browser(void* param)
     };
     if ((intptr_t)param == GO_TO_FILEBROWSER || (intptr_t)param == GO_TO_DBBROWSER)
         browse.flags |= BROWSE_HOME_LIBRARY;
+    int screen = (intptr_t)param;
+    if (fruit_menu_active() && (screen == GO_TO_LIBRARY_ROW ||
+        (screen >= GO_TO_TAGNAVI_FIRST && screen <= GO_TO_TAGNAVI_LAST)))
+        browse.flags |= BROWSE_MUSIC_PUSH;
 
     /* The Search row at the top of the file browser's root. Offered only when
      * the directory cache can answer it: the names it searches are the cache's
@@ -558,6 +596,20 @@ static int browser(void* param)
                 || ret_val == GO_TO_DB_SEARCH || ret_val == GO_TO_LISTEN_STATS)
             {
                 row_slot = ROW_SLOT_PODCASTS;
+                row_dirlevel = tc->dirlevel;
+                row_selection = tc->selected_item;
+                row_table = tc->currtable;
+            }
+            tc->dirlevel = last_ft_dirlevel;
+            tc->currtable = 0;
+            last_db_dirlevel = 0;
+            last_db_selection = 0;
+        break;
+
+        case GO_TO_LIBRARY_ROW:
+            if (ret_val == GO_TO_WPS)
+            {
+                row_slot = ROW_SLOT_LIBRARY;
                 row_dirlevel = tc->dirlevel;
                 row_selection = tc->selected_item;
                 row_table = tc->currtable;
@@ -756,7 +808,12 @@ static int wpsscrn(void* param)
         pop_current_activity_without_refresh();
     }
     else
-        pop_current_activity();
+    {
+        /* Now Playing leaves with its own title: the next page draws the
+         * status bar once the transition has its picture of this one. */
+        pop_current_activity_without_refresh();
+        sb_invalidate();
+    }
 
     if ((ret_val == GO_TO_ALBUM_COVERS_TRACKS || ret_val == GO_TO_WPS) &&
         cover_nav_origin_is(GO_TO_WPS))
@@ -796,6 +853,7 @@ static int wps_back_to(int screen)
     {
         case GO_TO_FILEBROWSER:
         case GO_TO_DBBROWSER:
+        case GO_TO_LIBRARY_ROW:
         case GO_TO_PODCASTS:
         case GO_TO_PLAYLISTS_SCREEN:
         case GO_TO_PLAYLIST_VIEWER:
@@ -999,18 +1057,24 @@ static int book_shelf_scrn(void* param)
     return book_shelf_run();
 }
 
-/* No database wait for these two: their list comes from the file index, which
- * walks the disk itself and knows nothing about the tag database. */
+/* No database wait for these three: their list comes from the file index,
+ * which walks the disk itself and knows nothing about the tag database. */
 static int documents_scrn(void* param)
 {
     (void)param;
-    return browser_flat(false);
+    return browser_flat(FLAT_DOCUMENTS);
 }
 
 static int images_scrn(void* param)
 {
     (void)param;
-    return browser_flat(true);
+    return browser_flat(FLAT_IMAGES);
+}
+
+static int videos_scrn(void* param)
+{
+    (void)param;
+    return browser_flat(FLAT_VIDEOS);
 }
 
 static int books_scrn(void* param)
@@ -1220,8 +1284,10 @@ static const struct root_items items[] = {
     [GO_TO_FEATURED_TRACKS] = { featured_tracks_scrn, NULL, &music_menu },
     [GO_TO_DOCUMENTS] = { documents_scrn, NULL, &text_viewer_menu },
     [GO_TO_IMAGES] = { images_scrn, NULL, NULL },
+    [GO_TO_VIDEOS] = { videos_scrn, NULL, NULL },
     [GO_TO_BOOKS] = { books_scrn, NULL, &text_viewer_menu },
     [GO_TO_PODCASTS] = { browser, (void*)GO_TO_PODCASTS, &tagcache_menu },
+    [GO_TO_LIBRARY_ROW] = { browser, (void*)GO_TO_LIBRARY_ROW, &tagcache_menu },
     [GO_TO_SPUN] = { playback_viewer_scrn, NULL, NULL },
     [GO_TO_MUSIC_QUIZ] = { music_quiz_scrn, NULL, &tagcache_menu },
     [GO_TO_LISTEN_STATS] = { listen_stats_scrn, NULL, &tagcache_menu },
@@ -1284,6 +1350,10 @@ MENUITEM_RETURNVALUE(documents_item, ID2P(LANG_DOCUMENTS), GO_TO_DOCUMENTS,
                         NULL, Icon_Font);
 MENUITEM_RETURNVALUE(images_item, ID2P(LANG_IMAGES), GO_TO_IMAGES,
                         NULL, Icon_Font);
+#ifdef HAVE_VIDEO_PLAYER
+MENUITEM_RETURNVALUE(videos_item, ID2P(LANG_VIDEOS), GO_TO_VIDEOS,
+                        NULL, Icon_Font);
+#endif
 MENUITEM_RETURNVALUE(books_item, ID2P(LANG_EBOOKS), GO_TO_BOOKS,
                         NULL, Icon_Font);
 MENUITEM_RETURNVALUE(spun_item, ID2P(LANG_SPUN), GO_TO_SPUN,
@@ -1414,6 +1484,9 @@ static struct menu_table menu_table[] = {
     { "search", &db_search_item },
     { "docs", &documents_item },
     { "images", &images_item },
+#ifdef HAVE_VIDEO_PLAYER
+    { "videos", &videos_item },
+#endif
     { "books", &books_item },
     { "spun", &spun_item },
     { "podcasts", &podcasts_item },
@@ -1490,6 +1563,9 @@ static void root_menu_apply_canonical_order(void)
     static const struct menu_item_ex * const after_tagnavi[] = {
         &current_playlist, &playlists, &spun_item,
         &file_browser, &books_item, &documents_item, &images_item,
+#ifdef HAVE_VIDEO_PLAYER
+        &videos_item,
+#endif
         &shortcut_menu, &quiz_item,
 #ifdef ASTRAPOD_ROCK_COMPAT
         &plugins_item,
@@ -1608,9 +1684,10 @@ static int root_menu_off_find(const struct menu_item_ex *item)
  * default, or new since the order was saved: turned off, after the first of
  * its anchors that is on, else before Settings. Customize Main Menu then
  * shows it there, and turning it on leaves it there. Podcasts and the tagnavi
- * rows are left out: their settings and tagnavi.config place them. Plugins
- * is the exception that goes in on, before Settings: it is on by default, and
- * an order that does not name it was saved before the row existed. */
+ * rows are left out: their settings and tagnavi.config place them. Plugins,
+ * before Settings, and Videos, at its home, are the exceptions that go in on:
+ * each is on by default, and an order that does not name it was saved before
+ * the row existed. */
 static const struct {
     const struct menu_item_ex *item;
     const struct menu_item_ex *after[3];
@@ -1618,6 +1695,9 @@ static const struct {
     { &books_item,        { &file_browser, NULL } },
     { &documents_item,    { &books_item, &file_browser } },
     { &images_item,       { &documents_item, &books_item, &file_browser } },
+#ifdef HAVE_VIDEO_PLAYER
+    { &videos_item,       { &images_item, &books_item, &file_browser } },
+#endif
     { &random_album_item, { &db_browser, NULL } },
     { &db_search_item,    { &db_browser, NULL } },
     { &current_playlist,  { &playlists, NULL } },
@@ -1631,6 +1711,21 @@ static unsigned root_menu_find(const struct menu_item_ex *item, unsigned count)
     for (i = 0; i < count && root_menu__[i] != item; i++)
         ;
     return i;
+}
+
+/* The rows that go in on where the order does not name them */
+static bool root_menu_new_on(const struct menu_item_ex *item)
+{
+#ifdef ASTRAPOD_ROCK_COMPAT
+    if (item == &plugins_item)
+        return true;
+#endif
+#ifdef HAVE_VIDEO_PLAYER
+    if (item == &videos_item)
+        return true;
+#endif
+    (void)item;
+    return false;
 }
 
 /* Turned off at its home, if the order does not name it. 'home' indexes
@@ -1655,8 +1750,7 @@ static void root_menu_place(int idx, int home)
             break;
         }
     }
-#ifdef ASTRAPOD_ROCK_COMPAT
-    if (item == &plugins_item)
+    if (root_menu_new_on(item))
     {
         memmove(&root_menu__[at + 1], &root_menu__[at],
                 (count - at) * sizeof(root_menu__[0]));
@@ -1665,7 +1759,6 @@ static void root_menu_place(int idx, int home)
         root_menu_set_count(count + 1);
         return;
     }
-#endif
     root_menu_off[root_menu_off_count].idx = idx;
     root_menu_off[root_menu_off_count].after = at;
     root_menu_off_count++;
@@ -1829,6 +1922,60 @@ void root_menu_set_audiobooks_row(bool on)
 void root_menu_set_podcasts_row(bool on)
 {
     podcasts_row(on, true);
+}
+
+/* The stock firmware's art for each row: its picture for an empty library
+ * where a row has one, and the music note for the rest. */
+enum list_pane_kind root_menu_item_pane(const struct menu_item_ex *item,
+                                        int *art)
+{
+    *art = STOCK_ART_NO_CONTENT_MUSIC_PREVIEW;
+    if (item == audiobooks_item())
+    {
+        *art = STOCK_ART_NO_CONTENT_AUDIOBOOKS_PREVIEW;
+        return LIST_PANE_CATEGORY;
+    }
+    if (tagnavi_slot_of_item(item) >= 0)
+        return LIST_PANE_ART;
+    if ((item->flags & MENU_TYPE_MASK) != MT_RETURN_VALUE)
+        return LIST_PANE_CATEGORY;
+    switch (item->value)
+    {
+        case GO_TO_DBBROWSER:
+        case GO_TO_ALBUM_COVERS:
+        case GO_TO_RANDOM_ALBUM:
+            return LIST_PANE_ART;
+        case GO_TO_WPS:
+            return LIST_PANE_PLAYING;
+        case GO_TO_MAINMENU:
+        case GO_TO_SYSTEM_SCREEN:
+            return LIST_PANE_DEVICE;
+        case GO_TO_FILEBROWSER:
+        case GO_TO_DOCUMENTS:
+        case GO_TO_PLAYLISTS_SCREEN:
+        case GO_TO_PLAYLIST_VIEWER:
+        case GO_TO_SHORTCUTMENU:
+            *art = STOCK_ART_NO_CONTENT_PLAYLIST_PREVIEW;
+            break;
+        case GO_TO_LASTDOC:
+        case GO_TO_BOOKS:
+            *art = STOCK_ART_NO_CONTENT_AUDIOBOOKS_PREVIEW;
+            break;
+        case GO_TO_IMAGES:
+            *art = STOCK_ART_NO_CONTENT_PHOTO_PREVIEW;
+            break;
+        case GO_TO_VIDEOS:
+            *art = STOCK_ART_NO_CONTENT_MOVIES_PREVIEW;
+            break;
+        case GO_TO_PODCASTS:
+            *art = STOCK_ART_NO_CONTENT_PODCAST_PREVIEW;
+            break;
+        case GO_TO_MUSIC_QUIZ:
+        case GO_TO_BROWSEPLUGINS:
+            *art = STOCK_ART_EXTRAS_GAMES_PREVIEW;
+            break;
+    }
+    return LIST_PANE_CATEGORY;
 }
 
 /* menu_table[] less the tagnavi slots whose row is hidden, such as Custom
@@ -2331,6 +2478,66 @@ static inline int load_screen(int screen)
     return ret_val;
 }
 
+static void scene_enter(struct ui_scene *scene, int from, int to, bool push,
+                        const void *home);
+
+int root_menu_run_screen(int screen)
+{
+    /* The screen slides over the menu that opened it and back, as one run
+     * from Home does. The menu has a key of its own: Home's would have the
+     * parent painter draw Home in its place. */
+    static struct ui_scene row_scene;
+    static const char row_menu;
+    ui_scene_cancel(&row_scene);
+    scene_enter(&row_scene, GO_TO_ROOT, screen, true, &row_menu);
+    int ret = load_screen(screen);
+    if (row_scene.capturing)
+        ui_scene_cancel(&row_scene);
+
+    /* Keep a stock browser row's owning menu on the stack when a track
+     * opens Now Playing. The root dispatcher's history only contains Home. */
+    while (ret == GO_TO_WPS && wps_back_to(screen) == screen &&
+           !cover_nav_active())
+    {
+        scene_enter(&row_scene, screen, GO_TO_WPS, true, &row_menu);
+        ret = load_screen(GO_TO_WPS);
+        if (row_scene.capturing)
+            ui_scene_cancel(&row_scene);
+        if (ret != GO_TO_PREVIOUS)
+        {
+            screen = GO_TO_WPS;
+            break;
+        }
+        back_from_wps = false;
+        scene_enter(&row_scene, GO_TO_WPS, screen, false, &row_menu);
+        came_back = true;
+        ret = load_screen(screen);
+        came_back = false;
+        if (row_scene.capturing)
+            ui_scene_cancel(&row_scene);
+    }
+    if (screen == GO_TO_WPS && ret == GO_TO_PREVIOUS)
+        back_from_wps = false;
+    if (ret == GO_TO_FILEBROWSER)
+    {
+        fruit_files_next = true;
+        return GO_TO_ROOT;
+    }
+    /* A screen's own way out is GO_TO_ROOT, its parent being Home in
+     * AstraPod's tree: here the menu that opened it is the parent. */
+    if (ret != GO_TO_PREVIOUS && ret != GO_TO_ROOT)
+        return ret;
+    scene_enter(&row_scene, screen, GO_TO_ROOT, false, &row_menu);
+    return 0;
+}
+
+int root_menu_library_row(const char *menu_id, const char *label)
+{
+    library_menu_id = menu_id;
+    library_label = label;
+    return root_menu_run_screen(GO_TO_LIBRARY_ROW);
+}
+
 /* The main menu row a long press is on, and the settings it opens on, for
  * the menu below */
 static const struct menu_item_ex *ctx_row;
@@ -2495,16 +2702,59 @@ static int browser_default(void)
     }
 }
 
-static void root_scene_enter(struct ui_scene *scene, int from, int to, bool push)
+/* `home`, when given, is the key of the page standing where Home does. */
+static void scene_enter(struct ui_scene *scene, int from, int to, bool push,
+                        const void *home)
 {
     if (from < GO_TO_ROOT || to < GO_TO_ROOT)
         return;
     if (carousel_wps_pending() &&
         (to == GO_TO_WPS || carousel_wps_returning()))
         return;
+    /* The 3D carousel owns its transition. Keep the source page as the
+     * modal parent until the carousel takes its retained snapshot. */
+    if (global_settings.album_covers_view_mode != CAROUSEL_VIEW_FLAT)
+    {
+        if (to == GO_TO_ALBUM_COVERS || to == GO_TO_ARTIST_PORTRAITS)
+            to = from;
+        else if (from == GO_TO_ALBUM_COVERS || from == GO_TO_ARTIST_PORTRAITS)
+            from = to;
+    }
     /* Identity keys are used only for comparing endpoints. */
-    ui_scene_enter(scene, (const void *)(intptr_t)(from + 16),
-                    (const void *)(intptr_t)(to + 16), push);
+    const void *from_key = (const void *)(intptr_t)(from + 16);
+    const void *to_key = (const void *)(intptr_t)(to + 16);
+    if (home && from == GO_TO_ROOT)
+        from_key = home;
+    if (home && to == GO_TO_ROOT)
+        to_key = home;
+    ui_scene_enter(scene, from_key, to_key, push,
+                   from == GO_TO_WPS || to == GO_TO_WPS);
+}
+
+static void root_scene_enter(struct ui_scene *scene, int from, int to, bool push)
+{
+    scene_enter(scene, from, to, push, NULL);
+}
+
+/* Where the stock tree's main menu was left */
+static int fruit_selected;
+
+/* Home as do_menu() would draw it on return, so that a page kept over
+ * Home can show it afresh. */
+static bool paint_home(const void *page)
+{
+    if (page != (const void *)(intptr_t)(GO_TO_ROOT + 16))
+        return false;
+    audiobooks_row(global_settings.segregate_audiobooks, false);
+    podcasts_row(global_settings.segregate_podcasts, false);
+    lcd_set_viewport(NULL);
+    push_activity_without_refresh(ACTIVITY_MAINMENU);
+    if (fruit_menu_active())
+        menu_paint(fruit_menu_root(), fruit_selected);
+    else
+        menu_paint(&root_menu_, get_selection(global_status.last_screen));
+    pop_current_activity_without_refresh();
+    return true;
 }
 
 void root_menu(void)
@@ -2517,6 +2767,7 @@ void root_menu(void)
     struct ui_scene menu_scene = {0};
     struct ui_scene route_scene = {0};
     int presented = GO_TO_PREVIOUS;
+    ui_scene_set_parent_painter(paint_home);
 
     /* A failed tagnavi.config parse reports no rows at all, and the fixup
      * would drop every database slot from the saved order for good. */
@@ -2581,6 +2832,30 @@ void root_menu(void)
                  * away above it would move */
                 audiobooks_row(global_settings.segregate_audiobooks, false);
                 podcasts_row(global_settings.segregate_podcasts, false);
+                if (fruit_files_next)
+                {
+                    fruit_files_next = false;
+                    next_screen = GO_TO_FILEBROWSER;
+                    break;
+                }
+                if (fruit_menu_active())
+                {
+                    global_status.last_screen = GO_TO_ROOT;
+                    ignore_back_button_stub(true);
+                    if (presented != GO_TO_MAINMENU || !menu_scene.capturing)
+                        root_scene_enter(&route_scene, presented, GO_TO_ROOT,
+                                         false);
+                    next_screen = do_menu(fruit_menu_root(), &fruit_selected,
+                                          NULL, false);
+                    if (route_scene.capturing)
+                        ui_scene_cancel(&route_scene);
+                    presented = GO_TO_ROOT;
+                    ignore_back_button_stub(false);
+                    came_back = false;
+                    if (next_screen != GO_TO_PREVIOUS)
+                        last_screen = GO_TO_ROOT;
+                    break;
+                }
                 if (last_screen != GO_TO_ROOT)
                     selected = get_selection(last_screen);
                 global_status.last_screen = GO_TO_ROOT; /* We've returned to ROOT */
@@ -2588,7 +2863,7 @@ void root_menu(void)
                  * button to be handled by HOST instead of rockbox */
                 ignore_back_button_stub(true);
 
-                if (presented != GO_TO_MAINMENU)
+                if (presented != GO_TO_MAINMENU || !menu_scene.capturing)
                     root_scene_enter(&route_scene, presented, GO_TO_ROOT, false);
                 if (global_settings.animations)
                     menu_link_scene(&menu_scene, &root_menu_, &main_menu_);

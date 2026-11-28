@@ -178,7 +178,7 @@ ROCK_SLOT(void *(*plugin_claim_scratch)(size_t, size_t, size_t *),
 ROCK_SLOT(const char *(*plugin_get_current_filename)(void),
           plugin_get_current_filename, rock_get_current_filename)
 ROCK_SLOT(volatile const long *current_tick, current_tick, &current_tick)
-ROCK_SLOT(struct screen *screens[NB_SCREENS], screens, { &screens[SCREEN_MAIN] })
+ROCK_SLOT(struct screen *screens[NB_SCREENS], screens, { &rock_main_screen })
 ROCK_SLOT(ROCK_SETTINGS_TYPE *global_settings, global_settings, ROCK_SETTINGS_VIEW)
 ROCK_SLOT(struct system_status *global_status, global_status, &global_status)
 ROCK_SLOT(unsigned char **language_strings, language_strings, ROCK_LANGUAGE_VIEW)
@@ -444,3 +444,13 @@ ROCK_SLOT(void *(*plugin_claim_heap)(size_t), plugin_claim_heap, rock_claim_heap
 /* Fixed-size core storage for the Quake engine. */
 ROCK_SLOT(void *(*quake_heap_acquire)(void), quake_heap_acquire,
           rock_quake_heap_acquire)
+
+/* Copied persistent reminders, scoped to the foreground module basename. */
+ROCK_SLOT(bool (*app_tray_register)(const struct rock_tray_bitmap *, unsigned),
+          app_tray_register, rock_app_tray_register)
+ROCK_SLOT(bool (*app_tray_set)(unsigned), app_tray_set, rock_app_tray_set)
+ROCK_SLOT(int (*app_tray_get)(void), app_tray_get, rock_app_tray_get)
+ROCK_SLOT(bool (*app_background_schedule)(const struct rock_tray_rule *, unsigned),
+          app_background_schedule, rock_app_background_schedule)
+ROCK_SLOT(bool (*app_tray_register12)(const struct rock_tray_icon12 *, unsigned),
+          app_tray_register12, rock_app_tray_register12)

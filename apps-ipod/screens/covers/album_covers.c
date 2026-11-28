@@ -39,6 +39,10 @@
 #include <stddef.h>
 #include "string-extra.h"
 #include "config.h"
+#ifdef SIMULATOR
+#include "screens/playback/cider.h"
+#include "screens/playback/cider_library.h"
+#endif
 #include "system.h"          /* MIN/MAX/ALIGN_BUFFER/ALIGN_DOWN */
 #include "rbpaths.h"
 #include "input/action.h"           /* get_action/get_custom_action/button_mapping */
@@ -116,6 +120,7 @@ enum pf_states {
 static int  album_count(void);
 static unsigned int album_art_key(int slide_index);
 static bool album_panel_request(int index, struct panel_request *request);
+static int album_play(int index);
 static int album_panel_play(int index, int track, const struct panel_request *request,
                             const struct panel_cache_row *row);
 static int  jmp_idx_prev(void);
@@ -131,14 +136,17 @@ static void album_prepare(void);
 static int  album_build_index(void);
 static void album_speak(int index);
 static bool album_remember(int index);
+static bool album_key(int index, struct carousel_album_key *key);
 
 static const struct carousel_model album_model = {
     .build_index = album_build_index,
     .count       = album_count,
     .art_key     = album_art_key,
     .panel_request = album_panel_request,
+    .play_album = album_play,
     .panel_play = album_panel_play,
     .remember    = album_remember,
+    .album_key   = album_key,
     .jump_prev   = jmp_idx_prev,
     .jump_next   = jmp_idx_next,
     .draw_text   = draw_album_text,
@@ -152,6 +160,7 @@ static const struct carousel_model album_model = {
     .speak       = album_speak,
     .owns_cache_version = true,
     .title       = (const char *)ID2P(LANG_ALBUM_COVERS),
+    .stock_title = (const char *)ID2P(LANG_COVER_FLOW_TITLE),
 };
 
 /**
@@ -498,6 +507,20 @@ static bool album_remember(int index)
     return true;
 }
 
+/* The names id3_get_index() matches a track by. */
+static bool album_key(int index, struct carousel_album_key *key)
+{
+    if (!db_summary_current(&carousel_idx) || index < 0 || index >= album_count())
+        return false;
+    memset(key, 0, sizeof(*key));
+    get_album_name(index, key->title, sizeof(key->title));
+    get_album_artist(index, key->artist, sizeof(key->artist));
+    long seek = carousel_idx.album_index[index].seek;
+    for (int i = 0; i < album_count() && !key->shared_title; i++)
+        key->shared_title = i != index && carousel_idx.album_index[i].seek == seek;
+    return true;
+}
+
 static void set_initial_slide(const char* selected_file)
 {
     if (pf_resume_last_album)
@@ -628,10 +651,10 @@ struct bg_task album_covers_task =
 /* Drawn directly inside pf_vp -- the same viewport the coverflow itself uses,
  * not a separate panel -- overlaid near the top or bottom of that area, in
  * pf_fg_color, so the now-playing dynamic colour fade applies here as it does
- * everywhere else. Always center_index: there is no mid-scroll transition to
- * track. The album name uses the carousel’s title font
- * where the theme configured one (global_settings.bold_font_file, settings.h)
- * -- not a double-drawn faux bold, which does not look right. */
+ * everywhere else. Always carousel_caption_index(), the album the wheel has
+ * sent the covers to, with no transition between captions. Both lines use the
+ * carousel's caption font, a real bold face -- not a double-drawn faux bold,
+ * which does not look right. */
 static bool album_caption_at(int index, struct carousel_album_header *text)
 {
     get_album_name(index, text->title, sizeof(text->title));
@@ -642,11 +665,12 @@ static bool album_caption_at(int index, struct carousel_album_header *text)
 static void draw_album_text(void)
 {
     char album[TAGCACHE_BUFSZ], artist[TAGCACHE_BUFSZ];
-    get_album_name(center_index,album,sizeof album);
-    get_album_artist(center_index,artist,sizeof artist);
+    int index = carousel_caption_index();
+    get_album_name(index,album,sizeof album);
+    get_album_artist(index,artist,sizeof artist);
     carousel_album_caption(album,artist,
-                           carousel_idx.album_index[center_index].year,
-                           carousel_idx.album_index[center_index].seek ==
+                           carousel_idx.album_index[index].year,
+                           carousel_idx.album_index[index].seek ==
                                carousel_idx.album_untagged_seek,0);
 }
 
@@ -715,6 +739,15 @@ static bool album_panel_request(int index, struct panel_request *request)
     get_album_artist(index, request->artist, sizeof(request->artist));
     request->key = panel_cache_identity("local", request->title, request->artist);
     return true;
+}
+
+static int album_play(int index)
+{
+    if (!db_summary_current(&carousel_idx) || index < 0 || index >= carousel_idx.album_ct)
+        return CAROUSEL_MENU_STAY;
+    pf_cfg.last_album = index;
+    db_summary_play_album_on_exit(&carousel_idx.album_index[index]);
+    return CAROUSEL_PLAY_ALBUM;
 }
 
 static int album_panel_play(int index, int track, const struct panel_request *request,
@@ -974,6 +1007,10 @@ int album_covers(const char *selected_file)
 int album_covers_return(const char *selected_file, bool *remote_return)
 {
     int ret;
+#ifdef SIMULATOR
+    if (cider_available())
+        return cider_covers();
+#endif
     if (remote_return) *remote_return = false;
     if (!cover_nav_active())
         cover_nav_begin(agents_nav_has(AGENTS_NAV_WPS) ? GO_TO_WPS : GO_TO_PREVIOUS);
@@ -991,7 +1028,9 @@ int album_covers_return(const char *selected_file, bool *remote_return)
          * escaping to them. The context menu is here for the same reason. */
         if (ret == CAROUSEL_PLAY_ALBUM)
         {
+            uint32_t start = USEC_TIMER;
             int played = db_summary_play_pending();
+            carousel_wps_note_playlist((uint32_t)USEC_TIMER - start, played > 0);
             if (played > 0)
                 ret = GO_TO_WPS;
             else if (played == DB_ALBUM_PLAY_USB)

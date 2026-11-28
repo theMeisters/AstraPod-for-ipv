@@ -65,6 +65,10 @@
 #include "screens/shortcuts.h"
 #include "screens/system/beat_debug.h"
 #include "screens/system/probe_debug.h"
+#if defined(IPOD_6G) && (CONFIG_PLATFORM & PLATFORM_NATIVE)
+#include "lcd_te_debug.h"
+#include "ui/pace.h"
+#endif
 #ifdef HAVE_USB_PODLINK
 #include "screens/system/podlink_screen.h"
 #endif
@@ -113,6 +117,7 @@
 #include "system/usb_log_file.h"
 #endif
 #include "system/debug_log.h"
+#include "metadata/album_blur.h"
 #ifdef HAVE_USB_HOST_AUDIO
 #include "usb_host_audio.h"
 #endif
@@ -1880,6 +1885,21 @@ static bool dbg_screendump(void)
 
 extern bool write_metadata_log;
 
+/* Writes the album panel's blur cache into the background tasks log. */
+static bool dbg_album_blur(void)
+{
+    debug_log_header(DEBUG_LOG_TASKS, "album blur");
+    int fd = debug_log_open(DEBUG_LOG_TASKS);
+    if (fd >= 0)
+    {
+        album_blur_write_diagnostics(fd);
+        debug_log_close(DEBUG_LOG_TASKS, fd);
+    }
+    splashf(HZ * 2, "%s %s", fd >= 0 ? "Written to" : "Could not write",
+            LIB_TASKS_LOG);
+    return false;
+}
+
 static bool dbg_metadatalog(void)
 {
     write_metadata_log = !write_metadata_log;
@@ -2443,10 +2463,17 @@ static const struct {
         { "Database", dbg_tagcache_info, false, NULL },
         { "Directory cache", dbg_dircache_info, false, NULL },
         { "Featured artists", dbg_featured, false, NULL },
+        { "Album blur", dbg_album_blur, false, NULL },
         { "Metadata log", dbg_metadatalog, false, &write_metadata_log },
 
         { "Screendump on USB", dbg_screendump, false,
           &do_screendump_instead_of_usb },
+#if defined(IPOD_6G) && (CONFIG_PLATFORM & PLATFORM_NATIVE)
+        { "LCD TE diagnostics", lcd_te_debug_screen, false, NULL },
+        { "LCD bus timing", lcd_te_debug_timing, false, NULL },
+        { "LCD TE sync", lcd_te_debug_toggle, false, NULL },
+        { "UI TE pacing", lcd_te_debug_toggle_pacing, false, &ui_te_pacing },
+#endif
 
 #ifdef HAVE_USBSTACK
         { "USB info", dbg_usb_info, false, NULL },
@@ -2550,6 +2577,14 @@ static const char* menu_get_name(int item, void * data,
                                     char *buffer, size_t buffer_len)
 {
     (void)data;
+#if defined(IPOD_6G) && (CONFIG_PLATFORM & PLATFORM_NATIVE)
+    if (menuitems[item].function == lcd_te_debug_toggle)
+    {
+        snprintf(buffer, buffer_len, "%s: %s", P2STR(menuitems[item].desc),
+                 lcd_te_debug_sync_state());
+        return buffer;
+    }
+#endif
     if (!menuitems[item].toggle)
         return P2STR(menuitems[item].desc);
     snprintf(buffer, buffer_len, "%s: %s", P2STR(menuitems[item].desc),

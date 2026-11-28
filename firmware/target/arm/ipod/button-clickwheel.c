@@ -93,6 +93,10 @@ static int int_btn = BUTTON_NONE;
 static struct semaphore button_init_wakeup;
 #endif
 
+#ifdef HAVE_WHEEL_DETENT_MODE
+#include "button-clickwheel-detent.inc"
+#endif
+
 #ifdef CPU_PP
 static void opto_i2c_init(void)
 {
@@ -142,6 +146,10 @@ static inline int ipod_4g_button_read(void)
                 backlight_on();
                 reset_poweroff_timer();
                 
+#ifdef HAVE_WHEEL_DETENT_MODE
+                if (wheel_handle_detents(whl, usec))
+                    return btn;
+#endif
                 /* Check whether the scrollwheel was untouched by accident or by will. */
                 /* This is needed because wheel may be untoched very shortly during rotation */
                 if ( (!wheel_is_touched) && TIME_AFTER(usec, last_wheel_usec + WHEEL_UNTOUCH_TIMEOUT) )

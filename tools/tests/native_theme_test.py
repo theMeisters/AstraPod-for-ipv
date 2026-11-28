@@ -65,6 +65,7 @@ static void check_builtins(void)
     assert(!strcmp(dark.font[UI_FONT_LIST], "18-noto-sans"));
     assert(!strcmp(dark.font[UI_FONT_TITLE], "18-noto-sans-bold"));
     assert(!strcmp(dark.font[UI_FONT_ICON], "24x24-icons"));
+    assert(!strcmp(dark.font[UI_FONT_WPS_TIME], "12-noto-sans"));
     assert(dark.background[UI_BG_LIST] == UI_BG_BLURRED_COVER);
     assert(dark.background[UI_BG_WPS] == UI_BG_COVER_SCRIM);
     assert(dark.background[UI_BG_HANDOFF] == UI_BG_COVER_SCRIM);
@@ -213,12 +214,110 @@ static void check_palette(void)
     assert(ui_theme_color(&theme, UI_COLOR_ACCENT, &palette) == 0xffffff);
 }
 
+/* Classic draws with stock's bitmaps. Its selection bar is
+ * stock's rows, whatever the theme file sets:
+ * exact at their own height, and with the edge lines kept when a row is
+ * shorter. */
+static void check_plastic(void)
+{
+    struct ui_theme theme;
+    ui_theme_builtin(&theme, UI_THEME_CLASSIC);
+    assert(theme.style[UI_STYLE_ART] == UI_ART_PLASTIC);
+    assert(UI_THEME_BUILTIN_COUNT == 5);
+    assert(!strcmp(ui_theme_builtin_name(UI_THEME_CLASSIC), "classic"));
+    assert(theme.style[UI_STYLE_MENU_TREE] == UI_MENU_TREE_ASTRAPOD);
+
+    /* Fruit Company is Classic with the stock menu tree */
+    struct ui_theme fruit;
+    ui_theme_builtin(&fruit, UI_THEME_FRUIT_COMPANY);
+    assert(!strcmp(ui_theme_builtin_name(UI_THEME_FRUIT_COMPANY),
+                   "fruit-company"));
+    assert(fruit.style[UI_STYLE_MENU_TREE] == UI_MENU_TREE_STOCK);
+    assert(fruit.style[UI_STYLE_MOTION] == UI_MOTION_STANDARD);
+
+    /* Fruit Company Ultra is Fruit Company with style.motion=ultra */
+    struct ui_theme ultra;
+    ui_theme_builtin(&ultra, UI_THEME_FRUIT_COMPANY_ULTRA);
+    assert(!strcmp(ui_theme_builtin_name(UI_THEME_FRUIT_COMPANY_ULTRA),
+                   "fruit-company-ultra"));
+    assert(ultra.style[UI_STYLE_MOTION] == UI_MOTION_ULTRA);
+    ultra.style[UI_STYLE_MOTION] = UI_MOTION_STANDARD;
+    assert(!memcmp(&ultra, &fruit, sizeof(fruit)));
+
+    fruit.style[UI_STYLE_MENU_TREE] = UI_MENU_TREE_ASTRAPOD;
+    assert(!memcmp(&fruit, &theme, sizeof(theme)));
+    assert(!strcmp(theme.font[UI_FONT_WPS_TIME], "14-helvetica-bold"));
+    const struct ui_theme_gradient *bar = &theme.gradient[UI_GRADIENT_SELECTION];
+    assert(ui_theme_gradient_at(bar, 0, 25, 0) == 0x96c5da);
+    assert(ui_theme_gradient_at(bar, 12, 25, 0) == 0x0484da);
+    assert(ui_theme_gradient_at(bar, 24, 25, 0) == 0x004386);
+    assert(ui_theme_gradient_at(bar, 1, 24, 0) == 0x09a4e1);
+    assert(ui_theme_gradient_at(bar, 22, 24, 0) == 0x0065d3);
+    assert(ui_theme_gradient_at(bar, 23, 24, 0) == 0x004386);
+
+    static const char motion[] = "podbox-theme=1\nstyle.motion=ultra\n";
+    assert(ui_theme_parse(&theme, motion, sizeof(motion) - 1));
+    assert(theme.style[UI_STYLE_MOTION] == UI_MOTION_ULTRA);
+    static const char bad_motion[] = "podbox-theme=1\nstyle.motion=fast\n";
+    assert(!ui_theme_parse(&theme, bad_motion, sizeof(bad_motion) - 1));
+
+    static const char file[] =
+        "podbox-theme=1\ngradient.selection=000000,ffffff\nstyle.art=plastic\n";
+    assert(ui_theme_parse(&theme, file, sizeof(file) - 1));
+    assert(ui_theme_gradient_at(&theme.gradient[UI_GRADIENT_SELECTION], 24, 25,
+                                0) == 0x004386);
+}
+
+/* Only Classic splits its menus, in the pane's own fonts. */
+static void check_menu_pane(void)
+{
+    struct ui_theme theme;
+    ui_theme_builtin(&theme, UI_THEME_SCRIM);
+    assert(theme.style[UI_STYLE_MENU_PANE] == UI_MENU_PANE_NONE);
+    ui_theme_builtin(&theme, UI_THEME_LIGHT);
+    assert(theme.style[UI_STYLE_MENU_PANE] == UI_MENU_PANE_NONE);
+    ui_theme_builtin(&theme, UI_THEME_CLASSIC);
+    assert(theme.style[UI_STYLE_MENU_PANE] == UI_MENU_PANE_SPLIT);
+    assert(!strcmp(theme.font[UI_FONT_PANE_TITLE], "17-helvetica-bold-pane"));
+    assert(!strcmp(theme.font[UI_FONT_PANE_TEXT], "13-helvetica-bold"));
+
+    static const char file[] = VERSION "style.menu_pane=split\n"
+        "font.pane_title=Local_20-Bold\nfont.pane_text=Local_12\n";
+    assert(ui_theme_parse(&theme, file, sizeof(file) - 1));
+    assert(theme.style[UI_STYLE_MENU_PANE] == UI_MENU_PANE_SPLIT);
+    assert(!strcmp(theme.font[UI_FONT_PANE_TITLE], "Local_20-Bold"));
+    assert(!strcmp(theme.font[UI_FONT_PANE_TEXT], "Local_12"));
+}
+
+/* Classic shares out the list's spare height among the rows and
+ * shows a setting's value in the smaller stock face; Scrim and Light do not. */
+static void check_list_rows(void)
+{
+    struct ui_theme theme;
+    ui_theme_builtin(&theme, UI_THEME_SCRIM);
+    assert(theme.style[UI_STYLE_LIST_ROWS] == UI_LIST_ROWS_PITCH);
+    ui_theme_builtin(&theme, UI_THEME_LIGHT);
+    assert(theme.style[UI_STYLE_LIST_ROWS] == UI_LIST_ROWS_PITCH);
+    ui_theme_builtin(&theme, UI_THEME_CLASSIC);
+    assert(theme.style[UI_STYLE_LIST_ROWS] == UI_LIST_ROWS_FILL);
+    assert(!strcmp(theme.font[UI_FONT_LIST_VALUE], "13-helvetica-bold"));
+
+    static const char file[] = VERSION "style.list_rows=fill\n"
+        "font.list_value=Local_12\n";
+    assert(ui_theme_parse(&theme, file, sizeof(file) - 1));
+    assert(theme.style[UI_STYLE_LIST_ROWS] == UI_LIST_ROWS_FILL);
+    assert(!strcmp(theme.font[UI_FONT_LIST_VALUE], "Local_12"));
+}
+
 int main(void)
 {
     check_builtins();
     check_parser();
     check_palette();
-    puts("PASS native theme defaults, overrides, atomic validation and palette bounds");
+    check_plastic();
+    check_menu_pane();
+    check_list_rows();
+    puts("PASS native theme defaults, overrides, atomic validation, palette bounds, menu pane and list rows");
     return 0;
 }
 ''', objects)

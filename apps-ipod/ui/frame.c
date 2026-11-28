@@ -2,6 +2,7 @@
 #include "config.h"
 #include "plugins/rock_compat.h"
 #include "frame.h"
+#include "hwscroll.h"
 #include "perf.h"
 #include "system.h"
 #include <stddef.h>
@@ -77,6 +78,7 @@ void ui_note_flush(unsigned int usec)
     flush_usec += usec;
     ++flush_count;
     ui_perf_note_submit(usec);
+    ui_hwscroll_flushed();
 }
 unsigned int ui_flush_count(void) { return flush_count; }
 unsigned int ui_render_usec(void) { return render_usec; }
@@ -96,6 +98,7 @@ void ui_flush_dirty(void)
         {
             struct viewport *previous = screens[i].set_viewport(NULL);
             unsigned int start = USEC_TIMER;
+            ui_hwscroll_note_update();
             screens[i].update_rect(region.x, region.y, region.w, region.h);
             ui_note_flush(USEC_TIMER - start);
             screens[i].set_viewport(previous);

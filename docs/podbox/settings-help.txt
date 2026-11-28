@@ -297,8 +297,10 @@ How many steps Perceptual mode divides the range into. More steps mean finer
 control and more presses to cross the range. Used only in Perceptual mode.
 
 [shuffle]
-Plays the current list in a random order. Changing it reshuffles what is
-already playing rather than waiting for the next list.
+Off plays the queue in its original order. Songs mixes individual tracks.
+Albums mixes albums and plays their tracks in disc and track order. Changing
+this setting reorders the current queue. Repeat All mixes the albums again
+when the queue wraps.
 
 [repeat]
 What happens at the end of the list: stop, start again, repeat the one track,
@@ -720,8 +722,9 @@ The order of the shows in Podcasts: by name, or the show with the newest
 episode first. Newest goes by when an episode's file arrived on the player.
 
 [sort ignoring articles]
-Sorts artists and albums as if a leading "The", "A" or "An" were not there, so
-The Beatles sits among the Bs. The names still show in full.
+Sorts artists, albums and the main Songs list as if a leading "The", "A" or
+"An" were not there, so The Beatles sits among the Bs. The names still show
+in full.
 
 Applies to the Music lists and By First Letter. The carousel has its own.
 
@@ -933,25 +936,19 @@ so The Beatles sits among the Bs. The names still show in full.
 size, in two piles either side of the current one.
 
 [album covers scroll speed]
-How far a flick of the wheel carries. Affects both view modes.
+How quickly the covers catch up with the album the wheel has picked. In 3D the
+default, 175%, matches the original iPod's Cover Flow; higher settles sooner.
+Flat times its covers off the wheel, scaled by this setting.
 
 [album covers random spin]
 How many covers go past when holding Play picks an album at random. Long makes
 more of a show of it and takes a little longer to land.
-
-[album covers transition speed]
-How quickly the 3D view settles after scrolling. No effect in Flat, which times
-itself off the wheel instead.
 
 [album covers center margin]
 The gap between the front cover and its neighbours in the 3D view.
 
 [album covers slide tuck]
 How far the side covers stack back behind the front one in the 3D view.
-
-[album covers parallel slides]
-Draws the side covers face-on rather than angled, which reads as a row of
-covers rather than a tunnel.
 
 [album covers pile fade]
 How far the two piles in the Flat view are blended towards the background, so
@@ -1402,6 +1399,18 @@ default. Switch off to set the date and time manually.
 [time format]
 Whether times are shown on a 12- or 24-hour clock.
 
+[time in title]
+Shows the time in the status bar in place of the screen's title. The title
+still shows for two seconds when a screen opens, and for a few seconds after
+the wheel turns. Changes nothing on a theme whose bar has a clock of its own,
+such as Scrim and Light.
+
+[contacts sort]
+Under Fruit Company, the order of Extras > Contacts. First lists a contact as
+"Anna Zimmer", by first name; Last lists "Zimmer, Anna", by last name.
+Contacts are the vCard (.vcf) files in the Contacts folder of the player's
+disk, as iTunes syncs them.
+
 [lang]
 The language of the interface. Loading one replaces the built-in English.
 
@@ -1726,8 +1735,8 @@ Slow. Use it after changing Fast Build, which only affects thumbnails made from
 then on, or if the cached images themselves look wrong.
 
 [action: Rescan Books, Documents & Images]
-Rebuilds the Books lists and the flat Documents and Images lists from a walk
-of the disk.
+Rebuilds the Books lists and the flat Documents, Images and Videos lists from
+a walk of the disk.
 
 It reruns itself after a USB session, which is when files normally change, so
 this is for when they changed some other way.
@@ -2313,3 +2322,11 @@ folder.
 
 [action: Save Recording Preset]
 Saves the current recording settings in a file you can load again.
+
+[action: Music Menu]
+Under Fruit Company, the rows of the Music menu: Select ticks or clears one.
+Reset Menu puts back the original iPod's, which is all of them.
+
+[action: Advanced Settings]
+Under Fruit Company, AstraPod's own settings: every setting the other themes
+show under Settings, Theme Settings among them.

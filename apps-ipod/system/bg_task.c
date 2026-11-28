@@ -24,6 +24,7 @@
 #include "panic.h"
 #include "database/tagcache.h"
 #include "system/debug_log.h"
+#include "battery_calibration.h"
 #include "bg_task.h"
 #include "font.h"
 #ifdef HAVE_PODBOX_FONT
@@ -251,7 +252,8 @@ bool bg_task_should_stop(const struct bg_task *task)
         return true;
 
     /* A scan must yield before a settled album can be prepared. */
-    if (queue_peek_ex(&bg_queue, NULL, 0, QPEEK_FILTER1(BG_EVENT_PANEL)))
+    if (queue_peek_ex(&bg_queue, NULL, 0, QPEEK_FILTER1(BG_EVENT_PANEL)) ||
+        queue_peek_ex(&bg_queue, NULL, 0, QPEEK_FILTER1(BG_EVENT_BLUR)))
         return true;
 #ifdef HAVE_PODBOX_FONT
     if (queue_peek_ex(&bg_queue, NULL, 0, QPEEK_FILTER1(BG_EVENT_GLYPHS)))
@@ -499,6 +501,9 @@ static void bg_thread(void)
 #endif
 
             case SYS_TIMEOUT:
+#if defined(IPOD_6G) && !defined(SIMULATOR)
+                battery_calibration_poll();
+#endif
                 for (i = 0; i < bg_tasks_count; i++)
                     bg_task_tick(bg_tasks[i]);
                 for (i = 0; i < bg_steps_count; i++)
@@ -544,10 +549,12 @@ void bg_task_start(void)
 #endif
 }
 
-void bg_task_post(struct bg_task *task, long id)
+bool bg_task_post(struct bg_task *task, long id)
 {
-    if (bg_thread_id)
-        queue_post(&bg_queue, id, (intptr_t)task);
+    if (!bg_thread_id)
+        return false;
+    queue_post(&bg_queue, id, (intptr_t)task);
+    return true;
 }
 
 bool bg_task_queued(const struct bg_task *task, long id)

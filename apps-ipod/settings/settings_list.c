@@ -55,6 +55,7 @@
 #include "system/debug_log.h"
 #include "audio/playback.h"
 #include "widgets/list.h"
+#include "widgets/splash.h"
 #include "rbunicode.h"
 #include "audio/pcm_record.h"
 #include "audio/peak_meter.h"
@@ -716,26 +717,14 @@ static void debug_log_callback(bool on)
     debug_log_apply();
 }
 
-/* perform shuffle/unshuffle of the current playlist based on the boolean provided */
-static void shuffle_playlist_callback(bool shuffle)
+static void shuffle_playlist_callback(int mode)
 {
-    struct playlist_info *playlist = playlist_get_current();
-    if (playlist->started)
+    if (!playlist_set_shuffle_mode(mode))
     {
-        if ((audio_status() & AUDIO_STATUS_PLAY) == AUDIO_STATUS_PLAY)
-        {
-            replaygain_update();
-            if (shuffle)
-            {
-                playlist_randomise(playlist, current_tick, true);
-            }
-            else
-            {
-                playlist_sort(playlist, true);
-            }
-        }
+        global_settings.shuffle_mode = playlist_get_current()->shuffle_mode;
+        splash(HZ, ID2P(LANG_PLAYLIST_CONTROL_ACCESS_ERROR));
     }
-    iap_on_shuffle_state(shuffle);
+    settings_save();
 }
 
 static void repeat_mode_callback(int repeat)
@@ -873,8 +862,10 @@ const struct settings_list settings[] = {
 
 
     /* playback */
-    OFFON_SETTING(F_CB_ON_SELECT_ONLY|F_CB_ONLY_IF_CHANGED, playlist_shuffle,
-                  LANG_SHUFFLE, false, "shuffle", shuffle_playlist_callback),
+    CHOICE_SETTING(F_CB_ON_SELECT_ONLY|F_CB_ONLY_IF_CHANGED, shuffle_mode,
+                   LANG_SHUFFLE, SHUFFLE_OFF, "shuffle", "off,on,albums",
+                   shuffle_playlist_callback, NUM_SHUFFLE_MODES,
+                   ID2P(LANG_OFF), ID2P(LANG_FRUIT_SONGS), ID2P(LANG_ALBUMS)),
 
     CHOICE_SETTING(F_CB_ON_SELECT_ONLY|F_CB_ONLY_IF_CHANGED, repeat_mode,
                    LANG_REPEAT, REPEAT_OFF, "repeat", "off,all,one,shuffle"
@@ -955,6 +946,8 @@ const struct settings_list settings[] = {
     CHOICE_SETTING(0, timeformat, LANG_TIMEFORMAT, 1,
         "time format", "24hour,12hour", NULL, 2,
         ID2P(LANG_24_HOUR_CLOCK), ID2P(LANG_12_HOUR_CLOCK)),
+    OFFON_SETTING(0, time_in_title, LANG_FRUIT_TIME_IN_TITLE, false,
+                  "time in title", NULL),
     OFFON_SETTING(0,show_icons, LANG_SHOW_ICONS ,true,"show icons", NULL),
     OFFON_SETTING(0,show_debug_menu, LANG_SHOW_DEBUG_MENU, false,
                   "show debug menu", NULL),
@@ -1973,8 +1966,6 @@ const struct settings_list settings[] = {
     INT_SETTING(0, album_covers_slide_tuck, LANG_NUMBER_OF_SLIDES, 32,
                 "album covers slide tuck", UNIT_INT, 0, 64, 1,
                 NULL, NULL, NULL),
-    OFFON_SETTING(0, album_covers_parallel_slides, LANG_SPACING, true,
-                  "album covers parallel slides", NULL),
     /* Diagnostics: append what the two background workers are doing to
      * .rockbox/logs/tagcache.log and art.log. Both drive the same
      * "Building" indicator, so when it will not go away these say which. */
@@ -2003,10 +1994,6 @@ const struct settings_list settings[] = {
                    1, "album covers random spin", "short,medium,long", NULL, 3,
                    ID2P(LANG_RANDOM_SPIN_SHORT), ID2P(LANG_RANDOM_SPIN_MEDIUM),
                    ID2P(LANG_RANDOM_SPIN_LONG)),
-    INT_SETTING(0, album_covers_transition_speed,
-                LANG_CAROUSEL_TRANSITION_SPEED, 325,
-                "album covers transition speed", UNIT_PERCENT, 100, 400, 25,
-                NULL, NULL, NULL),
     CHOICE_SETTING(0, album_covers_show_album_name, LANG_SHOW_ALBUM_TITLE,
                   4, "album covers show album name",
                   "hide,bottom,top,both top,both bottom", NULL, 5,
@@ -2032,6 +2019,21 @@ const struct settings_list settings[] = {
     INT_SETTING(F_BANFROMQS, music_menu_sig, LANG_MUSIC_BROWSER, 0,
                 "music menu signature", UNIT_INT, 0, 0x7fffffff, 1,
                 NULL, NULL, NULL),
+    /* Fruit Company's own main menu and Music menu rows: Music, Radio,
+     * Photos, Podcasts, Videos, Extras and Shuffle Songs on the main menu,
+     * all of Music, as the stock firmware starts. Their checklists are the UI.
+     * Every bit of the main menu's is a row, the sign bit Playback Report. */
+    INT_SETTING(F_BANFROMQS, fruit_main_menu, LANG_MAIN_MENU, 0x20107081,
+                "fruit main menu", UNIT_INT, -0x7fffffff - 1, 0x7fffffff, 1,
+                NULL, NULL, NULL),
+    INT_SETTING(F_BANFROMQS, fruit_music_menu, LANG_FRUIT_MUSIC_MENU, 0x7ff,
+                "fruit music menu", UNIT_INT, 0, 0x7fffffff, 1,
+                NULL, NULL, NULL),
+    /* Fruit Company's Settings > Sort By: Extras > Contacts in order of
+     * first or last name */
+    CHOICE_SETTING(0, contacts_sort, LANG_CONTACTS_SORT_BY, 0,
+                   "contacts sort", "first,last", NULL, 2,
+                   ID2P(LANG_CONTACTS_FIRST), ID2P(LANG_CONTACTS_LAST)),
     /* Guest credits, mined out of the title and per-track artist tags. Off by
      * default: reading them is a guess at what a tag meant, and a library
      * whose owner did not ask for it should not grow rows out of one. Off,
@@ -2224,7 +2226,7 @@ const struct settings_list settings[] = {
                   qs_load_from_cfg, qs_write_to_cfg,
                   qs_is_changed, qs_set_default),
    CUSTOM_SETTING(0, qs_items[QUICKSCREEN_LEFT], LANG_LEFT_QS_ITEM,
-                  &global_settings.playlist_shuffle, "qs left",
+                  &global_settings.shuffle_mode, "qs left",
                   qs_load_from_cfg, qs_write_to_cfg,
                   qs_is_changed, qs_set_default),
    CUSTOM_SETTING(0, qs_items[QUICKSCREEN_RIGHT], LANG_RIGHT_QS_ITEM,

@@ -77,6 +77,14 @@ void button_clear_queue(void);
 void button_clear_pressed(void);
 long button_get(bool block);
 long button_get_w_tmo(int ticks);
+#if defined(IPOD_6G) && (CONFIG_PLATFORM & PLATFORM_NATIVE) && !defined(BOOTLOADER)
+#define HAVE_BUTTON_FRAME_DEADLINE
+/* One-shot: wakes the calling thread's next timed button wait at deadline.
+ * An earlier armed deadline that has not passed is kept. */
+void button_arm_frame_deadline(uint32_t deadline);
+/* Disarms a one-shot deadline of the calling thread and returns it. */
+bool button_take_frame_deadline(uint32_t *deadline);
+#endif
 #if (defined(HAVE_USB_PODLINK) || (defined(SIMULATOR) && defined(IPOD_6G))) && !defined(BOOTLOADER)
 void button_set_ui_filter(long (*filter)(long));
 #endif
@@ -94,6 +102,13 @@ bool lineout_inserted(void);
 #ifdef HAVE_WHEEL_POSITION
 int wheel_status(void);
 void wheel_send_events(bool send);
+#endif
+
+#if defined(IPOD_6G) && (CONFIG_PLATFORM & PLATFORM_NATIVE) && !defined(BOOTLOADER)
+#define HAVE_WHEEL_DETENT_MODE
+void wheel_set_detent_mode(bool enabled);
+#else
+static inline void wheel_set_detent_mode(bool enabled) { (void)enabled; }
 #endif
 
 #ifdef HAVE_WHEEL_ACCELERATION

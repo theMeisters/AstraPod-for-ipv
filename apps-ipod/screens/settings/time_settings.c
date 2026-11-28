@@ -19,6 +19,7 @@
 #include "input/action.h"
 #include "settings/settings.h"
 #include "widgets/menu.h"
+#include "ui/scene.h"
 #include "system/activity.h"
 #include "system/format_time.h"
 #include "widgets/keyboard.h"
@@ -72,6 +73,7 @@ MENUITEM_FUNCTION(time_set, 0, ID2P(LANG_SET_TIME),
 MENUITEM_SETTING(sync_computer_time, &global_settings.sync_time_from_computer, NULL);
 #endif
 MENUITEM_SETTING(timeformat, &global_settings.timeformat, NULL);
+MENUITEM_SETTING(time_in_title, &global_settings.time_in_title, NULL);
 
 static void draw_timedate(struct viewport *vp, struct screen *display)
 {
@@ -168,7 +170,7 @@ MAKE_MENU(time_menu, ID2P(LANG_TIME_MENU), time_menu_callback, Icon_NOICON,
 #ifdef HAVE_USB_PODLINK
           &sync_computer_time,
 #endif
-          &timeformat);
+          &timeformat, &time_in_title);
 
 const struct menu_item_ex *time_settings_menu(void)
 {
@@ -179,6 +181,9 @@ int time_screen(void* ignored)
 {
     (void)ignored;
     int nb_lines, font_h, ret;
+    struct ui_scene scene = {0};
+    if (!ui_scene_automatic())
+        ui_scene_open_page(&scene, "time-menu-push");
     menu_was_pressed = false;
 
     push_current_activity(ACTIVITY_TIMEDATESCREEN);
@@ -207,6 +212,7 @@ int time_screen(void* ignored)
 
 
     ret = do_menu(&time_menu, NULL, menu, false);
+    ui_scene_close_modal(&scene, ret != MENU_ATTACHED_USB, "time-menu-pop");
     pop_current_activity();
     /* see comments above in the button callback */
     if (!menu_was_pressed && ret == GO_TO_PREVIOUS)

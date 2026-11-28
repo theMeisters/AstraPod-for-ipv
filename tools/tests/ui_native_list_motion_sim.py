@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise native list glide, edge margins, and spring-back in SDL."""
+"""Exercise Light's list glide, edge margins, and spring-back in SDL."""
 
 import argparse
 import json
@@ -25,9 +25,10 @@ MARKER_X = 47
 THUMB_X = 305
 EMPTY_X = 314
 TRACK_COUNT = 20
-# SDL accelerates notches less than 50 ms apart. Keep each notch at one
-# row while still interrupting the 8-frame list glide.
-DETENT_FRAMES = 3.6
+# The list accelerates a spin faster than 20 ms a wheel position, 80 ms a
+# notch. Keep each notch at one row while still interrupting the 8-frame
+# list glide.
+DETENT_FRAMES = 5.4
 
 
 def driver_delay(frames):
@@ -122,7 +123,7 @@ def run(binary, resource, root, output, env, animations, theme_motion_off=False)
         themes = rockbox / "native-themes"
         themes.mkdir()
         (themes / "still.podtheme").write_text("podbox-theme=1\nmotion_scale=0\n")
-    theme = "still" if theme_motion_off else "scrim"
+    theme = "still" if theme_motion_off else "light"
     (rockbox / "config.cfg").write_text(
         "start in screen: files\nshow files: supported\nlist wraparound: off\n"
         "backlight timeout: off\nvoice menus: off\nkeyclick: off\n"

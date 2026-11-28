@@ -114,7 +114,7 @@ Settings
 
 | Setting | What it does | Default | |
 |---|---|---|---|
-| Shuffle | Plays the current list in a random order. Changing it reshuffles what is already playing rather than waiting for the next list. | No |  |
+| Shuffle | Off plays the queue in its original order. Songs mixes individual tracks. Albums mixes albums and plays their tracks in disc and track order. Changing this setting reorders the current queue. Repeat All mixes the albums again when the queue wraps. | Off |  |
 | Repeat | What happens at the end of the list: stop, start again, repeat the one track, reshuffle and go again, or loop between two marks you set. | Off |  |
 | Play Selected First | Choosing a track starts from that track rather than from the top of the folder, with the rest of the folder queued behind it. | Yes |  |
 | Anti-Skip Buffer | How much audio is read ahead and held in memory before the disk is allowed to stop. Raise it if playback stutters when the player is jostled. The cost is battery: a bigger buffer means longer reads, but fewer of them. | 5 s | **Adv** |
@@ -285,7 +285,7 @@ Hold Select on the recorder to open its settings.
 | Sort ▸ Artists By | The order of the artist lists in Music: by name, or most played first. Plays are counted from the albums an artist heads, so an artist who only guests on other albums sorts with the unplayed ones. | Name |  |
 | Sort ▸ Audiobooks By | The order of the books in Audiobooks: by name, or by author and then name, so each author's books sit together. | Name | **Adv** |
 | Sort ▸ Shows By | The order of the shows in Podcasts: by name, or the show with the newest episode first. Newest goes by when an episode's file arrived on the player. | Name | **Adv** |
-| Sort ▸ Ignore The/A/An | Sorts artists and albums as if a leading "The", "A" or "An" were not there, so The Beatles sits among the Bs. The names still show in full. Applies to the Music lists and By First Letter. The carousel has its own. | No |  |
+| Sort ▸ Ignore The/A/An | Sorts artists, albums and the main Songs list as if a leading "The", "A" or "An" were not there, so The Beatles sits among the Bs. The names still show in full. Applies to the Music lists and By First Letter. The carousel has its own. | No |  |
 | Show Year in Album Lists | Shows each album's release year in the Music lists, before or after its name, so a discography reads in order at a glance. The carousel has its own setting. | No |  |
 | Extra Rows ▸ [All Tracks] | Shows the [All Tracks] row at the top of the Music lists above the tracks, which plays everything below it: every track by an artist, in a genre and so on. Off only hides the row: playing or queueing an artist or genre from its context menu still takes every track. | Yes |  |
 | Extra Rows ▸ [Random] | Shows the [Random] row at the top of the Music lists, which opens a random entry of the list, or plays a random track of an album. | Yes |  |
@@ -349,7 +349,7 @@ Audiobooks lists have no <All Tracks> or <Random> rows.
 | Sort ▸ Artists By | The order artist portraits appear in: by name, or most played first. | Name |  |
 | Sort ▸ Ignore The/A/An | Sorts covers and portraits as if a leading "The", "A" or "An" were not there, so The Beatles sits among the Bs. The names still show in full. | No |  |
 | On Album Select | What Select does on a cover: open the album's track list, or start playing it. | Show tracks |  |
-| Scroll Speed | How far a flick of the wheel carries. Affects both view modes. | 175% |  |
+| Scroll Speed | How quickly the covers catch up with the album the wheel has picked. In 3D the default, 175%, matches the original iPod's Cover Flow; higher settles sooner. Flat times its covers off the wheel, scaled by this setting. | 175% |  |
 | Random Spin Length | How many covers go past when holding Play picks an album at random. Long makes more of a show of it and takes a little longer to land. | Medium |  |
 
 **Appearance** opens `Settings > Appearance > Carousel`, below.
@@ -400,7 +400,7 @@ below the table.
 | Update Database | Finds music added since the last scan. The fix for *my new album isn't showing up*. |
 | Update Index | Makes Album Covers lay out its covers afresh the next time it opens. |
 | Update Art Cache | Fills in thumbnails that are missing, for artwork added to folders already scanned, and redoes those whose image was replaced or deleted. |
-| Rescan Books, Documents & Images | Rebuilds the Books lists and the flat Documents and Images lists. Normally reruns itself after a USB session. |
+| Rescan Books, Documents & Images | Rebuilds the Books lists and the flat Documents, Images and Videos lists. Normally reruns itself after a USB session. |
 | Update Sound Analysis | Measures tracks the sound analysis has not covered, and retries any it could not read. Needs the charger, and holds the player while it runs. |
 | Rebuild Playback Report | Discards the report's saved figures, the track names it resolved and the moved folders it matched, so it reads the log and the database again. For names that still look wrong after a database update. |
 | Rebuild Database | Discards the database and reads every file again, keeping play counts and ratings. Slow. |
@@ -506,8 +506,6 @@ Also reached as **Appearance** under `Settings > Playback > Now Playing Screen`.
 | View Mode | 3D angles the covers away on both sides. Flat lays them face-on and the same size, in two piles either side of the current one. | 3D |  |
 | 3D Centre Margin | The gap between the front cover and its neighbours in the 3D view. | 0 | **Adv** |
 | 3D Slide Tuck | How far the side covers stack back behind the front one in the 3D view. | 32 | **Adv** |
-| 3D Parallel Slides | Draws the side covers face-on rather than angled, which reads as a row of covers rather than a tunnel. | Yes | **Adv** |
-| 3D Transition Speed | How quickly the 3D view settles after scrolling. No effect in Flat, which times itself off the wheel instead. | 325% | **Adv** |
 | Flat Pile Fade | How far the two piles in the Flat view are blended towards the background, so the cover in the middle stands out. Zero leaves them solid. | 0% | **Adv** |
 | Flat Pile Offset | How far below the middle cover the Flat view's piles sit. A cover eases down onto its pile as it leaves and back up as it arrives. | 0 px | **Adv** |
 | Artwork Filter ▸ Filter 1 | First of three image adjustments applied to the covers in the carousel. Art rows in the browser are not affected. | Off | **Adv** |
@@ -721,6 +719,7 @@ restart, which costs battery life: restart the player afterwards.
 |---|---|---|---|
 | Sync time from computer | Sets the player's clock from a connected computer running HerdRemote. On by default. Switch off to set the date and time manually. | On | |
 | Time Format | Whether times are shown on a 12- or 24-hour clock. | 12 Hour Clock |  |
+| Time in Title | Shows the time in the status bar in place of the screen's title. The title still shows for two seconds when a screen opens, and for a few seconds after the wheel turns. Changes nothing on a theme whose bar has a clock of its own, such as Scrim and Light. | Off |  |
 
 ### System — Startup/Shutdown
 
@@ -780,6 +779,18 @@ off, and how much space their files take. A log file that reaches 256 KB is
 renamed with `.1` before its extension, replacing the last one, and a new file
 starts; send both when asked for a log. While any log is on, a message at
 startup says so, and how long is left.
+
+---
+
+## Fruit Company
+
+Under the Fruit Company theme, Settings shows the original iPod's rows. Most
+are settings listed above under AstraPod's names; this one is Fruit Company's
+own.
+
+| Setting | What it does | Default | |
+|---|---|---|---|
+| Sort By | Under Fruit Company, the order of Extras > Contacts. First lists a contact as "Anna Zimmer", by first name; Last lists "Zimmer, Anna", by last name. Contacts are the vCard (.vcf) files in the Contacts folder of the player's disk, as iTunes syncs them. | First |  |
 
 ---
 
