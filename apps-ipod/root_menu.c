@@ -223,7 +223,8 @@ static bool wait_for_tagcache_ready(void)
              * checked. After that a restart really is the repair: the boot
              * check commits a leftover database_tmp.tcd, and rebuilds
              * outright when the headers do not pass. */
-            if (stat->commit_step == 0 && stat->processed_entries == 0)
+            if (!tagcache_is_busy() &&
+                stat->commit_step == 0 && stat->processed_entries == 0)
             {
                 if (++idle_passes > 6)
                 {
@@ -1472,7 +1473,6 @@ static struct menu_callback_with_desc root_menu_desc = {
  * every config.cfg already out there. */
 static struct menu_table menu_table[] = {
     { "pictureflow", &album_covers_item },
-    { "artistportraits", &artist_portraits_item },
     { "database", &db_browser },
 #ifdef HAVE_USB_PODLINK
     { "cider", &cider_item },
@@ -1487,9 +1487,7 @@ static struct menu_table menu_table[] = {
 #ifdef HAVE_VIDEO_PLAYER
     { "videos", &videos_item },
 #endif
-    { "books", &books_item },
     { "spun", &spun_item },
-    { "podcasts", &podcasts_item },
     { "playlists", &playlists },
     { "currentplaylist", &current_playlist },
     { "quiz", &quiz_item },
@@ -1539,7 +1537,7 @@ static void root_menu_set_count(unsigned count)
 
 /* The default order of the main menu: Resume/Now Playing, Music, Album
  * covers, [tagnavi rows, in whatever order they're already in], Playlists,
- * Files, Books, Shortcuts, Settings, System. Applied by root_menu_set_default()
+ * Files, Shortcuts, Settings, System. Applied by root_menu_set_default()
  * only -- a saved order is the user's, and nothing that loads or amends it
  * may re-sort it, or Move in Customize Main Menu is undone on the spot. It is
  * a pass rather than the order of menu_table[] because tagnavi slots must
@@ -1557,12 +1555,12 @@ static void root_menu_apply_canonical_order(void)
 #ifdef HAVE_USB_PODLINK
         &cider_item,
 #endif
-        &album_covers_item, &artist_portraits_item,
+        &album_covers_item,
         &random_album_item,
     };
     static const struct menu_item_ex * const after_tagnavi[] = {
         &current_playlist, &playlists, &spun_item,
-        &file_browser, &books_item, &documents_item, &images_item,
+        &file_browser, &documents_item, &images_item,
 #ifdef HAVE_VIDEO_PLAYER
         &videos_item,
 #endif
@@ -1692,11 +1690,10 @@ static const struct {
     const struct menu_item_ex *item;
     const struct menu_item_ex *after[3];
 } root_menu_homes[] = {
-    { &books_item,        { &file_browser, NULL } },
-    { &documents_item,    { &books_item, &file_browser } },
-    { &images_item,       { &documents_item, &books_item, &file_browser } },
+    { &documents_item,    { &file_browser, NULL } },
+    { &images_item,       { &documents_item, &file_browser, NULL } },
 #ifdef HAVE_VIDEO_PLAYER
-    { &videos_item,       { &images_item, &books_item, &file_browser } },
+    { &videos_item,       { &images_item, &file_browser, NULL } },
 #endif
     { &random_album_item, { &db_browser, NULL } },
     { &db_search_item,    { &db_browser, NULL } },
@@ -1900,18 +1897,14 @@ static bool spoken_held(int kind)
 
 static void audiobooks_row(bool on, bool unhide)
 {
-    struct menu_item_ex *books = audiobooks_item();
-
-    if (books)
-        spoken_row(books, &db_browser, on && spoken_held(1), unhide);
+    (void)on;
+    (void)unhide;
 }
 
-/* After Audiobooks where that is on, else after Music */
 static void podcasts_row(bool on, bool unhide)
 {
-    if (audiobooks_item())
-        spoken_row((struct menu_item_ex *)&podcasts_item, audiobooks_item(),
-                   on && spoken_held(2), unhide);
+    (void)on;
+    (void)unhide;
 }
 
 void root_menu_set_audiobooks_row(bool on)

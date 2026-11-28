@@ -312,10 +312,8 @@ MENUITEM_SETTING_W_LABEL(sort_documents, &global_settings.sort_documents,
                          ID2P(LANG_DOCUMENTS), NULL);
 MENUITEM_SETTING_W_LABEL(sort_images, &global_settings.sort_images,
                          ID2P(LANG_IMAGES), NULL);
-MENUITEM_SETTING_W_LABEL(book_sort_by, &global_settings.book_sort_by,
-                         ID2P(LANG_EBOOKS), NULL);
 MAKE_MENU(file_sort_menu, ID2P(LANG_SORT_MENU), 0, Icon_NOICON,
-          &sort_case, &sort_dir, &sort_file, &book_sort_by, &sort_documents,
+          &sort_case, &sort_dir, &sort_file, &sort_documents,
           &sort_images, &interpret_numbers);
 MENUITEM_SETTING(dirfilter, &global_settings.dirfilter, NULL);
 MENUITEM_SETTING(show_filename_ext, &global_settings.show_filename_ext, NULL);
@@ -1050,20 +1048,13 @@ MAKE_MENU(wps_settings, ID2P(LANG_WPS), 0, Icon_Playback_menu
 
 
 
-/* The search boxes over the library: Music's, Audiobooks', Podcasts' and
- * Books'. One set of limits for all four, and an order for each. */
+/* The search box over the music library. */
 MENUITEM_SETTING(db_search_max_rows, &global_settings.db_search_max_rows, NULL);
 MENUITEM_SETTING(db_search_min_letters,
                  &global_settings.db_search_min_letters, NULL);
 MENUITEM_SETTING(db_search_order, &global_settings.db_search_order, NULL);
-MENUITEM_SETTING(audiobook_search_order,
-                 &global_settings.audiobook_search_order, NULL);
-MENUITEM_SETTING(podcast_search_order,
-                 &global_settings.podcast_search_order, NULL);
-MENUITEM_SETTING(book_search_order, &global_settings.book_search_order, NULL);
 MAKE_MENU(search_menu, ID2P(LANG_DB_SEARCH), 0, Icon_NOICON,
-          &db_search_max_rows, &db_search_min_letters, &db_search_order,
-          &audiobook_search_order, &podcast_search_order, &book_search_order
+          &db_search_max_rows, &db_search_min_letters, &db_search_order
           );
 
 /* How the Music browser presents what the database holds -- as against the
@@ -1150,15 +1141,8 @@ MENUITEM_SETTING_W_LABEL(database_sort_artists_by,
 MENUITEM_SETTING_W_LABEL(sort_ignore_articles,
                          &global_settings.sort_ignore_articles,
                          ID2P(LANG_SORT_IGNORE_ARTICLES_SHORT), NULL);
-MENUITEM_SETTING_W_LABEL(podcast_sort_shows_by,
-                         &global_settings.podcast_sort_shows_by,
-                         ID2P(LANG_SORT_SHOWS_BY_SHORT), NULL);
-MENUITEM_SETTING_W_LABEL(audiobook_sort_books_by,
-                         &global_settings.audiobook_sort_books_by,
-                         ID2P(LANG_SORT_AUDIOBOOKS_BY_SHORT), NULL);
 MAKE_MENU(music_sort_menu, ID2P(LANG_SORT_MENU), 0, Icon_NOICON,
           &album_sort_menu, &database_sort_artists_by,
-          &audiobook_sort_books_by, &podcast_sort_shows_by,
           &sort_ignore_articles);
 MENUITEM_SETTING(album_show_year, &global_settings.album_show_year, NULL);
 MENUITEM_SETTING(show_all_tracks_row, &global_settings.show_all_tracks_row,
@@ -1174,10 +1158,6 @@ MENUITEM_FUNCTION(music_menu_config_item, MENU_FUNC_CHECK_RETVAL,
                   music_menu_config, NULL, Icon_NOICON,
                   .settings = {.variable = &global_settings.music_menu_hidden});
 MENUITEM_SETTING(featured_artists, &global_settings.featured_artists, NULL);
-MENUITEM_SETTING(segregate_audiobooks, &global_settings.segregate_audiobooks,
-                 NULL);
-MENUITEM_SETTING(segregate_podcasts, &global_settings.segregate_podcasts,
-                 NULL);
 /* The Music Quiz's kinds of question. One always stays on: turning off the
  * last is put back, since a quiz asking nothing cannot be played. */
 static int quiz_kind_callback(int action, const struct menu_item_ex *this_item,
@@ -1208,7 +1188,7 @@ MAKE_MENU(music_menu, ID2P(LANG_MUSIC_BROWSER), 0, Icon_NOICON,
           &music_sort_menu,
           &album_show_year,
           &extra_rows_menu,
-          &featured_artists, &segregate_audiobooks, &segregate_podcasts,
+          &featured_artists,
           &quiz_menu,
           &music_appearance_menu    /* theme_settings.c */
           );

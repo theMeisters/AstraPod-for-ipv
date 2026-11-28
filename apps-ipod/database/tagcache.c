@@ -833,9 +833,24 @@ static void allocate_tempbuf(void)
      * this, core_alloc_maximum() + buflib_ops_locked starves the audio
      * buffer and causes an OOM panic. */
     size = core_allocatable();
-    if (size > TAGCACHE_MIN_AUDIO_RESERVE)
+    size_t reserve = audio_buffer_size() == 0 ? TAGCACHE_MIN_AUDIO_RESERVE
+                                              : 256 * 1024;
+    if (size > reserve)
     {
-        size -= TAGCACHE_MIN_AUDIO_RESERVE;
+        size -= reserve;
+        tempbuf_handle = core_alloc_ex(size, &buflib_ops_locked);
+        if (tempbuf_handle > 0)
+        {
+            tempbuf = core_get_data(tempbuf_handle);
+            tempbuf_size = size;
+        }
+    }
+    else if (audio_buffer_size() > 2 * 1024 * 1024 &&
+             !(audio_status() & AUDIO_STATUS_PLAY))
+    {
+        /* Audio buffer already holds the pool while idle; shrink it for the
+         * commit buffer rather than stranding the database in commit_delayed. */
+        size = MIN(audio_buffer_size() / 2, (size_t)(4 * 1024 * 1024));
         tempbuf_handle = core_alloc_ex(size, &buflib_ops_locked);
         if (tempbuf_handle > 0)
         {

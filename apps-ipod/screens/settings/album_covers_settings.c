@@ -152,14 +152,6 @@ MENUITEM_FUNCTION(art_health_albums_item, MENU_FUNC_CHECK_RETVAL,
                   ID2P(LANG_ART_HEALTH_ALBUMS),
                   art_health_albums, NULL, Icon_NOICON);
 
-static int art_health_artists(void)
-{
-    return art_health_screen(true) ? MENU_ATTACHED_USB : 0;
-}
-MENUITEM_FUNCTION(art_health_artists_item, MENU_FUNC_CHECK_RETVAL,
-                  ID2P(LANG_ART_HEALTH_ARTISTS),
-                  art_health_artists, NULL, Icon_NOICON);
-
 static int art_check(void)
 {
     return art_check_screen() ? MENU_ATTACHED_USB : 0;
@@ -171,7 +163,6 @@ MAKE_MENU(art_cache_menu, ID2P(LANG_ART_CACHE_MENU), NULL, Icon_NOICON,
             &art_cache_album_source,
             &art_cache_fast_build,
             &art_health_albums_item,
-            &art_health_artists_item,
             &art_check_item);
 
 /* The chain the slides are drawn through, one slot at a time in the order

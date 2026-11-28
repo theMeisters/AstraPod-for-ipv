@@ -111,17 +111,10 @@ MENUITEM_SETTING(sep_menu, &global_settings.list_separator_height, NULL);
 /* Art rows use thumbnails from the shared library cache. */
 MENUITEM_SETTING(db_albumart, &global_settings.db_albumart, NULL);
 MENUITEM_SETTING(db_artistart, &global_settings.db_artistart, NULL);
-MENUITEM_SETTING(db_bookart, &global_settings.db_bookart, NULL);
-MENUITEM_SETTING(db_authorart, &global_settings.db_authorart, NULL);
-MENUITEM_SETTING(db_ebookart, &global_settings.db_ebookart, NULL);
-MENUITEM_SETTING(db_ebookauthorart, &global_settings.db_ebookauthorart, NULL);
-MENUITEM_SETTING(db_podcastart, &global_settings.db_podcastart, NULL);
 
 /* One list under two names: Appearance > Interface Elements > Art Rows, and
  * Appearance inside Library > Music. */
-#define ART_ROWS_ITEMS &db_albumart, &db_artistart, &db_bookart, \
-                       &db_authorart, &db_ebookart, &db_ebookauthorart, \
-                       &db_podcastart
+#define ART_ROWS_ITEMS &db_albumart, &db_artistart
 MAKE_MENU(art_rows_menu, ID2P(LANG_ART_ROWS), NULL, Icon_NOICON,
             ART_ROWS_ITEMS);
 MAKE_MENU(music_appearance_menu, ID2P(LANG_APPEARANCE), NULL, Icon_NOICON,
@@ -157,17 +150,11 @@ CONTEXT_MENU_ITEM(ctxmenu_track_item,  LANG_TRACK_MENU,  CONTEXT_KIND_TRACK)
 CONTEXT_MENU_ITEM(ctxmenu_album_item,  LANG_ALBUM_MENU,  CONTEXT_KIND_ALBUM)
 CONTEXT_MENU_ITEM(ctxmenu_artist_item, LANG_ARTIST_MENU, CONTEXT_KIND_ARTIST)
 CONTEXT_MENU_ITEM(ctxmenu_folder_item, LANG_FOLDER_MENU, CONTEXT_KIND_FOLDER)
-CONTEXT_MENU_ITEM(ctxmenu_audiobook_item, LANG_AUDIOBOOK_MENU,
-                  CONTEXT_KIND_AUDIOBOOK)
-CONTEXT_MENU_ITEM(ctxmenu_podcast_item, LANG_PODCAST_MENU,
-                  CONTEXT_KIND_PODCAST)
-CONTEXT_MENU_ITEM(ctxmenu_book_item,   LANG_BOOK_MENU,   CONTEXT_KIND_BOOK)
 #undef CONTEXT_MENU_ITEM
 
 MAKE_MENU(context_menus_menu, ID2P(LANG_CONTEXT_MENUS), NULL, Icon_NOICON,
             &ctxmenu_now_playing_item, &ctxmenu_track_item, &ctxmenu_album_item,
-            &ctxmenu_artist_item, &ctxmenu_folder_item,
-            &ctxmenu_audiobook_item, &ctxmenu_podcast_item, &ctxmenu_book_item);
+            &ctxmenu_artist_item, &ctxmenu_folder_item);
 
 MAKE_MENU(menus_menu, ID2P(LANG_MENUS), NULL, Icon_NOICON,
             &main_menu_config_item,

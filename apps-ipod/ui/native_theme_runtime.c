@@ -54,110 +54,51 @@ static int builtin_id(const char *name, size_t len)
     return -1;
 }
 
-static bool theme_from_file(struct ui_theme *theme, const char *name)
+static bool allowed_builtin(int id)
 {
-    char path[sizeof(NATIVE_THEME_DIR NATIVE_THEME_EXT) + UI_THEME_NAME_MAX];
-    snprintf(path, sizeof(path), NATIVE_THEME_DIR "/%s" NATIVE_THEME_EXT, name);
-    int fd = open(path, O_RDONLY);
-    if (fd < 0)
-        return false;
-    off_t size = ffilesize(fd);
-    bool ok = false;
-    if (size > 0 && size <= UI_THEME_FILE_MAX)
-    {
-        int handle = core_alloc_free_space(size);
-        if (handle > 0)
-        {
-            char *data = core_get_data_pinned(handle);
-            ok = read(fd, data, size) == size && ui_theme_parse(theme, data, size);
-            core_put_data_pinned(data);
-            core_free(handle);
-        }
-    }
-    close(fd);
-    return ok;
-}
-
-static void theme_font_path(char *path, size_t size, const char *name, int role)
-{
-    if (role != UI_FONT_ICON && !strcmp(name, "11-noto-sans"))
-        name = "10-noto-sans";
-    snprintf(path, size, FONT_DIR "/%s.%s", name, role == UI_FONT_ICON ? "fnt" : "pbf");
-}
-
-static bool theme_has_fonts(const struct ui_theme *theme)
-{
-    char path[sizeof(FONT_DIR "/.pbf") + UI_THEME_FONT_NAME_MAX];
-    for (int i = 0; i < UI_FONT_COUNT; ++i)
-    {
-        theme_font_path(path, sizeof(path), theme->font[i], i);
-        int fd = open(path, O_RDONLY);
-        if (fd < 0)
-            return false;
-        char magic[4];
-        bool valid = ffilesize(fd) >= 36 &&
-                     read(fd, magic, sizeof(magic)) == sizeof(magic) &&
-                     !memcmp(magic, i == UI_FONT_ICON ? "RB12" : "PBF1", sizeof(magic));
-        close(fd);
-        if (!valid)
-            return false;
-    }
-    return true;
+    return id == UI_THEME_SCRIM || id == UI_THEME_LIGHT ||
+           id == UI_THEME_FRUIT_COMPANY ||
+           id == UI_THEME_FRUIT_COMPANY_ULTRA;
 }
 
 static bool select_theme(const char *name, bool fallback)
 {
     bool name_ok = valid_name(name, strlen(name));
-    bool valid = false;
-    int replacement = name_ok ? core_alloc_free_space(sizeof(struct ui_theme)) : 0;
+    int builtin = name_ok ? builtin_id(name, strlen(name)) : -1;
+    bool valid = allowed_builtin(builtin);
+    if (!valid && !fallback)
+        return false;
+    if (!valid)
+        builtin = UI_THEME_FRUIT_COMPANY;
+    int replacement = core_alloc_free_space(sizeof(struct ui_theme));
     if (replacement > 0)
     {
         struct ui_theme *tokens = core_get_data_pinned(replacement);
-        int builtin = builtin_id(name, strlen(name));
-        if (builtin >= 0)
-        {
-            ui_theme_builtin(tokens, builtin);
-            valid = true;
-        }
-        else
-            valid = theme_from_file(tokens, name) && theme_has_fonts(tokens);
-        if (valid)
-            lcd_set_glyph_palette(tokens->color, UI_COLOR_COUNT);
+        ui_theme_builtin(tokens, builtin);
+        lcd_set_glyph_palette(tokens->color, UI_COLOR_COUNT);
         core_put_data_pinned(tokens);
-        if (!valid)
-            replacement = core_free(replacement);
     }
-    if (!valid && !fallback)
-        return false;
 
     if (current_theme > 0)
         core_free(current_theme);
     current_theme = replacement > 0 ? replacement : 0;
     ++generation;
 
-    if (!valid)
-    {
-        int fd = logfile_open(ROCKBOX_DIR "/native-theme.log");
-        if (fd >= 0)
-        {
-            logfile_printf(fd, "Native theme rejected, using Scrim (%s)\n",
-                           name_ok ? name : "invalid name");
-            logfile_close(fd);
-        }
-    }
     return valid;
 }
 
-/* Plastic was Classic under a name of its own. */
 static const char *current_name(const char *name)
 {
-    return strcmp(name, "plastic") ? name : "classic";
+    return allowed_builtin(builtin_id(name, strlen(name))) ?
+           name : "fruit-company";
 }
 
 void ui_theme_apply_settings(void)
 {
-    if (!strcmp(global_settings.native_theme, "plastic"))
-        strcpy(global_settings.native_theme, current_name("plastic"));
+    const char *canonical = current_name(global_settings.native_theme);
+    if (strcmp(global_settings.native_theme, canonical))
+        snprintf(global_settings.native_theme,
+                 sizeof(global_settings.native_theme), "%s", canonical);
     select_theme(global_settings.native_theme, true);
 }
 
@@ -170,7 +111,7 @@ bool ui_theme_set(const char *name, bool fallback)
     {
         snprintf(global_settings.native_theme,
                  sizeof(global_settings.native_theme), "%s",
-                 applied ? name : "scrim");
+                 applied ? name : "fruit-company");
         settings_apply_display_colors();
         viewportmanager_theme_changed(THEME_STATUSBAR | THEME_UI_VIEWPORT);
         settings_save();
@@ -187,7 +128,7 @@ void ui_theme_snapshot(struct ui_theme *out)
         core_put_data_pinned(theme);
     }
     else
-        ui_theme_builtin(out, UI_THEME_SCRIM);
+        ui_theme_builtin(out, UI_THEME_FRUIT_COMPANY);
 }
 
 unsigned ui_theme_generation(void)
@@ -280,6 +221,13 @@ unsigned ui_theme_easing(void)
     return easing;
 }
 
+static void theme_font_path(char *path, size_t size, const char *name, int role)
+{
+    if (role != UI_FONT_ICON && !strcmp(name, "11-noto-sans"))
+        name = "10-noto-sans";
+    snprintf(path, size, FONT_DIR "/%s.%s", name, role == UI_FONT_ICON ? "fnt" : "pbf");
+}
+
 int ui_theme_font_load(const struct ui_theme *theme, enum ui_font_role role, int glyphs)
 {
     char path[sizeof(FONT_DIR "/.pbf") + UI_THEME_FONT_NAME_MAX];
@@ -306,105 +254,50 @@ int ui_theme_current_font_load(enum ui_font_role role, int glyphs)
     return font_load_ex(path, 0, glyphs);
 }
 
-static size_t file_theme_name(const char *file)
-{
-    size_t len = strlen(file), suffix = sizeof(NATIVE_THEME_EXT) - 1;
-    if (len <= suffix || strcmp(file + len - suffix, NATIVE_THEME_EXT))
-        return 0;
-    len -= suffix;
-    return valid_name(file, len) ? len : 0;
-}
-
-static int find_themes(char (*names)[UI_THEME_NAME_MAX], int capacity)
-{
-    DIR *dir = opendir(NATIVE_THEME_DIR);
-    if (!dir)
-        return 0;
-    struct dirent *entry;
-    int count = 0;
-    while (count < capacity && (entry = readdir(dir)) != NULL)
-    {
-        size_t len = file_theme_name(entry->d_name);
-        if (!len || (dir_get_info(dir, entry).attribute & ATTR_DIRECTORY) ||
-            builtin_id(entry->d_name, len) >= 0)
-            continue;
-        if (names)
-        {
-            memcpy(names[count], entry->d_name, len);
-            names[count][len] = '\0';
-        }
-        ++count;
-    }
-    closedir(dir);
-    return count;
-}
+static const enum ui_theme_builtin_id selectable_themes[] = {
+    UI_THEME_SCRIM,
+    UI_THEME_LIGHT,
+    UI_THEME_FRUIT_COMPANY,
+    UI_THEME_FRUIT_COMPANY_ULTRA,
+};
 
 static const char *theme_name(int item, void *data, char *buf, size_t len)
 {
+    (void)data;
     (void)buf;
     (void)len;
-    char (*files)[UI_THEME_NAME_MAX] = data;
-    static const char *const builtins[UI_THEME_BUILTIN_COUNT] = {
-        "Scrim", "Light", "Classic", "Fruit Company", "Fruit Company Ultra"
+    static const char *const labels[] = {
+        "Scrim", "Light", "Fruit Company", "Fruit Company Ultra"
     };
-    return item < UI_THEME_BUILTIN_COUNT ? builtins[item] :
-           files[item - UI_THEME_BUILTIN_COUNT];
+    return (unsigned)item < ARRAYLEN(labels) ? labels[item] : "";
 }
 
 int ui_theme_choose(void)
 {
-    int count = find_themes(NULL, INT_MAX / UI_THEME_NAME_MAX - UI_THEME_BUILTIN_COUNT);
-    int names_handle = count ? core_alloc_free_space(count * UI_THEME_NAME_MAX) : 0;
-    char (*files)[UI_THEME_NAME_MAX] = names_handle > 0 ? core_get_data_pinned(names_handle) : NULL;
-    count = files ? find_themes(files, count) : 0;
-
     struct simplelist_info info;
     simplelist_info_init(&info, str(LANG_NATIVE_THEME),
-                         count + UI_THEME_BUILTIN_COUNT, files);
+                         ARRAYLEN(selectable_themes), NULL);
     info.get_name = theme_name;
     if (current_theme > 0)
     {
         const char *selected = global_settings.native_theme;
         int builtin = builtin_id(selected, strlen(selected));
-        if (builtin >= 0)
-            info.selection = builtin;
-        else
-            for (int i = 0; i < count; ++i)
-                if (!strcmp(files[i], selected))
-                {
-                    info.selection = i + UI_THEME_BUILTIN_COUNT;
-                    break;
-                }
+        for (unsigned i = 0; i < ARRAYLEN(selectable_themes); ++i)
+            if ((int)selectable_themes[i] == builtin)
+            {
+                info.selection = i;
+                break;
+            }
     }
     bool to_root = simplelist_show_list(&info);
-    if (!to_root && info.selection >= 0)
+    if (!to_root && info.selection >= 0 &&
+        (unsigned)info.selection < ARRAYLEN(selectable_themes))
     {
-        const char *name = info.selection < UI_THEME_BUILTIN_COUNT ?
-                           ui_theme_builtin_name(info.selection) :
-                           files[info.selection - UI_THEME_BUILTIN_COUNT];
-        char previous[sizeof(global_settings.native_theme)];
-        strcpy(previous, global_settings.native_theme);
+        const char *name = ui_theme_builtin_name(selectable_themes[info.selection]);
         unsigned tree = ui_theme_style(UI_STYLE_MENU_TREE);
         ui_theme_set(name, true);
         /* The menu this list was opened from is no longer the theme's */
         to_root = ui_theme_style(UI_STYLE_MENU_TREE) != tree;
-        /* Asked with the new theme showing, which is what Yes keeps */
-        if (to_root && tree == UI_MENU_TREE_ASTRAPOD)
-        {
-            const char *lines[] = { ID2P(LANG_FRUIT_THEME_WARNING),
-                                    ID2P(LANG_FRUIT_THEME_WARNING_DETAIL) };
-            const struct text_message message = { lines, 2 };
-            if (gui_syncyesno_run(&message, NULL, NULL) != YESNO_YES)
-            {
-                ui_theme_set(previous, true);
-                to_root = false;
-            }
-        }
-    }
-    if (files)
-    {
-        core_put_data_pinned(files);
-        core_free(names_handle);
     }
     return to_root ? GO_TO_ROOT : 0;
 }

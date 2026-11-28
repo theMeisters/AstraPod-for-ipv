@@ -113,14 +113,12 @@ static int artists(void)      { return library_row("Artist"); }
 static int albums(void)       { return library_row("Album"); }
 static int genres(void)       { return library_row("Genre"); }
 static int composers(void)    { return library_row("Composer"); }
-static int audiobooks(void)   { return library_row("Audiobooks"); }
 static int songs(void)
 {
     return root_menu_library_row("track", row_label("Title"));
 }
 static int search(void)       { return run(GO_TO_DB_SEARCH); }
 static int photos(void)       { return run(GO_TO_IMAGES); }
-static int podcasts(void)     { return run(GO_TO_PODCASTS); }
 static int now_playing(void)  { return run(GO_TO_WPS); }
 static int movies(void)       { return run(GO_TO_VIDEOS); }
 
@@ -226,7 +224,7 @@ static int bit_of(const struct row_bit *rows, int count,
 enum {
     MUSIC_COVER_FLOW, MUSIC_PLAYLISTS, MUSIC_ARTISTS, MUSIC_ALBUMS,
     MUSIC_COMPILATIONS, MUSIC_SONGS, MUSIC_RADIO, MUSIC_GENRES,
-    MUSIC_COMPOSERS, MUSIC_AUDIOBOOKS, MUSIC_SEARCH, MUSIC_ROWS
+    MUSIC_COMPOSERS, MUSIC_SEARCH, MUSIC_ROWS
 };
 
 static const struct check_row music_checks[MUSIC_ROWS] = {
@@ -234,8 +232,7 @@ static const struct check_row music_checks[MUSIC_ROWS] = {
     { LANG_ARTISTS, false }, { LANG_ALBUMS, false },
     { LANG_FRUIT_COMPILATIONS, false }, { LANG_FRUIT_SONGS, false },
     { LANG_FRUIT_RADIO, false }, { LANG_FRUIT_GENRES, false },
-    { LANG_FRUIT_COMPOSERS, false }, { LANG_AUDIOBOOKS, false },
-    { LANG_SEARCH, false },
+    { LANG_FRUIT_COMPOSERS, false }, { LANG_SEARCH, false },
 };
 
 static int music_callback(int action, const struct menu_item_ex *this_item,
@@ -249,7 +246,6 @@ ROW(music_compilations, LANG_FRUIT_COMPILATIONS, empty, music_callback);
 ROW(music_songs, LANG_FRUIT_SONGS, songs, music_callback);
 ROW(music_genres, LANG_FRUIT_GENRES, genres, music_callback);
 ROW(music_composers, LANG_FRUIT_COMPOSERS, composers, music_callback);
-ROW(music_audiobooks, LANG_AUDIOBOOKS, audiobooks, music_callback);
 ROW(music_search, LANG_SEARCH, search, music_callback);
 
 /* Radio has no row: stock shows it only with the radio remote attached. */
@@ -258,7 +254,7 @@ static const struct row_bit music_bits[] = {
     { &music_artists, MUSIC_ARTISTS }, { &music_albums, MUSIC_ALBUMS },
     { &music_compilations, MUSIC_COMPILATIONS }, { &music_songs, MUSIC_SONGS },
     { &music_genres, MUSIC_GENRES }, { &music_composers, MUSIC_COMPOSERS },
-    { &music_audiobooks, MUSIC_AUDIOBOOKS }, { &music_search, MUSIC_SEARCH },
+    { &music_search, MUSIC_SEARCH },
 };
 
 static int music_callback(int action, const struct menu_item_ex *this_item,
@@ -277,7 +273,7 @@ static int music_callback(int action, const struct menu_item_ex *this_item,
 static const struct menu_item_ex *const music_rows[] = {
     &music_cover_flow, &music_playlists, &music_artists, &music_albums,
     &music_compilations, &music_songs, &music_genres, &music_composers,
-    &music_audiobooks, &music_search,
+    &music_search,
 };
 
 static int home_callback(int action, const struct menu_item_ex *this_item,
@@ -383,22 +379,12 @@ static int brightness(void)
     return pick(&global_settings.brightness, LANG_BRIGHTNESS);
 }
 
-static int audiobook_speed(void)
-{
-    return pick(&global_settings.spoken_speed, LANG_AUDIOBOOKS);
-}
-
 /* Leaving a screen for Home, as AstraPod's Menu does, is back to the row
  * here, as stock's Menu is. */
 static int set_date_time(void)
 {
     int ret = time_screen(NULL);
     return ret == MENU_ATTACHED_USB ? ret : 0;
-}
-
-static int eq_presets(void)
-{
-    return eq_presets_screen() == MENU_ATTACHED_USB ? MENU_ATTACHED_USB : 0;
 }
 
 /* AstraPod's own Settings tree */
@@ -520,9 +506,6 @@ MENUITEM_SETTING_W_LABEL(repeat_row, &global_settings.repeat_mode,
                          ID2P(LANG_REPEAT), NULL);
 MENUITEM_SETTING_W_LABEL(clicker_row, &global_settings.keyclick_hardware,
                          ID2P(LANG_FRUIT_CLICKER), NULL);
-MENUITEM_SETTING_W_LABEL(sound_check_row,
-                         &global_settings.replaygain_settings.type,
-                         ID2P(LANG_FRUIT_SOUND_CHECK), NULL);
 MENUITEM_SETTING_W_LABEL(clock_24_row, &global_settings.timeformat,
                          ID2P(LANG_FRUIT_24_HOUR_CLOCK), NULL);
 MENUITEM_SETTING_W_LABEL(time_in_title_row, &global_settings.time_in_title,
@@ -546,8 +529,6 @@ ROW(music_menu_row, LANG_FRUIT_MUSIC_MENU, music_menu_rows, NULL);
 ROW(volume_limit_row, LANG_FRUIT_VOLUME_LIMIT, volume_limit, NULL);
 ROW(backlight_row, LANG_BACKLIGHT, backlight, NULL);
 ROW(brightness_row, LANG_BRIGHTNESS, brightness, NULL);
-ROW(audiobooks_row, LANG_AUDIOBOOKS, audiobook_speed, NULL);
-ROW(eq_row, LANG_FRUIT_EQ, eq_presets, NULL);
 ROW(language_row, LANG_LANGUAGE, language, NULL);
 ROW(legal_row, LANG_FRUIT_LEGAL, legal, NULL);
 ROW(reset_row, LANG_RESET, reset, NULL);
@@ -555,8 +536,8 @@ ROW(advanced_row, LANG_FRUIT_ADVANCED_SETTINGS, advanced_settings, NULL);
 
 static const struct menu_item_ex *const settings_rows[] = {
     &about_row, &shuffle_row, &repeat_row, &main_menu_row, &music_menu_row,
-    &volume_limit_row, &backlight_row, &brightness_row, &audiobooks_row,
-    &eq_row, &sound_check_row, &clicker_row, &date_time_menu, &sort_by_row,
+    &volume_limit_row, &backlight_row, &brightness_row,
+    &clicker_row, &date_time_menu, &sort_by_row,
     &language_row, &legal_row, &reset_row, &advanced_row,
 };
 
@@ -618,19 +599,6 @@ static int in_place(const struct menu_item_ex *item, bool step)
             default: return LANG_REPEAT_AB;
         }
     }
-    if (item == &sound_check_row)
-    {
-        /* On is the setting's default, track gain in shuffle and album
-         * gain otherwise; Track or Album gain also show as On */
-        int *type = &g->replaygain_settings.type;
-        if (step)
-        {
-            set_value(type, *type == REPLAYGAIN_OFF ? REPLAYGAIN_SHUFFLE :
-                      REPLAYGAIN_OFF);
-            replaygain_update();
-        }
-        return *type == REPLAYGAIN_OFF ? LANG_OFF : LANG_ON;
-    }
     if (item == &clicker_row)
     {
         if (step)
@@ -680,7 +648,7 @@ bool fruit_menu_step(const struct menu_item_ex *item)
 enum {
     HOME_MUSIC, HOME_COVER_FLOW, HOME_PLAYLISTS, HOME_ARTISTS, HOME_ALBUMS,
     HOME_COMPILATIONS, HOME_SONGS, HOME_RADIO, HOME_GENRES, HOME_COMPOSERS,
-    HOME_AUDIOBOOKS, HOME_SEARCH, HOME_PHOTOS, HOME_PODCASTS, HOME_VIDEOS,
+    HOME_SEARCH, HOME_PHOTOS, HOME_VIDEOS,
     HOME_VIDEO_PLAYLISTS, HOME_MOVIES, HOME_TV_SHOWS, HOME_MUSIC_VIDEOS,
     HOME_RENTALS, HOME_EXTRAS, HOME_CLOCKS, HOME_ALARMS, HOME_CALENDARS,
     HOME_CONTACTS, HOME_GAMES, HOME_NOTES, HOME_SCREEN_LOCK, HOME_STOPWATCH,
@@ -693,9 +661,9 @@ static const struct check_row home_checks[HOME_ROWS] = {
     { LANG_PLAYLISTS, true }, { LANG_ARTISTS, true }, { LANG_ALBUMS, true },
     { LANG_FRUIT_COMPILATIONS, true }, { LANG_FRUIT_SONGS, true },
     { LANG_FRUIT_RADIO, true }, { LANG_FRUIT_GENRES, true },
-    { LANG_FRUIT_COMPOSERS, true }, { LANG_AUDIOBOOKS, true },
+    { LANG_FRUIT_COMPOSERS, true },
     { LANG_SEARCH, true }, { LANG_FRUIT_PHOTOS, false },
-    { LANG_PODCASTS, false }, { LANG_FRUIT_VIDEOS, false },
+    { LANG_FRUIT_VIDEOS, false },
     { LANG_FRUIT_VIDEO_PLAYLISTS, true }, { LANG_FRUIT_MOVIES, true },
     { LANG_FRUIT_TV_SHOWS, true }, { LANG_FRUIT_MUSIC_VIDEOS, true },
     { LANG_FRUIT_RENTALS, true }, { LANG_FRUIT_EXTRAS, false },
@@ -726,14 +694,12 @@ ROW(home_compilations, LANG_FRUIT_COMPILATIONS, empty, home_callback);
 ROW(home_songs, LANG_FRUIT_SONGS, songs, home_callback);
 ROW(home_genres, LANG_FRUIT_GENRES, genres, home_callback);
 ROW(home_composers, LANG_FRUIT_COMPOSERS, composers, home_callback);
-ROW(home_audiobooks, LANG_AUDIOBOOKS, audiobooks, home_callback);
 ROW(home_search, LANG_SEARCH, search, home_callback);
 ROW(home_movies, LANG_FRUIT_MOVIES, movies, home_callback);
 ROW(home_rentals, LANG_FRUIT_RENTALS, empty, home_callback);
 ROW(home_tv_shows, LANG_FRUIT_TV_SHOWS, empty, home_callback);
 ROW(home_music_videos, LANG_FRUIT_MUSIC_VIDEOS, empty, home_callback);
 ROW(home_video_playlists, LANG_FRUIT_VIDEO_PLAYLISTS, empty, home_callback);
-ROW(home_podcasts, LANG_PODCASTS, podcasts, home_callback);
 ROW(home_clocks, LANG_FRUIT_CLOCKS, clocks, home_callback);
 ROW(home_calendars, LANG_FRUIT_CALENDARS, calendars, home_callback);
 ROW(home_contacts, LANG_FRUIT_CONTACTS, contacts, home_callback);
@@ -752,9 +718,9 @@ static const struct row_bit home_bits[] = {
     { &home_playlists, HOME_PLAYLISTS }, { &home_artists, HOME_ARTISTS },
     { &home_albums, HOME_ALBUMS }, { &home_compilations, HOME_COMPILATIONS },
     { &home_songs, HOME_SONGS }, { &home_genres, HOME_GENRES },
-    { &home_composers, HOME_COMPOSERS }, { &home_audiobooks, HOME_AUDIOBOOKS },
+    { &home_composers, HOME_COMPOSERS },
     { &home_search, HOME_SEARCH }, { &photos_menu, HOME_PHOTOS },
-    { &home_podcasts, HOME_PODCASTS }, { &videos_menu, HOME_VIDEOS },
+    { &videos_menu, HOME_VIDEOS },
     { &home_video_playlists, HOME_VIDEO_PLAYLISTS },
     { &home_movies, HOME_MOVIES }, { &home_tv_shows, HOME_TV_SHOWS },
     { &home_music_videos, HOME_MUSIC_VIDEOS }, { &home_rentals, HOME_RENTALS },
@@ -784,16 +750,16 @@ static int home_callback(int action, const struct menu_item_ex *this_item,
     return action;
 }
 
-/* The main menu in the order it shows its rows: stock's seven, each
+/* The main menu in the order it shows its rows: stock's rows, each
  * followed by the sub-items Settings > Main Menu put beside it, then
  * AstraPod's Playback Report, which starts hidden */
 static const struct menu_item_ex *const home_rows[] = {
     &music_menu_fruit, &home_cover_flow, &home_playlists, &home_artists,
     &home_albums, &home_compilations, &home_songs, &home_genres,
-    &home_composers, &home_audiobooks, &home_search,
+    &home_composers, &home_search,
     &videos_menu, &home_video_playlists, &home_movies, &home_tv_shows,
     &home_music_videos, &home_rentals,
-    &photos_menu, &home_podcasts,
+    &photos_menu,
     &extras_menu, &home_clocks, &home_alarms, &home_calendars,
     &home_contacts, &home_games, &home_notes, &home_screen_lock,
     &home_stopwatch,
@@ -900,9 +866,7 @@ enum list_pane_kind fruit_menu_item_pane(const struct menu_item_ex *menu,
         bit = HOME_GAMES;
 
     *art = STOCK_ART_NO_CONTENT_MUSIC_PREVIEW;
-    if (item == &music_audiobooks || item == &home_audiobooks)
-        *art = STOCK_ART_NO_CONTENT_AUDIOBOOKS_PREVIEW;
-    else if (item == &music_playlists || item == &home_playlists)
+    if (item == &music_playlists || item == &home_playlists)
         *art = STOCK_ART_NO_CONTENT_PLAYLIST_PREVIEW;
     else if (bit >= HOME_MUSIC && bit <= HOME_SEARCH)
         return LIST_PANE_ART;
@@ -916,8 +880,6 @@ enum list_pane_kind fruit_menu_item_pane(const struct menu_item_ex *menu,
         *art = STOCK_ART_NO_CONTENT_MOVIES_PREVIEW;
     else if (bit == HOME_PHOTOS)
         *art = STOCK_ART_NO_CONTENT_PHOTO_PREVIEW;
-    else if (bit == HOME_PODCASTS)
-        *art = STOCK_ART_NO_CONTENT_PODCAST_PREVIEW;
     else
         *art = STOCK_ART_EXTRAS_GAMES_PREVIEW;
     return LIST_PANE_CATEGORY;

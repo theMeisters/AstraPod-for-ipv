@@ -1128,7 +1128,7 @@ const struct settings_list settings[] = {
     OFFON_SETTING(0,scroll_paginated,LANG_SCROLL_PAGINATED,
                   false,"scroll paginated",NULL),
     OFFON_SETTING(0,list_wraparound,LANG_LIST_WRAPAROUND,
-                  true,"list wraparound",NULL),
+                  false,"list wraparound",NULL),
     CHOICE_SETTING(0, list_order, LANG_LIST_ORDER,
                    1,
                    /* values are defined by the enum in option_select.h */
@@ -2020,13 +2020,12 @@ const struct settings_list settings[] = {
                 "music menu signature", UNIT_INT, 0, 0x7fffffff, 1,
                 NULL, NULL, NULL),
     /* Fruit Company's own main menu and Music menu rows: Music, Radio,
-     * Photos, Podcasts, Videos, Extras and Shuffle Songs on the main menu,
-     * all of Music, as the stock firmware starts. Their checklists are the UI.
-     * Every bit of the main menu's is a row, the sign bit Playback Report. */
-    INT_SETTING(F_BANFROMQS, fruit_main_menu, LANG_MAIN_MENU, 0x20107081,
+     * Photos, Videos, Extras and Shuffle Songs on the main menu,
+     * all of Music, without Audiobooks or Podcasts. Their checklists are the UI. */
+    INT_SETTING(F_BANFROMQS, fruit_main_menu, LANG_MAIN_MENU, 0x08041881,
                 "fruit main menu", UNIT_INT, -0x7fffffff - 1, 0x7fffffff, 1,
                 NULL, NULL, NULL),
-    INT_SETTING(F_BANFROMQS, fruit_music_menu, LANG_FRUIT_MUSIC_MENU, 0x7ff,
+    INT_SETTING(F_BANFROMQS, fruit_music_menu, LANG_FRUIT_MUSIC_MENU, 0x3ff,
                 "fruit music menu", UNIT_INT, 0, 0x7fffffff, 1,
                 NULL, NULL, NULL),
     /* Fruit Company's Settings > Sort By: Extras > Contacts in order of
@@ -2177,10 +2176,10 @@ const struct settings_list settings[] = {
                   LANG_DB_PODCAST_ART, true, "database podcast art", NULL),
     /* Auto, saved as "on": kept apart whenever the library holds any */
     BOOL_SETTING(F_BANFROMQS, segregate_audiobooks, LANG_SEGREGATE_AUDIOBOOKS,
-                 true, "segregate audiobooks", off_on, LANG_AUTO, LANG_OFF,
+                 false, "segregate audiobooks", off_on, LANG_AUTO, LANG_OFF,
                  segregate_audiobooks_callback),
     BOOL_SETTING(F_BANFROMQS, segregate_podcasts, LANG_SEGREGATE_PODCASTS,
-                 true, "segregate podcasts", off_on, LANG_AUTO, LANG_OFF,
+                 false, "segregate podcasts", off_on, LANG_AUTO, LANG_OFF,
                  segregate_podcasts_callback),
     /* 0 uses the native row height. */
     INT_SETTING(0, db_art_row_height, -1, 52,
@@ -2354,7 +2353,7 @@ const struct settings_list settings[] = {
     OFFON_SETTING(0, spike_caption_scroll, LANG_SPIKE_CAPTION_SCROLL, false,
                   "spike caption scroll", NULL),
     OFFON_SETTING(0, animations, LANG_UI_ANIMATIONS, true, "animations", NULL),
-    TEXT_SETTING(0, native_theme, "native theme", "scrim", NULL, NULL),
+    TEXT_SETTING(0, native_theme, "native theme", "fruit-company", NULL, NULL),
 };
 
 const int nb_settings = sizeof(settings)/sizeof(*settings);
