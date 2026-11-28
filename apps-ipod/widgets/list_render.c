@@ -1284,6 +1284,8 @@ static void paint_row(struct native_list *render, struct ui_rect clip,
     enum themable_icons icon = list->callback_get_item_icon ?
         list->callback_get_item_icon(item, list->data) : Icon_NOICON;
     bool page_menu = menu_page_list(list);
+    bool checkbox_glyph = (icon == ICON_GLYPH(0x00D6) || icon == ICON_GLYPH(0x00D7));
+    bool checkbox_checked = (icon == ICON_GLYPH(0x00D7));
     char own_glyph[4] = "";
     if (ICON_IS_GLYPH(icon))
     {
@@ -1292,7 +1294,8 @@ static void paint_row(struct native_list *render, struct ui_rect clip,
     }
 
     /* Edit Main Menu shows each home row as home draws it, wherever it runs */
-    bool menu_config = equals_lang(list->title, LANG_MAIN_MENU_SETTINGS);
+    bool menu_config = equals_lang(list->title, LANG_MAIN_MENU_SETTINGS) ||
+                       equals_lang(list->title, LANG_MUSIC_MENU_SETTINGS);
     bool files = file_rows(activity) && !menu_config;
     bool main_settings = activity == ACTIVITY_SETTINGS && equals_lang(list->title, LANG_SETTINGS);
     bool database = activity == ACTIVITY_DATABASEBROWSER;
@@ -1347,7 +1350,7 @@ static void paint_row(struct native_list *render, struct ui_rect clip,
         if (art)
             text_x += MIN(m[UI_METRIC_LIST_ART_SIZE], row.height) +
                       m[UI_METRIC_LIST_AUX_PADDING] + 1;
-        else if (icon_column || marked >= 0)
+        else if (icon_column || marked >= 0 || checkbox_glyph)
             text_x += icon_size + m[UI_METRIC_LIST_ICON_GAP];
         int x = text_x - m[UI_METRIC_LIST_TEXT_PADDING] + margin;
         struct ui_rect rect = row_cell(row, x, 0,
@@ -1452,7 +1455,7 @@ static void paint_row(struct native_list *render, struct ui_rect clip,
                       false, 0, false);
         text_x += cover_size + m[UI_METRIC_LIST_AUX_PADDING] + 1;
     }
-    else if (icon_column || marked >= 0)
+    else if (icon_column || marked >= 0 || checkbox_glyph)
     {
         text_x += icon_size + m[UI_METRIC_LIST_ICON_GAP];
         if (render->icon_font >= 0)
@@ -1470,7 +1473,9 @@ static void paint_row(struct native_list *render, struct ui_rect clip,
                 const char *at = strchr(agent_icons, value[1]);
                 glyph = at ? glyphs[at - agent_icons] : NULL;
             }
-            draw_text(render, clip, icon_cell, render->icon_font, fg,
+            unsigned int icon_fg = (checkbox_checked && !lit) ?
+                render->colors[UI_COLOR_ACCENT] : fg;
+            draw_text(render, clip, icon_cell, render->icon_font, icon_fg,
                       glyph, false, 0, false);
         }
     }

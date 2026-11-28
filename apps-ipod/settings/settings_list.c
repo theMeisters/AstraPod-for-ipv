@@ -1784,12 +1784,12 @@ const struct settings_list settings[] = {
                    ID2P(LANG_DISPLAY_FULL_PATH)),
 
 
-    CHOICE_SETTING(0, unplug_mode, LANG_HEADPHONE_UNPLUG, 2,
+    CHOICE_SETTING(0, unplug_mode, LANG_HEADPHONE_UNPLUG, 1,
                    "pause on headphone unplug", "off,pause,pause and resume",
                    NULL, 3, ID2P(LANG_OFF), ID2P(LANG_PAUSE),
                    ID2P(LANG_HEADPHONE_UNPLUG_RESUME)),
     OFFON_SETTING(0, unplug_autoresume,
-                  LANG_HEADPHONE_UNPLUG_DISABLE_AUTORESUME, false,
+                  LANG_HEADPHONE_UNPLUG_DISABLE_AUTORESUME, true,
                   "disable autoresume if phones not present",NULL),
     INT_SETTING(F_TIME_SETTING, pause_rewind, LANG_PAUSE_REWIND, 0,
                 "rewind duration on pause", UNIT_SEC, 0, 15, 1,
@@ -2020,9 +2020,9 @@ const struct settings_list settings[] = {
                 "music menu signature", UNIT_INT, 0, 0x7fffffff, 1,
                 NULL, NULL, NULL),
     /* Fruit Company's own main menu and Music menu rows: Music, Radio,
-     * Photos, Videos, Extras and Shuffle Songs on the main menu,
+     * Extras and Shuffle Songs on the main menu,
      * all of Music, without Audiobooks or Podcasts. Their checklists are the UI. */
-    INT_SETTING(F_BANFROMQS, fruit_main_menu, LANG_MAIN_MENU, 0x08041881,
+    INT_SETTING(F_BANFROMQS, fruit_main_menu, LANG_MAIN_MENU, 0x2881,
                 "fruit main menu", UNIT_INT, -0x7fffffff - 1, 0x7fffffff, 1,
                 NULL, NULL, NULL),
     INT_SETTING(F_BANFROMQS, fruit_music_menu, LANG_FRUIT_MUSIC_MENU, 0x3ff,
@@ -2352,7 +2352,7 @@ const struct settings_list settings[] = {
                    ID2P(LANG_SPIKE_CAPTION_BOTH)),
     OFFON_SETTING(0, spike_caption_scroll, LANG_SPIKE_CAPTION_SCROLL, false,
                   "spike caption scroll", NULL),
-    OFFON_SETTING(0, animations, LANG_UI_ANIMATIONS, true, "animations", NULL),
+    OFFON_SETTING(0, animations, LANG_UI_ANIMATIONS, false, "animations", NULL),
     TEXT_SETTING(0, native_theme, "native theme", "fruit-company", NULL, NULL),
 };
 

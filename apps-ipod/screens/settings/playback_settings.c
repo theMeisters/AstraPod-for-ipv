@@ -31,65 +31,7 @@
 MENUITEM_SETTING(shuffle_item, &global_settings.shuffle_mode, NULL);
 MENUITEM_SETTING(repeat_mode, &global_settings.repeat_mode, NULL);
 MENUITEM_SETTING(play_selected, &global_settings.play_selected, NULL);
-
-/* Short row names under Fast-Forward/Rewind; the settings keep their full
-   names for the Quick Screen. */
-MENUITEM_SETTING_W_LABEL(ff_rewind_accel, &global_settings.ff_rewind_accel,
-                         ID2P(LANG_FFRW_ACCEL_SHORT), NULL);
-MENUITEM_SETTING_W_LABEL(ff_rewind_min_step,
-                         &global_settings.ff_rewind_min_step,
-                         ID2P(LANG_FFRW_STEP_SHORT), NULL);
-MENUITEM_SETTING(rewind_across_tracks, &global_settings.rewind_across_tracks, NULL);
-MENUITEM_SETTING(resume_rewind, &global_settings.resume_rewind, NULL);
-MENUITEM_SETTING(pause_rewind, &global_settings.pause_rewind, NULL);
-MAKE_MENU(ff_rewind_settings_menu, ID2P(LANG_WIND_MENU), 0, Icon_NOICON,
-          &ff_rewind_min_step, &ff_rewind_accel, &rewind_across_tracks,
-          &resume_rewind, &pause_rewind);
-static int buffermargin_callback(int action,
-                                 const struct menu_item_ex *this_item,
-                                 struct gui_synclist *this_list)
-{
-    (void)this_item;
-    (void)this_list;
-    switch (action)
-    {
-        case ACTION_EXIT_MENUITEM: /* on exit */
-            audio_set_buffer_margin(global_settings.buffer_margin);
-            break;
-    }
-    return action;
-}
-MENUITEM_SETTING(buffer_margin, &global_settings.buffer_margin,
-                 buffermargin_callback);
-MENUITEM_SETTING(fade_on_stop, &global_settings.fade_on_stop, NULL);
-MENUITEM_SETTING(single_mode, &global_settings.single_mode, NULL);
-
-MENUITEM_SETTING(next_folder, &global_settings.next_folder, NULL);
-
-static int cuesheet_buffer_callback(int action,
-                                    const struct menu_item_ex *this_item,
-                                    struct gui_synclist *this_list)
-{
-    (void)this_item;
-    (void)this_list;
-    switch (action)
-    {
-        case ACTION_EXIT_MENUITEM: /* on exit */
-            audio_set_cuesheet();
-    }
-    return action;
-}
-MENUITEM_SETTING(cuesheet, &global_settings.cuesheet,
-                 cuesheet_buffer_callback);
-
-MENUITEM_SETTING(unplug_mode, &global_settings.unplug_mode, NULL);
-MENUITEM_SETTING(unplug_autoresume, &global_settings.unplug_autoresume, NULL);
-MAKE_MENU(unplug_menu, ID2P(LANG_HEADPHONE_UNPLUG), 0, Icon_NOICON,
-          &unplug_mode, &unplug_autoresume);
-
-MENUITEM_SETTING(prevent_skip, &global_settings.prevent_skip, NULL);
 MENUITEM_SETTING(play_frequency, &global_settings.play_frequency, NULL);
-
 MENUITEM_SETTING(playback_log, &global_settings.playback_log, NULL);
 
 #if CONFIG_CPU == S5L8702 && !defined(SIMULATOR)
@@ -100,27 +42,12 @@ MENUITEM_FUNCTION(convert_library, 0, ID2P(LANG_CONVERT_LIBRARY_48),
 
 MAKE_MENU(playback_settings,ID2P(LANG_PLAYBACK),0,
           Icon_Playback_menu,
-          &shuffle_item, &repeat_mode, &play_selected,
-          &ff_rewind_settings_menu,
-          &buffer_margin,
-          &fade_on_stop, &single_mode,
-          &next_folder, &cuesheet
-         ,&unplug_menu
-         ,&prevent_skip
+          &shuffle_item, &repeat_mode, &play_selected
           ,&play_frequency
         ,&playback_log
 #if CONFIG_CPU == S5L8702 && !defined(SIMULATOR)
           ,&convert_library
 #endif
-          /* All three were under General Settings, which is where anything
-             that was not obviously Sound or Theme ended up. They are playback
-             behaviour: what the player does with a queue, and where it picks
-             up from. */
           ,&playlist_settings
-          ,&autoresume_menu
-          /* The screen you watch music on, and it belongs with the music. It
-             was under Appearance, where only its artwork row was about how
-             anything looks -- the rest is what the buttons do there. */
-          ,&wps_settings
          );
 

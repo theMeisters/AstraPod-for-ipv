@@ -476,10 +476,6 @@ static fb_data *lv_frame(void)
     lcd_set_viewport(NULL);
     return FBADDR(0, 0);
 }
-static void *lv_mask_address(int x, int y)
-{
-    return lv.mask_fb.fb_ptr + y * LCD_WIDTH + x;
-}
 
 /* With 5-bit alpha the spaced RGB565 fields can blend in parallel. */
 static inline __attribute__((always_inline)) fb_data lv_mix(fb_data a, fb_data b, unsigned p)
@@ -492,7 +488,8 @@ static inline __attribute__((always_inline)) fb_data lv_mix(fb_data a, fb_data b
 }
 static unsigned lv_background(int y)
 {
-    return color_blend(lv.bg, lv.bottom, y * 256 / LCD_HEIGHT);
+    (void)y;
+    return lv.bg;
 }
 static int lv_font(void)
 {
@@ -508,6 +505,7 @@ static unsigned lv_color(const struct ui_theme *theme,
 
 static void lv_background_build(int handle)
 {
+    (void)handle;
     struct ui_theme theme;
     ui_theme_snapshot(&theme);
     struct ui_album_palette palette;
@@ -528,21 +526,8 @@ static void lv_background_build(int handle)
         case 2: lv.bg = LCD_WHITE; lv.fg = LCD_BLACK; break;
         case 3: lv.bg = LCD_BLACK; lv.fg = LCD_WHITE; break;
     }
-    lv.bottom = color_blend(lv.bg, LCD_BLACK, 28);
+    lv.bottom = lv.bg;
     lv.art_ready = false;
-
-    enum ui_bg_kind bg = theme.background[UI_BG_LYRICS];
-    if (!lv.background || handle < 0 || bg == UI_BG_SOLID)
-        return;
-
-    uint32_t start = lv_clock();
-    lv.art_ready = album_art_render_background(lv.background, LCD_WIDTH, LCD_HEIGHT,
-                                                handle, bg == UI_BG_BLURRED_COVER, lv.fg);
-    if (lv.art_ready)
-    {
-        perf.builds++;
-        perf.build = MAX(perf.build, lv_clock() - start);
-    }
 }
 
 static void lv_backlight(bool hold)
@@ -726,10 +711,11 @@ static LV_PIXELS_ARM void lv_text(const char *text, int key, int font, int heigh
         struct viewport clip = lv.vp;
         clip.y = top;
         clip.height = bottom - top;
+        clip.bg_pattern = lv.bg;
         struct viewport *previous = lcd_set_viewport(&clip);
         lcd_setfont(font);
         lcd_set_drawmode(DRMODE_FG);
-        lcd_set_foreground(color_blend(lv_background(MAX(0, y)), lv.fg, opacity));
+        lcd_set_foreground(color_blend(lv.bg, lv.fg, opacity));
         lcd_putsxy(lv_text_x(width, align), y + ink_above - top, text);
         lcd_set_viewport(previous);
         return;
@@ -1441,10 +1427,40 @@ static void lv_body(int top, int bottom)
     }
 }
 
+static void lv_paint_header(void)
+{
+    const struct mp3entry *id3 = lv.remote ? get_wps_state()->id3 : audio_current_track();
+    const char *title = (id3 && id3->title && id3->title[0]) ? id3->title : NULL;
+    int font = lv_face(true, false);
+    if (title && font_prefetch_text(font, title))
+    {
+        char fitted[128];
+        const struct font *f = font_get(font);
+        const char *shown = text_fit(title, fitted, sizeof(fitted), font, LV_STRIP_WIDTH);
+        int width = MIN(LV_STRIP_WIDTH, font_getstringsize((const unsigned char *)shown, NULL, NULL, font));
+        struct viewport clip = lv.vp;
+        clip.y = 0;
+        clip.height = LV_BODY_TOP - 4;
+        clip.bg_pattern = lv.bg;
+        struct viewport *previous = lcd_set_viewport(&clip);
+        lcd_setfont(font);
+        lcd_set_drawmode(DRMODE_FG);
+        lcd_set_foreground(color_blend(lv.bg, lv.fg, 200));
+        int ty = MAX(0, (LV_BODY_TOP - 4 - (int)f->height) / 2);
+        lcd_putsxy((LCD_WIDTH - width) / 2, ty, shown);
+        lcd_set_viewport(previous);
+    }
+    lcd_set_viewport(&lv.vp);
+    lcd_set_foreground(color_blend(lv.bg, lv.fg, 56));
+    lcd_hline(16, LCD_WIDTH - 17, LV_BODY_TOP - 3);
+}
+
 static void lv_paint_backdrop(const struct ui_view *view, const struct ui_view_frame *frame)
 {
     (void)view;
     lv_restore(frame->clip.y, frame->clip.y + frame->clip.height);
+    if (frame->clip.y < LV_BODY_TOP)
+        lv_paint_header();
 }
 
 static void lv_paint_body(const struct ui_view *view, const struct ui_view_frame *frame)
@@ -1482,21 +1498,10 @@ static void lv_page_init(void)
 
 enum lv_output { LV_DRAW_ONLY, LV_UPDATE };
 
-/* Repaint the body for motion and only the active band for the word sweep. */
 static bool lv_vocal_window(int i, long elapsed)
 {
     struct lyrics_vocal main = lyrics_vocal_at(i, false), bg = lyrics_vocal_at(i, true);
     return lv_voice_lit(main, elapsed) || lv_voice_lit(bg, elapsed);
-}
-
-static bool lv_vocal_active(long elapsed)
-{
-    if (!lyrics_ttml() || lv.mode.manual || !global_settings.lyric_highlight)
-        return false;
-    for (int i = lv.pose_first; i < lv.pose_first + lv.pose_count; i++)
-        if (lv_vocal_window(i, elapsed))
-            return true;
-    return false;
 }
 
 static bool lv_draw_pixels(bool force, enum lv_output output, fb_data *layer)
@@ -1506,53 +1511,20 @@ static bool lv_draw_pixels(bool force, enum lv_output output, fb_data *layer)
     lv.wheel_offset = lv.mode.manual ? lv_wheel_at(now) : lv.wheel_offset;
     int progress = lv.length > 0 ? (int)((int64_t)MAX(0, MIN(lv.elapsed, lv.length)) * LCD_WIDTH / lv.length) : 0;
     lv.vocal_elapsed = lv_lyric_elapsed();
-    lv.sweep = lv.gap ? -1 : lyrics_ttml() ?
-               (lv_vocal_active(lv.vocal_elapsed) ? lv.vocal_elapsed : -1) :
-               lv_sweep(lv.pose_focus, lv.vocal_elapsed, true);
+    lv.sweep = -1;
     int dots = lv_gap_opacity(now);
     bool manual_changed = lv.mode.manual && lv_manual_focus(now);
     bool full = force || !lv.painted;
     bool body = full || lv.motion_frame != lv.painted_frame ||
                 dots != lv.old_gap_opacity || manual_changed;
     bool bar = full || progress != lv.old_progress;
-    bool sung = lv.sweep != lv.old_words;
-    if (!body && !bar && !sung)
+    if (!body && !bar)
         return false;
 
     lv.old_gap_opacity = dots;
     int top = LV_BODY_TOP, bottom = LV_BODY_BOTTOM;
-    /* The word clock can advance during the same scroll frame. Repaint the
-     * strips where the body draws them now, before they reach the target. */
-    if (!body && sung && lv.masks && lyrics_ttml())
-    {
-        top = LV_BODY_BOTTOM;
-        bottom = LV_BODY_TOP;
-        for (int slot = 0; slot < lv.pose_count; slot++)
-        {
-            int i = lv.pose_first + slot;
-            if (!lv_vocal_window(i, lv.vocal_elapsed) &&
-                !lv_vocal_window(i, lv.old_words))
-                continue;
-            int y = lv_pose_at(slot, lv.motion_frame).from_y;
-            int height = lv_height(i) - LV_LINE_PAD;
-            top = MIN(top, y - height / 2);
-            bottom = MAX(bottom, y - height / 2 + height);
-        }
-        top = MAX(top, LV_BODY_TOP);
-        bottom = MIN(bottom, LV_BODY_BOTTOM);
-        if (top >= bottom) { top = LV_BODY_TOP; bottom = LV_BODY_BOTTOM; }
-    }
-    else if (!body && sung && lv.masks && lv.pose_count)
-    {
-        int height = lv_height(lv.pose_focus) - LV_LINE_PAD;
-        int slot = lv.pose_focus - lv.pose_first;
-        int y = lv_pose_at(slot, lv.motion_frame).from_y - height / 2;
-        top = MAX(top, y);
-        bottom = MIN(bottom, y + height);
-    }
     if (layer && !full)
         memcpy(lv_frame(), layer, LV_FRAME);
-    /* Full-width damage strips match the RGB565 background restore routine. */
     lv.progress.value[UI_WIDTH] = progress;
     if (full)
     {
@@ -1563,7 +1535,7 @@ static bool lv_draw_pixels(bool force, enum lv_output output, fb_data *layer)
     }
     else
     {
-        if (body || sung)
+        if (body)
         {
             ui_page_invalidate(&lv.page, (struct ui_rect){0, top, LCD_WIDTH, bottom - top});
             ui_page_paint(&lv.page);
@@ -1572,7 +1544,7 @@ static bool lv_draw_pixels(bool force, enum lv_output output, fb_data *layer)
         {
             ui_page_invalidate(&lv.page, (struct ui_rect){0, LCD_HEIGHT - 2, LCD_WIDTH, 2});
             ui_page_paint(&lv.page);
-            top = !(body || sung) ? LCD_HEIGHT - 2 : top;
+            top = !body ? LCD_HEIGHT - 2 : top;
             bottom = LCD_HEIGHT;
         }
     }
@@ -2294,18 +2266,8 @@ int lyric_viewer(void)
     lv_boost(true);
     size_t bytes = 0; fb_data *arena = app_try_claim_buffer(&bytes, "lyrics");
     lv.claimed = arena != NULL;
-    /* The page owns this arena until teardown. No audio-buffer allocation. */
-    if (arena && bytes >= 2 * LV_FRAME)
-    {
-        lv.snapshot = arena; lv.layer = arena + LV_PIXELS;
-        arena += 2 * LV_PIXELS; bytes -= 2 * LV_FRAME;
-    }
-    if (arena && bytes >= LV_FRAME)
-    {
-        lv.background = arena;
-        arena += LV_PIXELS;
-        bytes -= LV_FRAME;
-    }
+    /* Lightweight solid-background lyrics: only cache wrapped line layouts,
+     * skipping offscreen cover blur, transition layers, and glyph mask strips. */
     ui_hold_scrolling(true);
     bool old_inhibit = ui_flush_inhibited(); ui_inhibit_flush(true);
     push_current_activity(ACTIVITY_LYRICS);
@@ -2313,31 +2275,13 @@ int lyric_viewer(void)
     uint32_t frame_at = lv_clock();
     lv_first_frame(frame_at);
     uint32_t setup_resume_at = lv_clock();
-    if (lv.snapshot) memcpy(lv.snapshot, lv_frame(), LV_FRAME);
 
     uint32_t fonts_at = lv_clock();
     lv_load_fonts();
     perf.entry_fonts_us = lv_clock() - fonts_at;
-    size_t raster_pixels = LCD_WIDTH * lv.raster_height;
     size_t layout_bytes = LV_LAYOUTS * sizeof(*lv.layouts);
-    size_t glyph_bytes = (LV_MASKS + 1) * sizeof(*lv.glyphs);
-    size_t raster_bytes = raster_pixels * sizeof(*lv.raster);
-    size_t mask_bytes = (LV_MASKS + 1) * lv.raster_height * LV_STRIP_WIDTH;
-    if (arena && bytes >= layout_bytes + glyph_bytes + raster_bytes + mask_bytes)
-    {
+    if (arena && bytes >= layout_bytes)
         lv.layouts = (void *)arena;
-        lv.glyphs = (void *)((char *)arena + layout_bytes);
-        lv.raster = (void *)((char *)lv.glyphs + glyph_bytes);
-        lv.masks = (void *)((char *)lv.raster + raster_bytes);
-        lv.mask_fb = (struct frame_buffer_t){.fb_ptr = lv.raster, .get_address_fn = lv_mask_address,
-            .stride = LCD_WIDTH, .elems = raster_pixels};
-        lv.mask_vp = lv.vp;
-        lv.mask_vp.buffer = &lv.mask_fb;
-        lv.mask_vp.width = LV_STRIP_WIDTH;
-        lv.mask_vp.height = lv.raster_height;
-        lv.mask_vp.flags = 0;
-        lv.mask_vp.bg_pattern = LCD_BLACK;
-    }
     struct wps_state *remote_wps = cider_active() ? get_wps_state() : NULL;
     unsigned status = audio_status();
     struct mp3entry *first = remote_wps ? remote_wps->id3 :
@@ -2390,20 +2334,12 @@ int lyric_viewer(void)
         {
             album_palette_refresh();
             unsigned palette_gen = album_palette_generation();
-            int handle = album_art_current();
-            unsigned art_gen = album_art_generation();
-            if (palette_gen != lv.palette_gen ||
-                (lv.background && (lv.remote || !lv.art_ready) &&
-                 (handle != lv.art_handle || (handle >= 0 && art_gen != lv.art_gen))))
+            if (palette_gen != lv.palette_gen)
             {
-                if (!lv.entry_handle)
-                    lv_changed();
-                lv_background_build(handle);
-                lv.art_handle = handle;
+                lv_background_build(-1);
                 lv.palette_gen = palette_gen;
                 lv.painted = false;
             }
-            lv.art_gen = art_gen;
         }
         long lyric_at = lv_lyric_elapsed();
         if (lv.returning && lv.painted_frame == lv.motion_frames)
@@ -2415,9 +2351,7 @@ int lyric_viewer(void)
                            lv_manual_progress(now) < 256 : lv_motion_age(now) < lv.motion_frames;
         bool gap_moving = lv.gap && ui_theme_duration(LV_GAP_PERIOD);
         bool animated = lv.entry_handle || lv.track_fade || line_moving || gap_moving;
-        bool sweeping = !lv.paused && !lv.gap &&
-                        (lyrics_ttml() ? lv_vocal_active(lyric_at) :
-                                         lv_sweep(lv.pose_focus, lyric_at, true) >= 0);
+        bool sweeping = false;
         if (animated && !trace)
             trace = ui_perf_begin(lv.entry_handle ? "lyrics-entry" :
                                   lv.track_fade ? "lyrics-track" : "lyrics-line");

@@ -31,18 +31,13 @@
 #include "root_menu.h"
 #include "database/tagcache.h"
 #include "screens/browse/app_list.h"
-#include "screens/extras/extras.h"
-#include "screens/extras/extras_calendars.h"
-#include "screens/extras/extras_clock.h"
 #include "ui/menu_pane.h"
-#include "timefuncs.h"
 #include "screens/browse/browser_db.h"
 #include "screens/settings/exported_settings.h"
 #include "screens/settings/sound_settings.h"
 #include "screens/system/fruit_about.h"
 #include "widgets/option_select.h"
 #include "system/volume.h"
-#include "screens/settings/eq_editor.h"
 #include "widgets/yesno.h"
 #include "ui/native_theme.h"
 #include "ui/native_theme_runtime.h"
@@ -118,9 +113,7 @@ static int songs(void)
     return root_menu_library_row("track", row_label("Title"));
 }
 static int search(void)       { return run(GO_TO_DB_SEARCH); }
-static int photos(void)       { return run(GO_TO_IMAGES); }
 static int now_playing(void)  { return run(GO_TO_WPS); }
-static int movies(void)       { return run(GO_TO_VIDEOS); }
 
 /* Music Quiz is a screen of the main menu's, not a plugin: the list leaves
  * for it, and comes back once it is done */
@@ -134,8 +127,6 @@ static int app_list(enum app_list_kind kind)
 }
 
 static int games(void)        { return app_list(APP_LIST_GAMES); }
-static int other_apps(void)   { return app_list(APP_LIST_OTHER); }
-static int demos(void)        { return app_list(APP_LIST_DEMOS); }
 static int files(void)        { return run(GO_TO_FILEBROWSER); }
 static int playback_report(void) { return run(GO_TO_SPUN); }
 
@@ -281,74 +272,15 @@ static int home_callback(int action, const struct menu_item_ex *this_item,
 
 MENU(music_menu_fruit, LANG_MUSIC_BROWSER, home_callback, music_rows);
 
-/** Videos **/
-
-ROW(movies_row, LANG_FRUIT_MOVIES, movies, NULL);
-ROW(rentals_row, LANG_FRUIT_RENTALS, empty, NULL);
-ROW(tv_shows_row, LANG_FRUIT_TV_SHOWS, empty, NULL);
-ROW(music_videos_row, LANG_FRUIT_MUSIC_VIDEOS, empty, NULL);
-ROW(video_playlists_row, LANG_FRUIT_VIDEO_PLAYLISTS, empty, NULL);
-ROW(video_settings_row, LANG_SETTINGS, not_available, NULL);
-
-static const struct menu_item_ex *const videos_rows[] = {
-    &movies_row, &rentals_row, &tv_shows_row, &music_videos_row,
-    &video_playlists_row, &video_settings_row,
-};
-
-MENU(videos_menu, LANG_FRUIT_VIDEOS, home_callback, videos_rows);
-
-/** Photos **/
-
-ROW(all_photos_row, LANG_FRUIT_ALL_PHOTOS, photos, NULL);
-ROW(photo_settings_row, LANG_SETTINGS, not_available, NULL);
-
-static const struct menu_item_ex *const photos_rows[] = {
-    &all_photos_row, &photo_settings_row,
-};
-
-MENU(photos_menu, LANG_FRUIT_PHOTOS, home_callback, photos_rows);
-
 /** Extras **/
 
-/* Stock Extras rows with no AstraPod screen behind them yet */
-/* An Extras item's own way out: 0 back to the menu, or a GO_TO_* code */
-static int extra(int (*item)(void))
-{
-    int ret = item();
-    if (ret == GO_TO_ROOT)
-        return MENU_ATTACHED_USB;
-    return ret == GO_TO_PREVIOUS ? 0 : ret;
-}
-
-static int clocks(void)       { return extra(extras_clock); }
-static int calendars(void)    { return extra(extras_calendars); }
-static int contacts(void)     { return extra(extras_contacts); }
-static int alarms(void)       { return extra(extras_alarms); }
-static int notes(void)        { return extra(extras_notes); }
-static int screen_lock(void)  { return extra(extras_screen_lock); }
-static int stopwatch(void)    { return extra(extras_stopwatch); }
-
-ROW(extras_clocks_row, LANG_FRUIT_CLOCKS, clocks, NULL);
-ROW(extras_calendars_row, LANG_FRUIT_CALENDARS, calendars, NULL);
-ROW(extras_contacts_row, LANG_FRUIT_CONTACTS, contacts, NULL);
-ROW(extras_alarms_row, LANG_FRUIT_ALARMS, alarms, NULL);
 ROW(extras_games_row, LANG_PLUGIN_GAMES, games, NULL);
-ROW(extras_notes_row, LANG_FRUIT_NOTES, notes, NULL);
-ROW(extras_screen_lock_row, LANG_FRUIT_SCREEN_LOCK, screen_lock, NULL);
-ROW(extras_stopwatch_row, LANG_FRUIT_STOPWATCH, stopwatch, NULL);
-ROW(extras_other_apps_row, LANG_APP_LIST_OTHER, other_apps, NULL);
-ROW(extras_demos_row, LANG_PLUGIN_DEMOS, demos, NULL);
-ROW(extras_files_row, LANG_DIR_BROWSER, files, NULL);
 
 /* Not static in main_menu.c: AstraPod's System menu */
 extern const struct menu_item_ex info_menu;
 
-/* Stock's rows in stock's order, then AstraPod's own */
 static const struct menu_item_ex *const extras_rows[] = {
-    &extras_clocks_row, &extras_calendars_row, &extras_contacts_row,
-    &extras_alarms_row, &extras_games_row, &extras_notes_row,
-    &extras_screen_lock_row, &extras_stopwatch_row, &extras_other_apps_row,
-    &extras_demos_row, &extras_files_row, &info_menu,
+    &extras_games_row,
 };
 
 MENU(extras_menu, LANG_FRUIT_EXTRAS, home_callback, extras_rows);
@@ -504,14 +436,16 @@ MENUITEM_SETTING_W_LABEL(shuffle_row, &global_settings.shuffle_mode,
                          ID2P(LANG_SHUFFLE), NULL);
 MENUITEM_SETTING_W_LABEL(repeat_row, &global_settings.repeat_mode,
                          ID2P(LANG_REPEAT), NULL);
-MENUITEM_SETTING_W_LABEL(clicker_row, &global_settings.keyclick_hardware,
-                         ID2P(LANG_FRUIT_CLICKER), NULL);
+MENUITEM_SETTING(clicker_speaker_row, &global_settings.keyclick_hardware, NULL);
+MENUITEM_SETTING(clicker_headphone_row, &global_settings.keyclick, NULL);
+static const struct menu_item_ex *const clicker_rows[] = {
+    &clicker_speaker_row, &clicker_headphone_row,
+};
+MENU(clicker_menu, LANG_FRUIT_CLICKER, NULL, clicker_rows);
 MENUITEM_SETTING_W_LABEL(clock_24_row, &global_settings.timeformat,
                          ID2P(LANG_FRUIT_24_HOUR_CLOCK), NULL);
 MENUITEM_SETTING_W_LABEL(time_in_title_row, &global_settings.time_in_title,
                          ID2P(LANG_FRUIT_TIME_IN_TITLE), NULL);
-MENUITEM_SETTING_W_LABEL(sort_by_row, &global_settings.contacts_sort,
-                         ID2P(LANG_FRUIT_SORT_BY), NULL);
 
 ROW(date_row, LANG_FRUIT_DATE, set_date_time, NULL);
 ROW(time_row, LANG_FRUIT_TIME, set_date_time, NULL);
@@ -532,13 +466,15 @@ ROW(brightness_row, LANG_BRIGHTNESS, brightness, NULL);
 ROW(language_row, LANG_LANGUAGE, language, NULL);
 ROW(legal_row, LANG_FRUIT_LEGAL, legal, NULL);
 ROW(reset_row, LANG_RESET, reset, NULL);
+ROW(settings_files_row, LANG_DIR_BROWSER, files, NULL);
 ROW(advanced_row, LANG_FRUIT_ADVANCED_SETTINGS, advanced_settings, NULL);
 
 static const struct menu_item_ex *const settings_rows[] = {
     &about_row, &shuffle_row, &repeat_row, &main_menu_row, &music_menu_row,
     &volume_limit_row, &backlight_row, &brightness_row,
-    &clicker_row, &date_time_menu, &sort_by_row,
-    &language_row, &legal_row, &reset_row, &advanced_row,
+    &clicker_menu, &date_time_menu,
+    &language_row, &legal_row, &reset_row,
+    &settings_files_row, &info_menu, &advanced_row,
 };
 
 MENU(settings_menu, LANG_SETTINGS, NULL, settings_rows);
@@ -599,11 +535,21 @@ static int in_place(const struct menu_item_ex *item, bool step)
             default: return LANG_REPEAT_AB;
         }
     }
-    if (item == &clicker_row)
+    if (item == &clicker_speaker_row)
     {
         if (step)
             set_value(&g->keyclick_hardware, !g->keyclick_hardware);
         return g->keyclick_hardware ? LANG_ON : LANG_OFF;
+    }
+    if (item == &clicker_headphone_row)
+    {
+        static const int labels[] = {
+            LANG_OFF, LANG_WEAK, LANG_MODERATE, LANG_STRONG,
+        };
+        if (step)
+            set_value(&g->keyclick, (g->keyclick + 1) % (int)ARRAYLEN(labels));
+        return (unsigned)g->keyclick < ARRAYLEN(labels) ?
+               labels[g->keyclick] : LANG_OFF;
     }
     if (item == &clock_24_row)
     {
@@ -617,12 +563,6 @@ static int in_place(const struct menu_item_ex *item, bool step)
         if (step)
             set_value(&g->time_in_title, !g->time_in_title);
         return g->time_in_title ? LANG_ON : LANG_OFF;
-    }
-    if (item == &sort_by_row)
-    {
-        if (step)
-            set_value(&g->contacts_sort, !g->contacts_sort);
-        return g->contacts_sort ? LANG_CONTACTS_LAST : LANG_CONTACTS_FIRST;
     }
     return -1;
 }
@@ -648,11 +588,8 @@ bool fruit_menu_step(const struct menu_item_ex *item)
 enum {
     HOME_MUSIC, HOME_COVER_FLOW, HOME_PLAYLISTS, HOME_ARTISTS, HOME_ALBUMS,
     HOME_COMPILATIONS, HOME_SONGS, HOME_RADIO, HOME_GENRES, HOME_COMPOSERS,
-    HOME_SEARCH, HOME_PHOTOS, HOME_VIDEOS,
-    HOME_VIDEO_PLAYLISTS, HOME_MOVIES, HOME_TV_SHOWS, HOME_MUSIC_VIDEOS,
-    HOME_RENTALS, HOME_EXTRAS, HOME_CLOCKS, HOME_ALARMS, HOME_CALENDARS,
-    HOME_CONTACTS, HOME_GAMES, HOME_NOTES, HOME_SCREEN_LOCK, HOME_STOPWATCH,
-    HOME_SHUFFLE_SONGS, HOME_SLEEP, HOME_PLAYBACK_REPORT, HOME_ROWS
+    HOME_SEARCH, HOME_EXTRAS, HOME_GAMES, HOME_SHUFFLE_SONGS, HOME_SLEEP,
+    HOME_PLAYBACK_REPORT, HOME_ROWS
 };
 
 /* Settings > Main Menu, as stock lists it: a row's sub-items indented */
@@ -662,15 +599,8 @@ static const struct check_row home_checks[HOME_ROWS] = {
     { LANG_FRUIT_COMPILATIONS, true }, { LANG_FRUIT_SONGS, true },
     { LANG_FRUIT_RADIO, true }, { LANG_FRUIT_GENRES, true },
     { LANG_FRUIT_COMPOSERS, true },
-    { LANG_SEARCH, true }, { LANG_FRUIT_PHOTOS, false },
-    { LANG_FRUIT_VIDEOS, false },
-    { LANG_FRUIT_VIDEO_PLAYLISTS, true }, { LANG_FRUIT_MOVIES, true },
-    { LANG_FRUIT_TV_SHOWS, true }, { LANG_FRUIT_MUSIC_VIDEOS, true },
-    { LANG_FRUIT_RENTALS, true }, { LANG_FRUIT_EXTRAS, false },
-    { LANG_FRUIT_CLOCKS, true }, { LANG_FRUIT_ALARMS, true },
-    { LANG_FRUIT_CALENDARS, true }, { LANG_FRUIT_CONTACTS, true },
-    { LANG_PLUGIN_GAMES, true }, { LANG_FRUIT_NOTES, true },
-    { LANG_FRUIT_SCREEN_LOCK, true }, { LANG_FRUIT_STOPWATCH, true },
+    { LANG_SEARCH, true }, { LANG_FRUIT_EXTRAS, false },
+    { LANG_PLUGIN_GAMES, true },
     { LANG_SHUFFLE_SONGS, false }, { LANG_FRUIT_SLEEP, false },
     { LANG_SPUN, false },
 };
@@ -684,7 +614,7 @@ static int main_menu_rows(void)
     return checklist_show(LANG_MAIN_MENU, &list);
 }
 
-/* The main menu's own copies of rows that Music, Videos and Extras also
+/* The main menu's own copies of rows that Music and Extras also
  * have: a row's callback, which hides it, is the item's own. */
 ROW(home_cover_flow, LANG_COVER_FLOW_TITLE, cover_flow, home_callback);
 ROW(home_playlists, LANG_PLAYLISTS, playlists, home_callback);
@@ -695,19 +625,7 @@ ROW(home_songs, LANG_FRUIT_SONGS, songs, home_callback);
 ROW(home_genres, LANG_FRUIT_GENRES, genres, home_callback);
 ROW(home_composers, LANG_FRUIT_COMPOSERS, composers, home_callback);
 ROW(home_search, LANG_SEARCH, search, home_callback);
-ROW(home_movies, LANG_FRUIT_MOVIES, movies, home_callback);
-ROW(home_rentals, LANG_FRUIT_RENTALS, empty, home_callback);
-ROW(home_tv_shows, LANG_FRUIT_TV_SHOWS, empty, home_callback);
-ROW(home_music_videos, LANG_FRUIT_MUSIC_VIDEOS, empty, home_callback);
-ROW(home_video_playlists, LANG_FRUIT_VIDEO_PLAYLISTS, empty, home_callback);
-ROW(home_clocks, LANG_FRUIT_CLOCKS, clocks, home_callback);
-ROW(home_calendars, LANG_FRUIT_CALENDARS, calendars, home_callback);
-ROW(home_contacts, LANG_FRUIT_CONTACTS, contacts, home_callback);
-ROW(home_alarms, LANG_FRUIT_ALARMS, alarms, home_callback);
 ROW(home_games, LANG_PLUGIN_GAMES, games, home_callback);
-ROW(home_notes, LANG_FRUIT_NOTES, notes, home_callback);
-ROW(home_screen_lock, LANG_FRUIT_SCREEN_LOCK, screen_lock, home_callback);
-ROW(home_stopwatch, LANG_FRUIT_STOPWATCH, stopwatch, home_callback);
 ROW(home_shuffle, LANG_SHUFFLE_SONGS, shuffle_songs, home_callback);
 ROW(home_sleep, LANG_FRUIT_SLEEP, sleep_timer, home_callback);
 ROW(home_playback_report, LANG_SPUN, playback_report, home_callback);
@@ -719,22 +637,15 @@ static const struct row_bit home_bits[] = {
     { &home_albums, HOME_ALBUMS }, { &home_compilations, HOME_COMPILATIONS },
     { &home_songs, HOME_SONGS }, { &home_genres, HOME_GENRES },
     { &home_composers, HOME_COMPOSERS },
-    { &home_search, HOME_SEARCH }, { &photos_menu, HOME_PHOTOS },
-    { &videos_menu, HOME_VIDEOS },
-    { &home_video_playlists, HOME_VIDEO_PLAYLISTS },
-    { &home_movies, HOME_MOVIES }, { &home_tv_shows, HOME_TV_SHOWS },
-    { &home_music_videos, HOME_MUSIC_VIDEOS }, { &home_rentals, HOME_RENTALS },
-    { &extras_menu, HOME_EXTRAS }, { &home_clocks, HOME_CLOCKS },
-    { &home_alarms, HOME_ALARMS }, { &home_calendars, HOME_CALENDARS },
-    { &home_contacts, HOME_CONTACTS }, { &home_games, HOME_GAMES },
-    { &home_notes, HOME_NOTES }, { &home_screen_lock, HOME_SCREEN_LOCK },
-    { &home_stopwatch, HOME_STOPWATCH }, { &home_shuffle, HOME_SHUFFLE_SONGS },
+    { &home_search, HOME_SEARCH },
+    { &extras_menu, HOME_EXTRAS }, { &home_games, HOME_GAMES },
+    { &home_shuffle, HOME_SHUFFLE_SONGS },
     { &home_sleep, HOME_SLEEP },
     { &home_playback_report, HOME_PLAYBACK_REPORT },
 };
 
 /* Hides the main menu's rows Settings > Main Menu turned off, and Now
- * Playing while nothing plays. Music, Videos, Photos and Extras carry it
+ * Playing while nothing plays. Music and Extras carry it
  * too, for the main menu that lists them. */
 static int home_callback(int action, const struct menu_item_ex *this_item,
                          struct gui_synclist *this_list)
@@ -757,12 +668,7 @@ static const struct menu_item_ex *const home_rows[] = {
     &music_menu_fruit, &home_cover_flow, &home_playlists, &home_artists,
     &home_albums, &home_compilations, &home_songs, &home_genres,
     &home_composers, &home_search,
-    &videos_menu, &home_video_playlists, &home_movies, &home_tv_shows,
-    &home_music_videos, &home_rentals,
-    &photos_menu,
-    &extras_menu, &home_clocks, &home_alarms, &home_calendars,
-    &home_contacts, &home_games, &home_notes, &home_screen_lock,
-    &home_stopwatch,
+    &extras_menu, &home_games,
     &settings_menu, &home_shuffle, &home_sleep, &home_playback_report,
     &home_now_playing,
 };
@@ -779,14 +685,13 @@ const struct menu_item_ex *fruit_menu_root(void)
 bool fruit_menu_owns(const struct menu_item_ex *menu)
 {
     return menu == &home_menu || menu == &music_menu_fruit ||
-           menu == &videos_menu || menu == &photos_menu ||
            menu == &extras_menu;
 }
 
 bool fruit_menu_is_stock(const struct menu_item_ex *menu)
 {
     return fruit_menu_owns(menu) || menu == &settings_menu ||
-           menu == &date_time_menu;
+           menu == &date_time_menu || menu == &clicker_menu;
 }
 
 /* Beside a stock Extras item, stock's picture of it at stock's place, and
@@ -796,45 +701,7 @@ static bool extras_pane(const struct menu_item_ex *item)
     struct menu_pane_content c = {
         .kind = LIST_PANE_PICTURE, .art = -1, .baseline = 221,
     };
-    /* Stock shows the Clocks picture beside Extras itself too */
-    if (item == &extras_clocks_row || item == &home_clocks ||
-        item == &extras_menu)
-    {
-        struct tm *tm = get_time();
-        c.paint = extras_clock_pane_paint;
-        c.stamp = tm->tm_hour * 60 + tm->tm_min;
-        snprintf(c.title, sizeof(c.title), "%s %d %d",
-                 str(LANG_MONTH_JANUARY + tm->tm_mon), tm->tm_mday,
-                 tm->tm_year + 1900);
-    }
-    else if (item == &extras_calendars_row || item == &home_calendars)
-        extras_calendars_pane(&c);
-    else if (item == &extras_contacts_row || item == &home_contacts)
-    {
-        c.art = STOCK_ART_ADDRESSVIEWER_PREVIEW;
-        c.x = 186, c.y = 47;
-        strlcpy(c.title, str(extras_contacts_any() ? LANG_FRUIT_CONTACTS :
-                             LANG_FRUIT_NO_CONTACTS), sizeof(c.title));
-    }
-    else if (item == &extras_alarms_row || item == &home_alarms)
-        c.art = STOCK_ART_ALARMS_CLOCK_STATIC, c.x = 178, c.y = 56;
-    else if (item == &extras_notes_row || item == &home_notes)
-    {
-        c.art = STOCK_ART_NOTES_PREVIEW;
-        c.x = 180, c.y = 47;
-        strlcpy(c.title, str(LANG_FRUIT_NOTES), sizeof(c.title));
-    }
-    else if (item == &extras_screen_lock_row || item == &home_screen_lock)
-    {
-        c.art = STOCK_ART_LOCKSCREEN_PADLOCK;
-        c.x = 179, c.y = 22;
-        strlcpy(c.title, str(extras_screen_lock_set() ?
-                             LANG_EXTRAS_SCREEN_LOCK_SET :
-                             LANG_EXTRAS_SCREEN_LOCK_NONE), sizeof(c.title));
-    }
-    else if (item == &extras_stopwatch_row || item == &home_stopwatch)
-        c.paint = extras_stopwatch_pane_paint;
-    else if (item == &extras_games_row || item == &home_games)
+    if (item == &extras_menu || item == &extras_games_row || item == &home_games)
     {
         int games = app_list_count(APP_LIST_GAMES);
         c.art = STOCK_ART_EXTRAS_GAMES_PREVIEW;
@@ -858,10 +725,6 @@ enum list_pane_kind fruit_menu_item_pane(const struct menu_item_ex *menu,
     if (bit < 0)
         bit = bit_of(music_bits, ARRAYLEN(music_bits), item) >= 0 ?
               HOME_COVER_FLOW : -1;
-    if (menu == &videos_menu || (bit >= HOME_VIDEOS && bit <= HOME_RENTALS))
-        bit = HOME_VIDEOS;
-    if (menu == &photos_menu)
-        bit = HOME_PHOTOS;
     if (menu == &extras_menu)
         bit = HOME_GAMES;
 
@@ -876,10 +739,6 @@ enum list_pane_kind fruit_menu_item_pane(const struct menu_item_ex *menu,
         return LIST_PANE_SHUFFLE;
     else if (item == &home_now_playing)
         return LIST_PANE_PLAYING;
-    else if (bit == HOME_VIDEOS)
-        *art = STOCK_ART_NO_CONTENT_MOVIES_PREVIEW;
-    else if (bit == HOME_PHOTOS)
-        *art = STOCK_ART_NO_CONTENT_PHOTO_PREVIEW;
     else
         *art = STOCK_ART_EXTRAS_GAMES_PREVIEW;
     return LIST_PANE_CATEGORY;

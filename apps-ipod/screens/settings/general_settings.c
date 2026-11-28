@@ -1222,13 +1222,7 @@ MAKE_MENU(language_menu, ID2P(LANG_LANGUAGE_AND_TEXT), 0, Icon_Language,
    played. The viewers are here as well as under Appearance; they are opened
    from these browsers. */
 MAKE_MENU(library_menu, ID2P(LANG_LIBRARY), 0, Icon_Playlist,
-          &file_menu,
-          &music_menu,
-          &search_menu,
-          &album_covers_menu,
-          &tagcache_menu,
           &art_cache_menu,
-          &playlist_engine_menu,
           &viewers_menu,
           &maintenance_menu);
 

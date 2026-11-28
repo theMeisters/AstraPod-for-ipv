@@ -64,9 +64,11 @@ static const char *row_get_name(int selected_item, void *data,
 
 static enum themable_icons row_get_icon(int selected_item, void *data)
 {
-    (void)selected_item;
     (void)data;
-    return Icon_Config;
+    if (selected_item < 0 || selected_item >= row_count)
+        return Icon_NOICON;
+    return rows[selected_item].shown ?
+           ICON_GLYPH(0x00D7) : ICON_GLYPH(0x00D6);
 }
 
 static int row_action_callback(int action, struct gui_synclist *lists)

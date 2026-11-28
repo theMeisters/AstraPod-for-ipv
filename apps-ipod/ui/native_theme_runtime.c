@@ -56,9 +56,7 @@ static int builtin_id(const char *name, size_t len)
 
 static bool allowed_builtin(int id)
 {
-    return id == UI_THEME_SCRIM || id == UI_THEME_LIGHT ||
-           id == UI_THEME_FRUIT_COMPANY ||
-           id == UI_THEME_FRUIT_COMPANY_ULTRA;
+    return id == UI_THEME_SCRIM || id == UI_THEME_FRUIT_COMPANY;
 }
 
 static bool select_theme(const char *name, bool fallback)
@@ -165,15 +163,8 @@ unsigned ui_theme_rgb565(enum ui_color_role role)
 
 unsigned ui_theme_duration(unsigned frames)
 {
-    if (!global_settings.animations)
-        return 0;
-    if (current_theme <= 0)
-        return frames;
-
-    struct ui_theme *theme = core_get_data_pinned(current_theme);
-    unsigned scale = theme->motion_scale;
-    core_put_data_pinned(theme);
-    return ((uint64_t)frames * scale + UI_THEME_MOTION_ONE / 2) / UI_THEME_MOTION_ONE;
+    (void)frames;
+    return 0;
 }
 
 unsigned ui_theme_motion(enum ui_motion_role role, unsigned frames,
@@ -256,9 +247,7 @@ int ui_theme_current_font_load(enum ui_font_role role, int glyphs)
 
 static const enum ui_theme_builtin_id selectable_themes[] = {
     UI_THEME_SCRIM,
-    UI_THEME_LIGHT,
     UI_THEME_FRUIT_COMPANY,
-    UI_THEME_FRUIT_COMPANY_ULTRA,
 };
 
 static const char *theme_name(int item, void *data, char *buf, size_t len)
@@ -267,7 +256,7 @@ static const char *theme_name(int item, void *data, char *buf, size_t len)
     (void)buf;
     (void)len;
     static const char *const labels[] = {
-        "Scrim", "Light", "Fruit Company", "Fruit Company Ultra"
+        "Scrim", "Fruit Company"
     };
     return (unsigned)item < ARRAYLEN(labels) ? labels[item] : "";
 }

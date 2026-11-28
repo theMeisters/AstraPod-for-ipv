@@ -980,6 +980,21 @@ void settings_apply(bool read_disk)
     enc_global_settings_apply();
 #endif
 
+    global_settings.animations = false;
+    global_settings.unplug_mode = 1;
+    global_settings.unplug_autoresume = true;
+    if ((unsigned)global_settings.fruit_main_menu & ~0xffffu)
+    {
+        unsigned old = (unsigned)global_settings.fruit_main_menu;
+        unsigned migrated = old & 0x07ffu;
+        if (old & (1u << 18)) migrated |= 1u << 11; /* Extras */
+        if (old & (1u << 23)) migrated |= 1u << 12; /* Games */
+        if (old & (1u << 27)) migrated |= 1u << 13; /* Shuffle Songs */
+        if (old & (1u << 28)) migrated |= 1u << 14; /* Sleep */
+        if (old & (1u << 29)) migrated |= 1u << 15; /* Playback Report */
+        global_settings.fruit_main_menu = (int)migrated;
+    }
+
     sound_settings_apply();
 
     audio_set_buffer_margin(global_settings.buffer_margin);

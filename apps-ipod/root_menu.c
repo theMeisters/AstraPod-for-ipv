@@ -1483,14 +1483,9 @@ static struct menu_table menu_table[] = {
     { "random", &random_album_item },
     { "search", &db_search_item },
     { "docs", &documents_item },
-    { "images", &images_item },
-#ifdef HAVE_VIDEO_PLAYER
-    { "videos", &videos_item },
-#endif
     { "spun", &spun_item },
     { "playlists", &playlists },
     { "currentplaylist", &current_playlist },
-    { "quiz", &quiz_item },
     { "shortcuts", &shortcut_menu },
     { "settings", &menu_ },
 #ifdef ASTRAPOD_ROCK_COMPAT
@@ -1560,11 +1555,8 @@ static void root_menu_apply_canonical_order(void)
     };
     static const struct menu_item_ex * const after_tagnavi[] = {
         &current_playlist, &playlists, &spun_item,
-        &file_browser, &documents_item, &images_item,
-#ifdef HAVE_VIDEO_PLAYER
-        &videos_item,
-#endif
-        &shortcut_menu, &quiz_item,
+        &file_browser, &documents_item,
+        &shortcut_menu,
 #ifdef ASTRAPOD_ROCK_COMPAT
         &plugins_item,
 #endif
@@ -1683,18 +1675,14 @@ static int root_menu_off_find(const struct menu_item_ex *item)
  * its anchors that is on, else before Settings. Customize Main Menu then
  * shows it there, and turning it on leaves it there. Podcasts and the tagnavi
  * rows are left out: their settings and tagnavi.config place them. Plugins,
- * before Settings, and Videos, at its home, are the exceptions that go in on:
- * each is on by default, and an order that does not name it was saved before
+ * before Settings, is the exception that goes in on:
+ * it is on by default, and an order that does not name it was saved before
  * the row existed. */
 static const struct {
     const struct menu_item_ex *item;
     const struct menu_item_ex *after[3];
 } root_menu_homes[] = {
     { &documents_item,    { &file_browser, NULL } },
-    { &images_item,       { &documents_item, &file_browser, NULL } },
-#ifdef HAVE_VIDEO_PLAYER
-    { &videos_item,       { &images_item, &file_browser, NULL } },
-#endif
     { &random_album_item, { &db_browser, NULL } },
     { &db_search_item,    { &db_browser, NULL } },
     { &current_playlist,  { &playlists, NULL } },
@@ -1715,10 +1703,6 @@ static bool root_menu_new_on(const struct menu_item_ex *item)
 {
 #ifdef ASTRAPOD_ROCK_COMPAT
     if (item == &plugins_item)
-        return true;
-#endif
-#ifdef HAVE_VIDEO_PLAYER
-    if (item == &videos_item)
         return true;
 #endif
     (void)item;
@@ -2282,9 +2266,7 @@ void root_menu_set_default(void* setting, void* defaultval)
         if (menu_table[i].item == &random_album_item
             || menu_table[i].item == &db_search_item
             || menu_table[i].item == &documents_item
-            || menu_table[i].item == &images_item
             || menu_table[i].item == &current_playlist
-            || menu_table[i].item == &quiz_item
             || menu_table[i].item == &podcasts_item)
             continue;
         root_menu__[out++] = (struct menu_item_ex *)menu_table[i].item;

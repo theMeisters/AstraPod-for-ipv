@@ -116,23 +116,13 @@ static const struct menu_item_ex *row_item(int n)
     return NULL;
 }
 
-/* Every row, enabled or not, takes the icon and row kind it has on the main
- * menu, so the renderer draws each as home does. The carried row is marked by
- * menu_get_name()'s '>'. */
+/* Show a clear checked/unchecked box glyph so visibility on the main menu is
+ * immediately obvious in Scrim as well as in text. */
 static enum themable_icons menu_get_icon(int selected_item, void * data)
 {
     (void)data;
-    const struct menu_item_ex *item = row_item(selected_item);
-    int icon = Icon_NOICON;
-
-    if (item && (item->flags & MENU_HAS_DESC))
-        icon = item->callback_and_desc->icon_id;
-    else if (item && (item->flags & MENU_DYNAMIC_DESC))
-        icon = item->menu_get_name_and_icon->icon_id;
-    if (icon == Icon_NOICON)
-        icon = item && (item->flags & MENU_TYPE_MASK) == MT_MENU ?
-               Icon_Submenu : Icon_Menu_functioncall;
-    return icon;
+    return menu_items[selected_item].enabled ?
+           ICON_GLYPH(0x00D7) : ICON_GLYPH(0x00D6);
 }
 
 static enum list_row_kind menu_get_kind(int selected_item, void * data)

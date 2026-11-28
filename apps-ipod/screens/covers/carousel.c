@@ -2766,7 +2766,11 @@ static void coverflow_place(uint32_t now)
     for (int i = 0; i < flow_count; i++)
     {
         flow_cards[i].id = flow_visible[i].album;
+#ifdef IPOD_VIDEO
+        flow_cards[i].linear = false;
+#else
         flow_cards[i].linear = flow_visible[i].linear;
+#endif
         flow_cards[i].fog = ultra_flow_on ? ultra_flow_fog(&flow_row,
             flow_visible[i].album, now, flow_visible[i].pose.x) : 0;
         stock_project(flow_visible[i].pose, flow_cards[i].edge);
@@ -4089,6 +4093,7 @@ static void flow_draw_span(const struct flow_column *col, int top, int end,
     }
 }
 
+#ifndef IPOD_VIDEO
 static void flow_smooth_seams(const struct flow_seams *seams, int x,
                               int top, int end, pix_t *pixels, int stride)
 {
@@ -4117,6 +4122,7 @@ static void flow_smooth_seams(const struct flow_seams *seams, int x,
             *pixel = stock_color_mix(*pixel, pixel[-stride], phase >> 11);
     }
 }
+#endif
 
 /* Draw exposed strips of earlier faces above and below the front face's
  * opaque span. The order also composites fractional silhouette rows. */
@@ -4147,8 +4153,10 @@ static void flow_draw_column(int x, int top, int end, pix_t *pixels,
         }
     }
     flow_draw_span(front, top, end, pixels, stride, ink);
+#ifndef IPOD_VIDEO
     if (face->seams)
         flow_smooth_seams(face->seams, x, top, end, pixels, stride);
+#endif
 }
 
 #define FLOW_STRIP_WIDTH 16
@@ -8136,7 +8144,8 @@ static void return_from_playback(void)
     {
         panel.resuming = false;
         panel_cache_pump();
-        album_blur_request_window(&panel.blur_source, 1);
+        if (!pf_stock)
+            album_blur_request_window(&panel.blur_source, 1);
         panel.back_ready = false;
         flow_row = playback_scene.walls;
     }
@@ -8694,7 +8703,7 @@ static int album_covers_loop(unsigned *trace, bool restored_pixels,
             panel_waiting = panel_cache_pump();
         }
 
-        if (model->panel_request && !defer_prefetch && pf_state == pf_idle &&
+        if (model->panel_request && !pf_stock && !defer_prefetch && pf_state == pf_idle &&
             (blur_index != center_index || blur_slide_revision != pf_slides_loaded ||
              blur_art_revision != art_cache_generation() ||
              blur_theme_revision != ui_theme_generation()))

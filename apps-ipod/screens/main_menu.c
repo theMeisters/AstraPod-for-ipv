@@ -512,34 +512,6 @@ MENUITEM_FUNCTION(settings_search_item, MENU_FUNC_CHECK_RETVAL,
                   ID2P(LANG_DB_SEARCH), settings_search_run,
                   NULL, Icon_NOICON);
 
-/* Reports USB the way the other simplelist screens here do, so the menu
- * unwinds rather than redrawing over the USB screen. */
-static int settings_changed_item_fn(void)
-{
-    struct ui_scene scene = {0};
-    ui_scene_open_page(&scene, "changed-settings-push");
-    bool usb = settings_changed_screen();
-    ui_scene_close_modal(&scene, !usb, "changed-settings-pop");
-    return usb ? MENU_ATTACHED_USB : 0;
-}
-
-MENUITEM_FUNCTION(settings_changed_item, MENU_FUNC_CHECK_RETVAL,
-                  ID2P(LANG_SETTINGS_CHANGED), settings_changed_item_fn,
-                  NULL, Icon_NOICON);
-
-/* Settings branches, cut by what a person is trying to do rather than by which
- * subsystem implements it.
- *
- * General Settings is gone. It had fourteen unrelated branches under one word,
- * and it was where anything that was not obviously Sound or Theme ended up:
- * playlists, the database, the backlight, the USB mode, the language. Battery &
- * Power is the branch this re-cut exists for -- it is what an iPod owner tunes
- * most, and its settings were spread over four places with the word "battery"
- * appearing in none of them.
- *
- * Search and Changed Settings bracket the tree deliberately: one for when you
- * know what you want and not where it lives, the other for when you want to
- * know what you have already changed. */
 MAKE_MENU(main_menu_, ID2P(LANG_SETTINGS), NULL,
         Icon_Submenu_Entered,
         &settings_search_item,
@@ -557,5 +529,4 @@ MAKE_MENU(main_menu_, ID2P(LANG_SETTINGS), NULL,
            shape of every screen in the tree, so it belongs where the tree
            starts. Also listed under Settings Files, as the same item. */
         &settings_mode_item,
-        &settings_changed_item,
         );
