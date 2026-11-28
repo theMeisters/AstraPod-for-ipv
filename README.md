@@ -1,8 +1,8 @@
-# AstraPod
+# AstraPod (iPod Video 5.5G Edition)
 
-Rockbox optimized for iPod classic.
+Rockbox optimized for the **64 MB iPod Video 5G/5.5G** (PP5022, build target `ipodvideo`, including late-2006 80 GB `MA450J` with an original spinning hard drive) as well as the sixth-generation iPod classic (S5L8702, build target `ipod6g`).
 
-This guide covers the sixth-generation iPod classic (S5L8702, build target `ipod6g`). Confirm your model and back up your music and `.rockbox` before installing.
+Confirm your model and back up your music before installing. See [Installing on iPod Video 5.5G](#installing-on-ipod-video-55g-64-mb-original-hdd) for step-by-step setup, dual-booting, and full uninstall instructions.
 
 ## Features
 
@@ -108,9 +108,90 @@ For the full mappings, see the [default button map](apps-ipod/input/keymap_ipod.
 
 [Dock and host button routing](docs/podbox/covers-navigation.md) · [Agents controls and voice recording](https://github.com/gfhdhytghd/AstraPod-Desktop/blob/master/herdremote/README.md)
 
+## Installing on iPod Video 5.5G (64 MB, original HDD)
+
+Installing AstraPod leaves Apple's firmware intact and is completely reversible. On the iPod Video 5G/5.5G, Apple's low-level **Disk Mode** lives in hardware flash and is never modified, so you can always recover the player.
+
+### Before you start
+
+1. **Check the disk format:** Your iPod must be formatted as **Windows (FAT32)**, not Mac HFS+. Rockbox cannot boot from an HFS+ disk. If your iPod was set up on macOS as HFS+, back up your music and restore it using iTunes on Windows first to convert it to FAT32.
+2. **Back up your files:** Copy any music or data you want to keep off the iPod before making changes.
+3. **Charge the battery:** Start with at least 50% battery so the hard drive does not lose power during installation.
+
+### Step 1: Download (or build) the files
+
+Download both archives from the [Releases page](https://github.com/theMeisters/AstraPod-for-ipv/releases) (or build from source with `./build-hw.sh 5g`):
+
+- **Firmware archive (`rockbox-ipodvideo.zip`):** Contains `/.rockbox/rockbox.ipod`, codecs, native fonts, help, and speech files.
+- **5G Bootloader (`astrapod-bootloader-5g.zip`):** Contains `bootloader-ipodvideo.ipod`, `ipodpatcher.exe`, and `install-5g.cmd` for Windows. On macOS or Linux, you can also use standard [Rockbox Utility](https://www.rockbox.org/wiki/RockboxUtility) to install the 5G bootloader.
+
+### Step 2: Copy AstraPod onto the iPod
+
+Do this **before** installing the bootloader so the iPod boots straight into AstraPod on its first restart.
+
+1. Connect the iPod to your computer so it mounts as a USB drive.
+2. Extract `rockbox-ipodvideo.zip` directly to the **root** of the iPod drive (not inside a subfolder).
+3. Confirm that `/.rockbox/rockbox.ipod` and folders like `/.rockbox/codecs/` and `/.rockbox/fonts/` exist on the iPod drive.
+
+### Step 3: Install the 5G bootloader
+
+Choose one of the two methods below (both work with AstraPod's `rockbox.ipod`):
+
+- **Option A — Windows (AstraPod bootloader):**
+  1. Keep the iPod connected as a USB drive.
+  2. Extract the 5G bootloader ZIP to a folder on your PC.
+  3. Double-click `install-5g.cmd` and approve the Administrator prompt.
+  4. Wait until `ipodpatcher` reports success, then press a key to close the window.
+- **Option B — macOS, Linux, or Windows (Rockbox Utility):**
+  1. Open **Rockbox Utility** with the iPod connected.
+  2. Select **Apple iPod Video (5th gen)** and your iPod's mount point.
+  3. Install **Bootloader only** (do not overwrite `/.rockbox` with stock Rockbox firmware).
+
+### Step 4: First boot and HDD tips
+
+1. **Safely eject** the iPod from your computer and unplug the USB cable. The iPod will restart into AstraPod.
+2. **USB prompt:** Whenever you plug into a computer while AstraPod is running, press **Select** to mount the USB drive or **Menu** for Charge Only.
+3. **Initial scan on power:** On first boot, connect to USB power and choose **Menu (Charge only)** while the database and album artwork cache finish their first scan. Once built, the database, directory cache, and hot fonts stay in RAM so normal playback does not thrash the hard drive.
+4. **Recommended settings (already set as defaults on `ipodvideo`):**
+   - **Settings → System → Disk:** Storage Mode `Auto` (or `HDD`), Disk Spindown `12 s`
+   - **Settings → Playback → Antiskip:** `15 s`
+   - **Settings → System → Battery Capacity:** `850 mAh` (adjust to match your installed battery)
+5. **Music and synced lyrics:** Mount the iPod via USB, copy your music folders onto the drive (44.1 kHz or 48 kHz files give the best battery life on the 80 MHz CPU), and place `.lrc` or `.ttml` lyric files alongside the matching tracks. Hold **Play** for 1 second on Now Playing to open synced lyrics, or press **Select + Menu** anywhere to open Cover Flow.
+
+### Updating AstraPod later
+
+You only install the bootloader once. To update AstraPod:
+
+1. Connect the iPod in USB Disk Mode (`Select` at the USB prompt) and back up `/.rockbox/config.cfg`.
+2. Extract the new `rockbox-ipodvideo.zip` to the root of the iPod, replacing matching files inside `/.rockbox/`. Your music, settings, and library data stay intact.
+3. Safely eject before unplugging.
+
+### Dual-booting Apple firmware, uninstalling, and recovery
+
+- **Boot Apple firmware anytime (dual-boot):** Hold **Menu + Select** to force a restart. As soon as the screen goes black, release them and hold **Menu** (if using AstraPod's bootloader) or flip the **Hold** switch on (if using Rockbox Utility's standard bootloader).
+- **Uninstall completely (keeps your music):**
+  1. Connect the iPod in Disk Mode.
+  2. Run `ipodpatcher.exe -d` as Administrator on Windows (or open **Rockbox Utility → Uninstall Bootloader**).
+  3. Delete the `/.rockbox` folder from the iPod and safely eject.
+- **Emergency recovery (Apple Disk Mode):** Hold **Menu + Select** until the iPod restarts, then immediately hold **Select + Play** until "Disk Mode" appears. From there you can delete `/.rockbox`, remove the bootloader, or click **Restore** in iTunes / Apple Devices / Finder to return to factory state.
+
+### iPod Video 5.5G hardware differences vs. iPod classic 6G
+
+| Feature | iPod Video 5.5G (`ipodvideo`) |
+| --- | --- |
+| Cover Flow, synced lyrics, Scrim/Light themes, 64 MB RAM caching | Supported (optimized for spinning HDD; blur and Cover Flow track panels stay RAM-only in HDD mode) |
+| Audio codecs (MP3, AAC, FLAC, ALAC, Vorbis, Opus, WAV, etc.) | Supported in software (ARM-optimized; Wolfson WM8758 DAC up to 48 kHz native) |
+| SM1 hardware DSP / on-device 48 kHz batch converter | Not available (S5L8702 6G only) |
+| Hardware H.264 video (`h264_player`) | Not available (S5L8702 VPU-B 6G only) |
+| PodLink / HerdRemote / Cider Remote / Agents | Not available (`ipod6g` only) |
+| External `.rock` plugins (`--rock-compat`) | Not enabled on `ipodvideo` (built-in viewers and games are included) |
+| Inline headset remote / headset mic recording | Not supported by 5.5G 3-pole headphone jack |
+
+---
+
 ## Connecting to a computer
 
-### USB Disk Mode, installation and updates
+### USB Disk Mode, installation and updates (iPod classic 6G)
 
 1. Start AstraPod, then connect the USB cable. When prompted, press **Select** to allow disk access or **Menu** to keep the connection without mounting the disk. Charge-only USB does not start PodLink. To enter Disk Mode manually, use the bootloader shortcut in the table above.
 2. **On firmware earlier than FU114, start the player before connecting USB.**
