@@ -136,9 +136,6 @@ SECTIONS
     .stack (NOLOAD) :
     {
        *(.stack)
-       stackbegin = .;
-       . += 0x2000;
-       stackend = .;
     } > IRAM
     
     /* .bss and .ncbss are treated as a single section to use one init loop to
@@ -166,7 +163,17 @@ SECTIONS
         _end = .;
     } > DRAM
 
-    .audiobuf _end (NOLOAD) :
+    /* The main (SYS) stack in DRAM (16 KiB): Fruit Company's nested menus and
+     * native WPS exceed the 8 KiB IRAM stack and trip main_stack_guard(). */
+    .mainstack _end (NOLOAD) :
+    {
+        . = ALIGN(32);
+        stackbegin = .;
+        . += 0x4000;
+        stackend = .;
+    } > DRAM
+
+    .audiobuf stackend (NOLOAD) :
     {
         _audiobuffer = .;
         . = ALIGN(0x4);
