@@ -3538,8 +3538,8 @@ static int retrieve_entries(struct browser_context *c, int offset, bool init)
             under_artist = true;
     }
     bool hide_extra_rows =
-        (!fruit_menu_active() && level == 0 &&
-         (tag == tag_album || is_artist_tag(tag))) ||
+        (level == 0 && is_artist_tag(tag)) ||
+        (!fruit_menu_active() && level == 0 && tag == tag_album) ||
         (fruit_menu_active() && under_artist);
 
     if (tag != tag_title && tag != tag_filename
