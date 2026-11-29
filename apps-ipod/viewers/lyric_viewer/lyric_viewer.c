@@ -52,6 +52,7 @@
 #include "ui/scene.h"
 #include "lyrics.h"
 #include "lyrics_motion.h"
+#include "lyrics_chrome.h"
 #include "lyric_viewer.h"
 #if defined(IPOD_6G) && defined(HAVE_USB_PODLINK)
 #include "podlink-shell-playback.h"
@@ -85,6 +86,8 @@
 #define LV_BODY_TOP 35
 #define LV_BODY_BOTTOM (LCD_HEIGHT - 6)
 #define LV_EDGE_FADE 24
+#define LV_CLASSIC_EDGE_FADE 12
+#define LV_CLASSIC_LINE_GAP 6
 #define LV_LINE_PAD 4
 #define LV_MIN_ROW (8 + LV_LINE_PAD)
 #define LV_POSES ((LV_BODY_BOTTOM - LV_BODY_TOP) / LV_MIN_ROW + 8)
@@ -154,6 +157,9 @@ struct lv_state {
     struct frame_buffer_t mask_fb;
     struct ui_page page;
     struct ui_view backdrop, body, progress;
+    struct lyrics_chrome chrome;
+    bool classic;
+    int fill;
     fb_data *snapshot, *layer, *background, *raster;
     unsigned char *masks;
     struct lv_layout *layouts;
@@ -488,7 +494,8 @@ static inline __attribute__((always_inline)) fb_data lv_mix(fb_data a, fb_data b
 }
 static unsigned lv_background(int y)
 {
-    (void)y;
+    if (lv.classic)
+        return lyrics_chrome_row(&lv.chrome, y);
     return lv.bg;
 }
 static int lv_font(void)
@@ -711,11 +718,11 @@ static LV_PIXELS_ARM void lv_text(const char *text, int key, int font, int heigh
         struct viewport clip = lv.vp;
         clip.y = top;
         clip.height = bottom - top;
-        clip.bg_pattern = lv.bg;
+        clip.bg_pattern = lv_background(MAX(0, y));
         struct viewport *previous = lcd_set_viewport(&clip);
         lcd_setfont(font);
         lcd_set_drawmode(DRMODE_FG);
-        lcd_set_foreground(color_blend(lv.bg, lv.fg, opacity));
+        lcd_set_foreground(color_blend(clip.bg_pattern, lv.fg, opacity));
         lcd_putsxy(lv_text_x(width, align), y + ink_above - top, text);
         lcd_set_viewport(previous);
         return;
@@ -1404,8 +1411,175 @@ static LV_PIXELS_ARM void lv_restore(int top, int bottom)
     lv_phase_end(LV_RESTORE, start);
 }
 
+static int lv_classic_block_height(int idx, struct lv_layout *tmp,
+                                   const struct lv_layout **out_layout)
+{
+    const char *line = lyrics_text(idx);
+    if (!line || !*line)
+    {
+        if (out_layout) *out_layout = NULL;
+        return MAX(1, lv.main_pitch);
+    }
+    const struct lv_layout *layout = lv_layout(idx, false, false, line, tmp);
+    if (out_layout) *out_layout = layout;
+    int pitch = layout->height + 2;
+    return layout->count * pitch - 2;
+}
+
+static void lv_classic_draw_line(int idx, const struct lv_layout *layout,
+                                 int y_start, int opacity, int align,
+                                 int top, int bottom)
+{
+    if (!layout || opacity <= 0)
+        return;
+    const char *line = lyrics_text(idx);
+    if (!line || !*line || !font_prefetch_text(lv_font(), line))
+        return;
+
+    int n = layout->count;
+    int h = layout->height;
+    int pitch = h + 2;
+    for (int r = 0; r < n; r++)
+    {
+        int ry = y_start + r * pitch;
+        if (ry >= bottom || ry + h <= top)
+            continue;
+        int cy = ry + h / 2;
+        int edge = MIN(cy, LYRICS_STRIP_TOP - cy);
+        if (edge <= 0)
+            continue;
+        int row_alpha = edge < LV_CLASSIC_EDGE_FADE
+                        ? opacity * edge / LV_CLASSIC_EDGE_FADE
+                        : opacity;
+        if (row_alpha <= 0)
+            continue;
+        const struct lv_row *row = &layout->rows[r];
+        char text[LV_TEXT];
+        const char *start = line + row->start;
+        size_t length = MIN(row->length, sizeof(text) - 4);
+        while (length && ((unsigned char)start[length] & 0xc0) == 0x80)
+            length--;
+        const char *render;
+        if (r == n - 1 && start[length] && row->length < sizeof(text) - 4)
+            render = text_fit(start, text, sizeof(text), layout->font, LV_STRIP_WIDTH);
+        else
+        {
+            memcpy(text, start, length);
+            text[length] = '\0';
+            render = text;
+        }
+        lv_text(render, -1, layout->font, h, ry, row_alpha, -1, 256,
+                top, bottom, align, NULL, layout->ink_above);
+    }
+}
+
+/* Lightweight Classic / Fruit Company multi-line lyrics: direct lcd_putsxy over
+ * the precomputed white-to-grey-blue gradient, zero glyph masks and zero scroll
+ * animation overhead. */
+static void lv_classic_body(int top, int bottom)
+{
+    bottom = MIN(bottom, LYRICS_STRIP_TOP);
+    if (bottom <= top)
+        return;
+
+    int count = lyrics_count();
+    int active = lv.mode.focus;
+    if (!lyrics_loaded() || count <= 0)
+    {
+        if (!lv.pending)
+        {
+            const char *text = lv_status();
+            int ink_above = lv_ink_above(font_get(lv_font()));
+            if (font_prefetch_text(lv_font(), text))
+            {
+                /* Embossed grey message pressed into the page. */
+                int y = LYRICS_STRIP_TOP / 2 - lv.font_height / 2;
+                unsigned fg = lv.fg;
+                lv.fg = LCD_WHITE;
+                lv_text(text, -1, lv_font(), lv.font_height, y + 1, 256, -1, 256,
+                        top, bottom, 1, NULL, ink_above);
+                lv.fg = fg;
+                lv_text(text, -1, lv_font(), lv.font_height, y, 120, -1, 256,
+                        top, bottom, 1, NULL, ink_above);
+            }
+        }
+        return;
+    }
+
+    if (active < 0) active = 0;
+    else if (active >= count) active = count - 1;
+    int align = global_settings.lyric_align;
+
+    /* Untimed lyrics render as a clean page of full-strength black text. */
+    if (!lyrics_timed())
+    {
+        int y = LV_CLASSIC_EDGE_FADE;
+        for (int i = active; i < count && y < LYRICS_STRIP_TOP; i++)
+        {
+            struct lv_layout tmp;
+            const struct lv_layout *layout = NULL;
+            int bh = lv_classic_block_height(i, &tmp, &layout);
+            lv_classic_draw_line(i, layout, y, 256, align, top, bottom);
+            y += bh + LV_CLASSIC_LINE_GAP;
+        }
+        return;
+    }
+
+    int anchor = LYRICS_STRIP_TOP * 42 / 100;
+    int gap_idx = (!lv.mode.manual && lv.gap && lv.gap_row >= 0) ? lv.gap_row : -1;
+    int up_start, down_start, y_up, y_down;
+
+    if (gap_idx >= 0)
+    {
+        int gap_h = MAX(12, lv.main_pitch);
+        lv_dots(anchor, 256, top, bottom);
+        y_up = anchor - gap_h / 2 - LV_CLASSIC_LINE_GAP;
+        y_down = anchor + (gap_h + 1) / 2 + LV_CLASSIC_LINE_GAP;
+        up_start = gap_idx - 1;
+        down_start = gap_idx;
+    }
+    else
+    {
+        struct lv_layout tmp;
+        const struct lv_layout *layout = NULL;
+        int bh = lv_classic_block_height(active, &tmp, &layout);
+        int active_y = anchor - bh / 2;
+        lv_classic_draw_line(active, layout, active_y, 256, align, top, bottom);
+        y_up = active_y - LV_CLASSIC_LINE_GAP;
+        y_down = active_y + bh + LV_CLASSIC_LINE_GAP;
+        up_start = active - 1;
+        down_start = active + 1;
+    }
+
+    for (int i = up_start; i >= 0 && y_up > 0; i--)
+    {
+        struct lv_layout tmp;
+        const struct lv_layout *layout = NULL;
+        int bh = lv_classic_block_height(i, &tmp, &layout);
+        int ly = y_up - bh;
+        int alpha = lv_distance_alpha(i, active, gap_idx);
+        lv_classic_draw_line(i, layout, ly, alpha, align, top, bottom);
+        y_up = ly - LV_CLASSIC_LINE_GAP;
+    }
+
+    for (int i = down_start; i < count && y_down < LYRICS_STRIP_TOP; i++)
+    {
+        struct lv_layout tmp;
+        const struct lv_layout *layout = NULL;
+        int bh = lv_classic_block_height(i, &tmp, &layout);
+        int alpha = lv_distance_alpha(i, active, gap_idx);
+        lv_classic_draw_line(i, layout, y_down, alpha, align, top, bottom);
+        y_down += bh + LV_CLASSIC_LINE_GAP;
+    }
+}
+
 static void lv_body(int top, int bottom)
 {
+    if (lv.classic)
+    {
+        lv_classic_body(top, bottom);
+        return;
+    }
     int center_y = (LV_BODY_TOP + LV_BODY_BOTTOM) / 2;
     if (!lv.mode.manual && lv.gap)
     {
@@ -1521,7 +1695,7 @@ static void lv_paint_backdrop(const struct ui_view *view, const struct ui_view_f
 {
     (void)view;
     lv_restore(frame->clip.y, frame->clip.y + frame->clip.height);
-    if (frame->clip.y < LV_BODY_TOP)
+    if (!lv.classic && frame->clip.y < LV_BODY_TOP)
         lv_paint_header();
 }
 
@@ -1536,6 +1710,11 @@ static void lv_paint_body(const struct ui_view *view, const struct ui_view_frame
 static void lv_paint_progress(const struct ui_view *view, const struct ui_view_frame *frame)
 {
     (void)view;
+    if (lv.classic)
+    {
+        lyrics_chrome_strip(&lv.chrome, lv.fill, LYRICS_STRIP_TOP, frame->clip);
+        return;
+    }
     lcd_set_viewport(&lv.vp);
     lcd_set_foreground(lv.accent);
     lcd_fillrect(frame->clip.x, frame->clip.y, frame->clip.width, frame->clip.height);
@@ -1547,11 +1726,15 @@ static const struct ui_view_ops lv_progress_ops = { .paint = lv_paint_progress }
 
 static void lv_page_init(void)
 {
+    int body_top = lv.classic ? 0 : LV_BODY_TOP;
+    int body_bottom = lv.classic ? LYRICS_STRIP_TOP : LV_BODY_BOTTOM;
+    int strip = lv.classic ? LYRICS_STRIP_TOP : LCD_HEIGHT - 2;
     ui_view_init(&lv.backdrop, (struct ui_rect){0, 0, LCD_WIDTH, LCD_HEIGHT},
                  &lv_backdrop_ops, NULL);
-    ui_view_init(&lv.body, (struct ui_rect){0, LV_BODY_TOP, LCD_WIDTH, LV_BODY_BOTTOM - LV_BODY_TOP},
+    ui_view_init(&lv.body, (struct ui_rect){0, body_top, LCD_WIDTH, body_bottom - body_top},
                  &lv_body_ops, NULL);
-    ui_view_init(&lv.progress, (struct ui_rect){0, LCD_HEIGHT - 2, 0, 2},
+    ui_view_init(&lv.progress,
+                 (struct ui_rect){0, strip, lv.classic ? LCD_WIDTH : 0, LCD_HEIGHT - strip},
                  &lv_progress_ops, NULL);
     ui_view_append(&lv.backdrop, &lv.body);
     ui_view_append(&lv.backdrop, &lv.progress);
@@ -1571,24 +1754,32 @@ static bool lv_draw_pixels(bool force, enum lv_output output, fb_data *layer)
     uint32_t now = lv_clock();
     lv.motion_frame = lv.mode.manual ? MIN(lv_wheel_age(now), lv_wheel_duration()) : lv_motion_age(now);
     lv.wheel_offset = lv.mode.manual ? lv_wheel_at(now) : lv.wheel_offset;
-    int progress = lv.length > 0 ? (int)((int64_t)MAX(0, MIN(lv.elapsed, lv.length)) * LCD_WIDTH / lv.length) : 0;
+    int progress = lv.classic
+                   ? lyrics_chrome_fill(lv.elapsed, lv.length)
+                   : (lv.length > 0 ? (int)((int64_t)MAX(0, MIN(lv.elapsed, lv.length)) * LCD_WIDTH / lv.length) : 0);
+    bool times = lv.classic && lyrics_chrome_times(&lv.chrome, lv.elapsed, lv.length);
     lv.vocal_elapsed = lv_lyric_elapsed();
     lv.sweep = -1;
-    int dots = lv_gap_opacity(now);
-    int active_key = (!lyrics_loaded() || (!lv.mode.manual && lv.gap))
-                     ? -1
-                     : (lv.mode.focus * 2 + (lv.mode.manual ? 1 : 0));
+    int dots = lv.classic ? 256 : lv_gap_opacity(now);
+    int active_key = !lyrics_loaded()
+                     ? -2
+                     : (!lv.mode.manual && lv.gap)
+                       ? -(lv.gap_row + 3)
+                       : (lv.mode.focus * 2 + (lv.mode.manual ? 1 : 0));
     bool full = force || !lv.painted;
     bool body = full || active_key != lv.old_words || dots != lv.old_gap_opacity;
-    bool bar = full || progress != lv.old_progress;
+    bool bar = full || progress != lv.old_progress || times;
     if (!body && !bar)
         return false;
 
     lv.old_gap_opacity = dots;
-    int top = LV_BODY_TOP, bottom = LV_BODY_BOTTOM;
+    int top = lv.classic ? 0 : LV_BODY_TOP;
+    int bottom = lv.classic ? LYRICS_STRIP_TOP : LV_BODY_BOTTOM;
+    int strip = lv.classic ? LYRICS_STRIP_TOP : LCD_HEIGHT - 2;
     if (layer && !full)
         memcpy(lv_frame(), layer, LV_FRAME);
-    lv.progress.value[UI_WIDTH] = progress;
+    lv.progress.value[UI_WIDTH] = lv.classic ? LCD_WIDTH : progress;
+    lv.fill = progress;
     if (full)
     {
         ui_page_invalidate(&lv.page, (struct ui_rect){0, 0, LCD_WIDTH, LCD_HEIGHT});
@@ -1605,9 +1796,9 @@ static bool lv_draw_pixels(bool force, enum lv_output output, fb_data *layer)
         }
         if (bar)
         {
-            ui_page_invalidate(&lv.page, (struct ui_rect){0, LCD_HEIGHT - 2, LCD_WIDTH, 2});
+            ui_page_invalidate(&lv.page, (struct ui_rect){0, strip, LCD_WIDTH, LCD_HEIGHT - strip});
             ui_page_paint(&lv.page);
-            top = !body ? LCD_HEIGHT - 2 : top;
+            top = !body ? strip : top;
             bottom = LCD_HEIGHT;
         }
     }
@@ -1638,8 +1829,8 @@ static void lv_prefetch_document(void)
     if (count <= 0)
         return;
     font_prefetch_begin();
-    int first = MAX(0, lv.mode.focus);
-    int end = MIN(count, first + 2);
+    int first = lv.classic ? MAX(0, lv.mode.focus - 4) : MAX(0, lv.mode.focus);
+    int end = lv.classic ? MIN(count, lv.mode.focus + 7) : MIN(count, first + 2);
     for (int i = first; i < end; i++)
         lv_prefetch_row(i);
     font_prefetch_end();
@@ -1659,8 +1850,8 @@ static bool lv_draw_layer(bool force, enum lv_output output, fb_data *layer)
     if (lyrics_loaded() && lv.font_center != lv.mode.focus)
     {
         lv.font_center = lv.mode.focus;
-        int first = MAX(0, lv.mode.focus);
-        int end = MIN(lyrics_count(), first + 3);
+        int first = lv.classic ? MAX(0, lv.mode.focus - 4) : MAX(0, lv.mode.focus);
+        int end = lv.classic ? MIN(lyrics_count(), lv.mode.focus + 7) : MIN(lyrics_count(), first + 3);
         for (int i = first; i < end; i++)
             lv_prefetch_row(i);
     }
@@ -1723,7 +1914,7 @@ static LV_PIXELS_ARM void lv_present(int opacity, int shift, const fb_data *laye
 
 static bool lv_entry_begin(void)
 {
-    if (ui_scene_automatic())
+    if (lv.classic || ui_scene_automatic())
         return false;
     lv.entry_frames = ui_theme_duration(LV_ENTRY_FRAMES);
     if (!lv.entry_frames)
@@ -2265,10 +2456,36 @@ static bool lv_select_seek(uint32_t pressed)
     return true;
 }
 
+static void __attribute__((noinline)) lv_open_layout(void)
+{
+    struct ui_theme theme;
+    ui_theme_snapshot(&theme);
+    lv.classic = ui_theme_style(UI_STYLE_LYRICS) == UI_LYRICS_CLASSIC &&
+                 global_settings.lyric_colour_mode == 0;
+    if (lv.classic)
+        lyrics_chrome_open(&lv.chrome, &theme);
+}
+
+static void lv_first_chrome(void)
+{
+    bool remote = cider_active();
+    const struct mp3entry *id3 = remote ? get_wps_state()->id3 :
+        (audio_status() & AUDIO_STATUS_PLAY) ? audio_current_track() : NULL;
+    long elapsed = id3 ? lv_playback_clock(id3).elapsed : 0;
+    long length = id3 ? id3->length : 0;
+    int fill = lyrics_chrome_fill(elapsed, length);
+    lyrics_chrome_times(&lv.chrome, elapsed, length);
+    lyrics_chrome_strip(&lv.chrome, fill, LYRICS_STRIP_TOP,
+                        (struct ui_rect){0, LYRICS_STRIP_TOP, LCD_WIDTH,
+                                         LCD_HEIGHT - LYRICS_STRIP_TOP});
+}
+
 static void lv_first_frame(uint32_t started)
 {
     lv_background_build(-1);
     lv_restore(0, LCD_HEIGHT);
+    if (lv.classic)
+        lv_first_chrome();
     lv_flush(0, 0, LCD_WIDTH, LCD_HEIGHT);
     lv_record(started, LV_ENTRY, true);
 }
@@ -2284,7 +2501,7 @@ static void __attribute__((noinline)) lv_load_fonts(void)
     lv.font_height = lv_ink_height(normal);
     lv.raster_height = lv.font_height;
     lv.main_ascent = normal_ascent;
-    lv.main_pitch = lv.font_height;
+    lv.main_pitch = lv.classic ? (int)normal->height : lv.font_height;
 }
 
 int lyric_viewer(void)
@@ -2302,13 +2519,14 @@ int lyric_viewer(void)
     lv.initial = lv.first_pending = true;
     lv.entry_at = entry_at;
     lv.entry_tick = current_tick;
+    lv_open_layout();
     lv_page_init();
     perf.seek_frame_us = -1;
     lv_boost(true);
     size_t bytes = 0; fb_data *arena = app_try_claim_buffer(&bytes, "lyrics");
     lv.claimed = arena != NULL;
-    /* Lightweight solid-background lyrics: only cache wrapped line layouts,
-     * skipping offscreen cover blur, transition layers, and glyph mask strips. */
+    /* Lightweight lyrics: only cache wrapped line layouts, skipping offscreen
+     * cover blur, transition layers, and glyph mask strips. */
     ui_hold_scrolling(true);
     bool old_inhibit = ui_flush_inhibited(); ui_inhibit_flush(true);
     push_current_activity(ACTIVITY_LYRICS);
@@ -2354,6 +2572,8 @@ int lyric_viewer(void)
            )
         {
             lv_reload(id3, remote);
+            if (lv.classic)
+                lv.track_fade = false;
             id3 = remote ? get_wps_state()->id3 : audio_current_track();
         }
         bool paused = remote ? s->paused : (audio_status() & AUDIO_STATUS_PAUSE) != 0;
@@ -2388,9 +2608,10 @@ int lyric_viewer(void)
         if (!lv.seek_pending || perf.seek_clock_us >= 0)
             lv_follow(lyric_at, jump);
         uint32_t now = lv_clock();
-        bool line_moving = lv.mode.manual ? lv_wheel_age(now) < lv_wheel_duration() ||
-                           lv_manual_progress(now) < 256 : lv_motion_age(now) < lv.motion_frames;
-        bool gap_moving = lv.gap && ui_theme_duration(LV_GAP_PERIOD);
+        bool line_moving = !lv.classic &&
+                           (lv.mode.manual ? lv_wheel_age(now) < lv_wheel_duration() ||
+                            lv_manual_progress(now) < 256 : lv_motion_age(now) < lv.motion_frames);
+        bool gap_moving = !lv.classic && lv.gap && ui_theme_duration(LV_GAP_PERIOD);
         bool animated = lv.entry_handle || lv.track_fade || line_moving || gap_moving;
         bool sweeping = false;
         if (animated && !trace)
@@ -2433,7 +2654,9 @@ int lyric_viewer(void)
                     change = lv_short_switch(interval);
                 if (change > lyric_at) timeout = MIN(timeout, LV_TICKS(change - lyric_at));
             }
-            timeout = MIN(timeout, lyrics_progress_ticks(lv.elapsed, lv.length, LCD_WIDTH, HZ));
+            timeout = MIN(timeout, lv.classic
+                          ? LV_TICKS(lyrics_chrome_next_ms(lv.elapsed, lv.length))
+                          : lyrics_progress_ticks(lv.elapsed, lv.length, LCD_WIDTH, HZ));
         }
         if (animated || sweeping)
             timeout = MAX(1, timeout - (int)((uint32_t)current_tick - frame_at));
@@ -2563,6 +2786,7 @@ done:
     if (lv.font >= 0) font_unload(lv.font);
     if (lv.small_font >= 0) font_unload(lv.small_font);
     if (lv.large_font >= 0) font_unload(lv.large_font);
+    if (lv.classic) lyrics_chrome_close(&lv.chrome);
     lv_backlight(false); lcd_set_viewport(NULL);
     viewportmanager_theme_undo(SCREEN_MAIN, false); pop_current_activity();
     ui_hold_scrolling(false); ui_inhibit_flush(old_inhibit);
