@@ -1003,7 +1003,7 @@ void settings_apply(bool read_disk)
     global_settings.settings_mode = SETTINGS_MODE_EVERYTHING;
     global_settings.segregate_audiobooks = false;
     global_settings.segregate_podcasts = false;
-    if ((unsigned)global_settings.fruit_main_menu & ~0x0fffu)
+    if ((unsigned)global_settings.fruit_main_menu & ~0x1fffu)
     {
         unsigned old = (unsigned)global_settings.fruit_main_menu;
         unsigned migrated = old & 0x03ffu; /* bits 0..9: Music..Composers */

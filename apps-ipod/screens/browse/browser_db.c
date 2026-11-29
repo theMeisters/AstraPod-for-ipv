@@ -3538,8 +3538,7 @@ static int retrieve_entries(struct browser_context *c, int offset, bool init)
             under_artist = true;
     }
     bool hide_extra_rows =
-        (level == 0 && is_artist_tag(tag)) ||
-        (!fruit_menu_active() && level == 0 && tag == tag_album) ||
+        (level == 0 && (tag == tag_album || is_artist_tag(tag))) ||
         (fruit_menu_active() && under_artist);
 
     if (tag != tag_title && tag != tag_filename
@@ -3557,19 +3556,7 @@ static int retrieve_entries(struct browser_context *c, int offset, bool init)
         && global_settings.show_random_row)
         dptr = add_head_row(c, dptr, offset, &sidx, TABLE_NAVIBROWSE,
                             ID2P(LANG_TAGNAVI_RANDOM), -1);
-    /* [Shuffle Albums] on a list of albums: its rows are what it shuffles,
-     * and the album table it reads them through is only in RAM. In Scrim it
-     * lives on the Main Menu instead of inside Album lists. */
-    if (tag == tag_album && !csi->hide_special && !csi_mentions_spoken()
-        && fruit_menu_active()
-        && global_settings.show_shuffle_albums_row
-        && tagcache_album_count() > 0)
-    {
-        if (offset <= sidx)
-            shuffle_at = current_entry_count;
-        dptr = add_head_row(c, dptr, offset, &sidx, TABLE_SHUFFLE_ALBUMS,
-                            ID2P(LANG_TAGNAVI_SHUFFLE_ALBUMS), -1);
-    }
+    /* [Shuffle Albums] now lives on Main Menu across both Scrim and Fruit Company. */
     /* [Featured In], on an artist's album list only -- see
      * featured_row_count(). It goes after the rows above: putting it ahead
      * of them would renumber them, and browser_db_load() scrolls a level past

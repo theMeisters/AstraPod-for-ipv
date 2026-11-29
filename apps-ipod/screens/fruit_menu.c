@@ -944,10 +944,12 @@ bool fruit_menu_step(const struct menu_item_ex *item)
 
 /** The main menu **/
 
+static int shuffle_albums(void) { return run(GO_TO_RANDOM_ALBUM); }
+
 enum {
     HOME_MUSIC, HOME_COVER_FLOW, HOME_PLAYLISTS, HOME_ARTISTS, HOME_ALBUMS,
     HOME_COMPILATIONS, HOME_SONGS, HOME_RADIO, HOME_GENRES, HOME_COMPOSERS,
-    HOME_SLEEP, HOME_PLAYBACK_REPORT, HOME_ROWS
+    HOME_SLEEP, HOME_PLAYBACK_REPORT, HOME_SHUFFLE_ALBUMS, HOME_ROWS
 };
 
 /* Settings > Main Menu, as stock lists it: a row's sub-items indented */
@@ -959,6 +961,7 @@ static const struct check_row home_checks[HOME_ROWS] = {
     { LANG_FRUIT_COMPOSERS, true },
     { LANG_FRUIT_SLEEP, false },
     { LANG_SPUN, false },
+    { LANG_RANDOM_ALBUM, false },
 };
 
 static int main_menu_rows(void)
@@ -982,6 +985,7 @@ ROW(home_genres, LANG_FRUIT_GENRES, genres, home_callback);
 ROW(home_composers, LANG_FRUIT_COMPOSERS, composers, home_callback);
 ROW(home_sleep, LANG_FRUIT_SLEEP, sleep_timer, home_callback);
 ROW(home_playback_report, LANG_SPUN, playback_report, home_callback);
+ROW(home_shuffle_albums, LANG_RANDOM_ALBUM, shuffle_albums, home_callback);
 ROW(home_now_playing, LANG_NOW_PLAYING, now_playing, home_callback);
 
 static const struct row_bit home_bits[] = {
@@ -992,6 +996,7 @@ static const struct row_bit home_bits[] = {
     { &home_composers, HOME_COMPOSERS },
     { &home_sleep, HOME_SLEEP },
     { &home_playback_report, HOME_PLAYBACK_REPORT },
+    { &home_shuffle_albums, HOME_SHUFFLE_ALBUMS },
 };
 
 /* Hides the main menu's rows Settings > Main Menu turned off, and Now
@@ -1015,7 +1020,7 @@ static const struct menu_item_ex *const home_rows[] = {
     &music_menu_fruit, &home_cover_flow, &home_playlists, &home_artists,
     &home_albums, &home_compilations, &home_songs, &home_genres,
     &home_composers,
-    &settings_menu, &home_playback_report,
+    &settings_menu, &home_playback_report, &home_shuffle_albums,
     &home_now_playing, &home_sleep,
 };
 
