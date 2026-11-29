@@ -1226,7 +1226,8 @@ static bool row_shows_value_text(const char *label)
            equals_lang(label, LANG_BACKLIGHT) ||
            equals_lang(label, LANG_POWEROFF_IDLE) ||
            equals_lang(label, LANG_BATTERY_CAPACITY) ||
-           equals_lang(label, LANG_STORAGE);
+           equals_lang(label, LANG_STORAGE) ||
+           equals_lang(label, LANG_UI_ANIMATIONS);
 }
 
 static const char *row_accessory(const struct gui_synclist *list, int item,
