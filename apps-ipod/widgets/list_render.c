@@ -1038,6 +1038,36 @@ static void draw_bitmap(struct ui_rect clip, struct ui_rect cell,
     lcd_set_viewport(prior);
 }
 
+static void draw_bitmap_scaled(struct ui_rect clip, struct ui_rect cell,
+                               const struct bitmap *bmp)
+{
+    if (!bmp || cell.width <= 0 || cell.height <= 0)
+        return;
+    if (bmp->width <= 0 || bmp->height <= 0 ||
+        bmp->format != FORMAT_NATIVE ||
+        (bmp->width == cell.width && bmp->height == cell.height))
+    {
+        draw_bitmap(clip, cell, bmp);
+        return;
+    }
+    struct ui_rect area = intersection(clip, cell);
+    if (area.width <= 0 || area.height <= 0)
+        return;
+    const fb_data *src = (const fb_data *)bmp->data;
+    int sw = bmp->width, sh = bmp->height;
+    for (int y = area.y; y < area.y + area.height; ++y)
+    {
+        int sy = (y - cell.y) * sh / cell.height;
+        const fb_data *srow = src + sy * sw;
+        fb_data *drow = lcd_framebuffer_default.fb_ptr + y * LCD_WIDTH + area.x;
+        for (int x = 0; x < area.width; ++x)
+        {
+            int sx = (area.x + x - cell.x) * sw / cell.width;
+            drow[x] = srow[sx];
+        }
+    }
+}
+
 static bool equals_lang(const char *text, int id)
 {
     return text && !strcmp(text, str(id));
@@ -1798,6 +1828,8 @@ static void paint_rows(const struct ui_view *view, const struct ui_view_frame *f
     struct ui_rect highlight = {overlay ? content.x : row.x, render->cursor_y,
                                 overlay ? content.width : row.width,
                                 render->cursor_height};
+    if (split_list(list) && highlight.x < MENU_PANE_X)
+        highlight.width = MIN(highlight.width, MENU_PANE_X - highlight.x);
     if (list->selection_color && list->nb_items && !unlit)
         fill(clip, highlight, list->selection_color->line_color);
 
@@ -1962,29 +1994,44 @@ static void paint_album_header(const struct ui_view *view, const struct ui_view_
     if (!header)
         return;
     const uint16_t *m = render->theme.metric;
-    int padding = m[UI_METRIC_LIST_AUX_PADDING];
+    int pad = MAX(5, m[UI_METRIC_LIST_AUX_PADDING]);
     struct ui_rect cell = frame->bounds;
-    cell.x += padding;
-    cell.width -= 2 * padding;
+    cell.x += pad;
+    cell.width -= 2 * pad;
     if (header->cover)
     {
-        int size_px = MIN(m[UI_METRIC_LIST_ART_SIZE], cell.height);
+        int size_px = MAX(16, frame->bounds.height - 2 * pad);
         struct dim size = { size_px, size_px };
         const struct bitmap *cover = header->cover(header->data, &size);
-        struct ui_rect tile = {cell.x, cell.y, size_px, size_px};
-        draw_bitmap(frame->clip, tile, cover);
-        cell.x += size_px + m[UI_METRIC_LIST_ICON_GAP];
-        cell.width -= size_px + m[UI_METRIC_LIST_ICON_GAP];
+        struct ui_rect tile = { frame->bounds.x + pad, frame->bounds.y + pad,
+                                size_px, size_px };
+        draw_bitmap_scaled(frame->clip, tile, cover);
+        int gap = MAX(8, m[UI_METRIC_LIST_ICON_GAP]);
+        cell.x += size_px + gap;
+        cell.width -= size_px + gap;
     }
-    cell.height = m[UI_METRIC_LIST_TEXT_HEIGHT];
-    draw_text(render, frame->clip, cell, render->title_font,
-              render->colors[UI_COLOR_FOREGROUND], header->title, false, 0, false);
-    cell.y += cell.height;
-    draw_text(render, frame->clip, cell, render->text_font,
-              render->colors[UI_COLOR_MUTED], header->subtitle, false, 0, false);
-    cell.y += cell.height;
-    draw_text(render, frame->clip, cell, render->text_font,
-              render->colors[UI_COLOR_MUTED], header->detail, false, 0, false);
+    int line_h = m[UI_METRIC_LIST_TEXT_HEIGHT];
+    int lines = (header->title && *header->title ? 1 : 0) +
+                (header->subtitle && *header->subtitle ? 1 : 0) +
+                (header->detail && *header->detail ? 1 : 0);
+    int total_h = MAX(1, lines) * line_h;
+    cell.y = frame->bounds.y + MAX(pad, (frame->bounds.height - total_h) / 2);
+    cell.height = line_h;
+    if (header->title && *header->title)
+    {
+        draw_text(render, frame->clip, cell, render->title_font,
+                  render->colors[UI_COLOR_FOREGROUND], header->title, false, 0, false);
+        cell.y += line_h;
+    }
+    if (header->subtitle && *header->subtitle)
+    {
+        draw_text(render, frame->clip, cell, render->text_font,
+                  render->colors[UI_COLOR_MUTED], header->subtitle, false, 0, false);
+        cell.y += line_h;
+    }
+    if (header->detail && *header->detail)
+        draw_text(render, frame->clip, cell, render->text_font,
+                  render->colors[UI_COLOR_MUTED], header->detail, false, 0, false);
 }
 
 static void paint_notes(const struct ui_view *view, const struct ui_view_frame *frame)
@@ -3371,6 +3418,8 @@ static int child_deadline(const struct native_list *render,
 
 static int motion_deadline(const struct gui_synclist *list, bool poll)
 {
+    if (!lcd_active())
+        return TIMEOUT_BLOCK;
     int delay = list_deadline(list, poll);
     if (renderer_handle <= 0 || ui_scrolling_held())
         return delay;
@@ -3446,7 +3495,7 @@ static int ultra_deadline(const struct native_list *render, bool poll)
 /* When the list itself next moves, the pane aside. */
 static int list_deadline(const struct gui_synclist *list, bool poll)
 {
-    if (renderer_handle <= 0 || ui_scrolling_held())
+    if (renderer_handle <= 0 || ui_scrolling_held() || !lcd_active())
         return TIMEOUT_BLOCK;
 
     struct native_list *render = core_get_data_pinned(renderer_handle);

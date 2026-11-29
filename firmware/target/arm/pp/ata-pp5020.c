@@ -146,14 +146,18 @@ void ata_dma_set_mode(unsigned char mode) {
  */
 static ICODE_ATTR int ata_wait_intrq(void)
 {
-    long timeout = current_tick + HZ*10;
+    long start = current_tick;
+    long timeout = start + HZ*10;
 
     do
     {
         if (IDE0_CFG & IDE_CFG_INTRQ)
             return 1;
         ata_keep_active();
-        yield();
+        if (TIME_AFTER(current_tick, start))
+            sleep(1);
+        else
+            yield();
     } while (TIME_BEFORE(current_tick, timeout));
 
     return 0; /* timeout */

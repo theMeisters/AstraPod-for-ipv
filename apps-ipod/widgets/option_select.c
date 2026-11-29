@@ -330,6 +330,8 @@ bool option_steps_in_place(const struct settings_list *setting)
 {
     if (!setting)
         return false;
+    if (setting->setting == &global_settings.repeat_mode)
+        return true;
     if (HASFLAG(setting, F_BOOL_SETTING))
         return true;
     if (HASFLAG(setting, F_CHOICE_SETTING))

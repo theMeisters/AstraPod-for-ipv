@@ -33,7 +33,7 @@
 #include "system/activity.h"
 
 #define BUSY_REDRAW_FRAMES ANIM_F(8)
-#define IDLE_REDRAW_FRAMES ANIM_F(60)
+#define IDLE_REDRAW_FRAMES ANIM_F(180)
 #define INDICATOR_FRAMES ANIM_F(8)
 /* Time in Title, as stock: a screen's title shows for 2 s once the screen
  * opens, and again until 3.5 s after the last turn or press within it;
@@ -487,8 +487,8 @@ static void wake_statusbar(void)
     static bool was_active;
     if (TIME_BEFORE(current_tick, next_check))
         return;
-    if (viewportmanager_theme_enabled(SCREEN_MAIN) && lcd_active() &&
-        button_queue_empty())
+    if (!native_wps_active() && viewportmanager_theme_enabled(SCREEN_MAIN) &&
+        lcd_active() && button_queue_empty())
     {
         bool active = indicators_moving || native_chrome_volume_visible() || sb_show_disk_activity() ||
                       sb_show_background_tasks() || sb_show_working();

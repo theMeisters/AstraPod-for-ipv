@@ -2868,13 +2868,20 @@ void carousel_caption_layout(bool two_lines, struct pf_caption *out)
 
     /* The 3D view keeps the caption at its fixed screen position. */
     if (stock_look() && !pf_draw_y_shift)
-        out->y1 = STOCK_CAPTION_BASELINE -
+        out->y1 = (two_lines ? STOCK_CAPTION_BASELINE : STOCK_CAPTION_BASELINE + 6) -
                   font_get(carousel_caption_font(true))->ascent;
     else if (!flat_view())
         out->y1 = pf_draw_y_shift ?
-                  MAX(pf_chrome_h, 31 - caption_block(two_lines)) : 175;
+                  MAX(pf_chrome_h, 31 - caption_block(two_lines)) :
+                  (two_lines ? 175 : 194);
     else if (pf_draw_y_shift)    /* caption above the covers */
         out->y1 = MAX(0, art_top - PF_CAPTION_GAP - caption_block(two_lines));
+    else if (!two_lines)
+    {
+        int band_top = art_top + PF_NOMINAL_ART_H;
+        int band_h = pf_height - band_top;
+        out->y1 = band_top + MAX(PF_CAPTION_GAP, (band_h - caption_block(false)) / 2);
+    }
     else
         out->y1 = art_top + PF_NOMINAL_ART_H + PF_CAPTION_GAP;
     out->y2 = out->y1 + caption_line2();
@@ -2885,12 +2892,16 @@ static void update_caption_bounds(void)
     pf_text_y = pf_text_h = 0;
     if (pf_caption_band)
     {
-        struct pf_caption cap;
-        carousel_caption_layout(true, &cap);
+        struct pf_caption cap1, cap2;
+        carousel_caption_layout(false, &cap1);
+        carousel_caption_layout(true, &cap2);
         /* PBF ink can extend past the line box. Reserve only the overhang
          * of the displayed glyphs, so normal captions leave the art intact. */
-        pf_text_y = MAX(0, MIN(cap.y1, painted_top));
-        int end = MAX(cap.y1 + caption_block(true), painted_end);
+        int top = MIN(cap1.y1, cap2.y1);
+        int end = MAX(cap1.y1 + caption_block(false),
+                      cap2.y1 + caption_block(true));
+        pf_text_y = MAX(0, MIN(top, painted_top));
+        end = MAX(end, painted_end);
         pf_text_h = MAX(0, MIN(end, pf_height) - pf_text_y);
     }
 }

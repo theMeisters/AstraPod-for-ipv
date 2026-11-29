@@ -1046,9 +1046,9 @@ const struct settings_list settings[] = {
            ID2P(LANG_SERIAL_BITRATE_9600),ID2P(LANG_SERIAL_BITRATE_19200),
            ID2P(LANG_SERIAL_BITRATE_38400),ID2P(LANG_SERIAL_BITRATE_57600)),
     OFFON_SETTING(0, accessory_supply, LANG_ACCESSORY_SUPPLY,
-                  true, "accessory power supply", accessory_supply_set),
+                  false, "accessory power supply", accessory_supply_set),
     OFFON_SETTING(0, lineout_active, LANG_LINEOUT,
-                  true, "lineout", lineout_set),
+                  false, "lineout", lineout_set),
 #ifdef HAVE_COMPOSITE_VIDEO_OUT
     /* Each change restarts the TV picture, so only a selected value does. */
     CHOICE_SETTING(F_CB_ON_SELECT_ONLY|F_CB_ONLY_IF_CHANGED, tv_out_size,
@@ -1099,7 +1099,7 @@ const struct settings_list settings[] = {
                   UNIT_MS, formatter_time_unit_0_is_off, getlang_time_unit_0_is_off,
                   backlight_set_fade_in, 7, backlight_fade),
     TABLE_SETTING_LIST(F_TIME_SETTING | F_ALLOW_ARBITRARY_VALS, backlight_fade_out,
-                  LANG_BACKLIGHT_FADE_OUT, 2000, "backlight fade out", "off",
+                  LANG_BACKLIGHT_FADE_OUT, 500, "backlight fade out", "off",
                   UNIT_MS, formatter_time_unit_0_is_off,
                   getlang_time_unit_0_is_off,
                   backlight_set_fade_out, 10, backlight_fade),
@@ -1162,15 +1162,6 @@ const struct settings_list settings[] = {
                    "seek acceleration", "very fast,fast,normal,slow,very slow", NULL, 5,
                    ID2P(LANG_VERY_FAST), ID2P(LANG_FAST), ID2P(LANG_NORMAL),
                    ID2P(LANG_SLOW) , ID2P(LANG_VERY_SLOW)),
-#ifdef IPOD_VIDEO
-    TABLE_SETTING(F_TIME_SETTING | F_ALLOW_ARBITRARY_VALS, buffer_margin,
-                  LANG_MP3BUFFER_MARGIN, 15, "antiskip", NULL, UNIT_SEC,
-                  NULL, NULL,
-                  NULL,8, 5,15,30,60,120,180,300,600),
-    /* disk */
-    INT_SETTING(F_TIME_SETTING, disk_spindown, LANG_SPINDOWN, 12, "disk spindown",
-                    UNIT_SEC, 3, 254, 1, NULL, NULL, STORAGE_FUNCTION(spindown)),
-#else
     TABLE_SETTING(F_TIME_SETTING | F_ALLOW_ARBITRARY_VALS, buffer_margin,
                   LANG_MP3BUFFER_MARGIN, 5, "antiskip", NULL, UNIT_SEC,
                   NULL, NULL,
@@ -1178,7 +1169,6 @@ const struct settings_list settings[] = {
     /* disk */
     INT_SETTING(F_TIME_SETTING, disk_spindown, LANG_SPINDOWN, 5, "disk spindown",
                     UNIT_SEC, 3, 254, 1, NULL, NULL, STORAGE_FUNCTION(spindown)),
-#endif
     CHOICE_SETTING(0, storage_mode, LANG_STORAGE_MODE, 0,
                    "storage mode", "auto,hdd,ssd",
                    STORAGE_FUNCTION(set_storage_mode), 3,
@@ -1771,7 +1761,7 @@ const struct settings_list settings[] = {
 
     TABLE_SETTING_LIST(F_TIME_SETTING | F_ALLOW_ARBITRARY_VALS,
                     lcd_sleep_after_backlight_off, LANG_LCD_SLEEP_AFTER_BACKLIGHT_OFF,
-                    5, "lcd sleep after backlight off",
+                    0, "lcd sleep after backlight off",
                     off_on, UNIT_SEC, formatter_time_unit_0_is_always,
                     getlang_time_unit_0_is_always, lcd_set_sleep_after_backlight_off,
                     23, timeout_sec_common),
@@ -2330,7 +2320,7 @@ const struct settings_list settings[] = {
                    ID2P(LANG_USB_MODE_CHARGE),
                    ID2P(LANG_USB_MODE_DRIVE_ONLY)
         ),
-    CHOICE_SETTING(0, playback_log, LANG_LOGGING, 1, "play log",
+    CHOICE_SETTING(0, playback_log, LANG_LOGGING, 0, "play log",
                    "off,on,last.fm", NULL, 3,
                    ID2P(LANG_OFF), ID2P(LANG_ON), ID2P(LANG_AUDIOSCROBBLER)),
     OFFON_SETTING(0, spun_artwork, LANG_SPUN_ARTWORK, true, "spun artwork",

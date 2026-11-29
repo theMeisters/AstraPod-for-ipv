@@ -713,7 +713,7 @@ static void apply_found(const struct found_palette *next, unsigned hash)
  * per upcoming track that may be from a new album, as on shuffle, up to the
  * number the prefetch looks ahead. A slot is used once, so a cover the
  * art pass replaces is read afresh next time. */
-#define PREFETCH_SLOTS 8
+#define PREFETCH_SLOTS 24
 static struct {
     unsigned int hash;
     struct found_palette p;
@@ -769,6 +769,8 @@ static bool read_folder_palette(unsigned int hash, int dim,
     int fd;
 
     if (hash == 0 || workspace_handle <= 0)
+        return false;
+    if (!storage_get_ssd_mode() && !storage_disk_is_active())
         return false;
 
     /* Ask where the thumbnail would be and open it, rather than asking
@@ -1189,6 +1191,10 @@ void album_palette_refresh(void)
         got = *key && palette_from_remote(key, &next);
     else
 #endif
+    if (!storage_get_ssd_mode() && !storage_disk_is_active())
+        got = palette_from_bitmap(album_art_current(), &next) ||
+              (!remote && palette_from_cache(&next, &hash));
+    else
         got = (!remote && palette_from_cache(&next, &hash)) ||
               palette_from_bitmap(album_art_current(), &next);
 

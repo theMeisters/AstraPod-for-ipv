@@ -999,6 +999,7 @@ void settings_apply(bool read_disk)
     if (global_settings.keyclick)
         global_settings.keyclick = 1;
     global_settings.keyclick_repeats = false;
+    global_settings.volume_adjust_mode = VOLUME_ADJUST_DIRECT;
     global_settings.settings_mode = SETTINGS_MODE_EVERYTHING;
     global_settings.segregate_audiobooks = false;
     global_settings.segregate_podcasts = false;
@@ -1038,7 +1039,7 @@ void settings_apply(bool read_disk)
     backlight_set_fade_out(global_settings.backlight_fade_out);
 #endif
     storage_set_storage_mode(0);
-    global_settings.disk_spindown = storage_get_ssd_mode() ? 5 : 12;
+    global_settings.disk_spindown = 5;
     storage_spindown(global_settings.disk_spindown);
 #ifdef HAVE_USB_CHARGING_ENABLE
     usb_charging_enable(USB_CHARGING_FORCE);

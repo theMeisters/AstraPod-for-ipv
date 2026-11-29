@@ -3589,7 +3589,12 @@ static enum bg_result aa_task_run(void)
 #define ARTIST_TILE_ROOT ROCKBOX_DIR "/podbox"
 #define ARTIST_TILE_CACHE ARTIST_TILE_ROOT "/cache"
 #define ARTIST_TILE_DIR ARTIST_TILE_CACHE "/artist"
-enum { ARTIST_TILE_EDGE = 56, ARTIST_TILE_SLOTS = 24, ARTIST_TILE_PENDING = 24 };
+enum {
+    ARTIST_TILE_EDGE = 56,
+    ARTIST_CACHE_DIM = 44,
+    ARTIST_TILE_SLOTS = 48,
+    ARTIST_TILE_PENDING = 24
+};
 struct artist_tile
 {
     struct artist_tile_source source;
@@ -3598,7 +3603,7 @@ struct artist_tile
     int dim;
     int commit;
     bool ready;
-    fb_data pixels[ARTIST_TILE_EDGE * ARTIST_TILE_EDGE];
+    fb_data pixels[ARTIST_CACHE_DIM * ARTIST_CACHE_DIM];
 };
 struct artist_tile_job
 {
@@ -3631,19 +3636,36 @@ unsigned artist_tile_generation(void)
     return generation;
 }
 
+static void artist_scale_to_paint(const fb_data *src, int sdim, int ddim)
+{
+    if (sdim == ddim)
+    {
+        memcpy(artist_paint, src, (size_t)ddim * ddim * sizeof(fb_data));
+        return;
+    }
+    for (int y = 0; y < ddim; ++y)
+    {
+        const fb_data *srow = src + (y * sdim / ddim) * sdim;
+        fb_data *drow = artist_paint + y * ddim;
+        for (int x = 0; x < ddim; ++x)
+            drow[x] = srow[x * sdim / ddim];
+    }
+}
+
 const struct bitmap *artist_tile_request(const struct artist_tile_source *source,
                                          int dim, bool paint)
 {
     if (!source->identity || dim <= 0)
         return NULL;
-    dim = MIN(dim, ARTIST_TILE_EDGE);
+    int out_dim = MIN(dim, ARTIST_TILE_EDGE);
+    int cache_dim = ARTIST_CACHE_DIM;
     int commit = source->remote[0] ? 0 : tagcache_commit_id();
     const struct bitmap *result = NULL;
     mutex_lock(&artist_mutex);
     for (int i = 0; i < ARTIST_TILE_SLOTS; ++i)
     {
         struct artist_tile *tile = &artist_tiles[i];
-        if (tile->dim != dim || tile->commit != commit ||
+        if (tile->dim != cache_dim || tile->commit != commit ||
             !artist_same(&tile->source, source))
             continue;
         tile->stamp = ++artist_clock;
@@ -3651,8 +3673,8 @@ const struct bitmap *artist_tile_request(const struct artist_tile_source *source
         {
             if (paint)
             {
-                artist_bitmap.width = artist_bitmap.height = dim;
-                memcpy(artist_paint, tile->pixels, dim * dim * sizeof(fb_data));
+                artist_bitmap.width = artist_bitmap.height = out_dim;
+                artist_scale_to_paint(tile->pixels, cache_dim, out_dim);
                 result = &artist_bitmap;
             }
             goto done;
@@ -3664,12 +3686,14 @@ const struct bitmap *artist_tile_request(const struct artist_tile_source *source
     for (unsigned i = 0; i < artist_pending_count; ++i)
     {
         struct artist_tile_job *job = &artist_pending[i];
-        if (job->dim == dim && job->commit == commit && artist_same(&job->source, source))
+        if (job->dim == cache_dim && job->commit == commit &&
+            artist_same(&job->source, source))
             goto done;
     }
     if (artist_pending_count < ARTIST_TILE_PENDING)
     {
-        artist_pending[artist_pending_count++] = (struct artist_tile_job){ *source, dim, commit };
+        artist_pending[artist_pending_count++] =
+            (struct artist_tile_job){ *source, cache_dim, commit };
         if (artist_pending_count == 1)
             bg_task_post(&art_cache_task, AA_EVENT_ARTIST);
     }
@@ -3764,9 +3788,10 @@ static bool artist_album_tile_by_key(unsigned key, int dim)
         return false;
     int preferred = -1;
     for (unsigned i = 0; i < ART_CACHE_NUM_SIZES; ++i)
-        if (art_sizes[i].layout == AA_ROWS && art_sizes[i].dim >= dim &&
+        if (art_sizes[i].layout == AA_ROWS &&
             art_sizes[i].dim <= ARTIST_TILE_EDGE &&
-            (preferred < 0 || art_sizes[i].dim < art_sizes[preferred].dim))
+            (preferred < 0 ||
+             abs(art_sizes[i].dim - dim) < abs(art_sizes[preferred].dim - dim)))
             preferred = i;
     if (preferred < 0)
         return false;
@@ -3797,15 +3822,16 @@ static bool artist_album_tile_by_key(unsigned key, int dim)
 
 /* Look up an artist's cached album .aat thumbnail directly from the RAM album
  * table without any tagcache disk search or image decode. */
-static bool artist_ram_album_tile(unsigned identity, int dim)
+static bool artist_ram_album_tile(const struct artist_tile_job *job, int dim)
 {
     int count = tagcache_album_count();
     for (int i = 0; i < count; ++i)
     {
         struct tagcache_album al;
-        if (!tagcache_album_get(i, &al))
+        if (!tagcache_album_get(i, &al) || al.art_hash == 0)
             continue;
-        if (al.artist_art_hash == identity && al.art_hash != 0)
+        if (al.artist_art_hash == job->source.identity ||
+            (job->source.seek > 0 && al.artist_seek == job->source.seek))
         {
             if (artist_album_tile_by_key(al.art_hash, dim))
                 return true;
@@ -3875,8 +3901,8 @@ static bool artist_build_tile(const struct artist_tile_job *job)
     }
     else
     {
-        /* Fast path: reuse an already pre-decoded album .aat from RAM table. */
-        ok = artist_ram_album_tile(job->source.identity, dim);
+        /* Fast path: reuse an already pre-decoded 44x44 album .aat from RAM table. */
+        ok = artist_ram_album_tile(job, dim);
         if (!ok)
         {
             bool portrait = artist_locate_first(job, &source, folder, first);
@@ -3936,7 +3962,8 @@ static void artist_tile_event(void)
     slot->retry = current_tick + (job.source.remote[0] ? HZ : 10 * HZ);
     if (ready)
     {
-        memcpy(slot->pixels, artist_work, job.dim * job.dim * sizeof(fb_data));
+        memcpy(slot->pixels, artist_work,
+               (size_t)job.dim * job.dim * sizeof(fb_data));
         ++artist_generation;
     }
     --artist_pending_count;

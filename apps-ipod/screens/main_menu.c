@@ -512,6 +512,7 @@ MAKE_MENU(main_menu_, ID2P(LANG_SETTINGS), NULL,
         &library_menu,
         &theme_menu,
         &appearance_menu,
+        &main_menu_config_item,
         &power_menu,
         &system_menu,
         );

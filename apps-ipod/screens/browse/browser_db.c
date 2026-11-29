@@ -3528,13 +3528,24 @@ static int retrieve_entries(struct browser_context *c, int offset, bool init)
      * sorted by album with the title level's disc and track, so each book
      * is inserted whole and in order -- and whatever Extra Rows says, since
      * without it the descent reaches only the first album. */
-    bool scrim_top_album_or_artist = !fruit_menu_active() && level == 0 &&
-        (tag == tag_album || is_artist_tag(tag));
+    bool under_artist = false;
+    if (level > 0 && level < csi->tagorder_count)
+    {
+        int above = level - 1;
+        if (level_is_header(above) && csi->result_seek[above] == SEEK_NO_FILTER)
+            above--;
+        if (above >= 0 && is_artist_tag(csi->tagorder[above]))
+            under_artist = true;
+    }
+    bool hide_extra_rows =
+        (!fruit_menu_active() && level == 0 &&
+         (tag == tag_album || is_artist_tag(tag))) ||
+        (fruit_menu_active() && under_artist);
 
     if (tag != tag_title && tag != tag_filename
         && (loading_hidden
             || (!csi->hide_special && !csi_mentions_spoken()
-                && !scrim_top_album_or_artist
+                && !hide_extra_rows
                 && global_settings.show_all_tracks_row)))
         dptr = add_head_row(c, dptr, offset, &sidx,
                             csi_mentions_spoken()
@@ -3542,7 +3553,7 @@ static int retrieve_entries(struct browser_context *c, int offset, bool init)
                             : TABLE_ALLSUBENTRIES,
                             ID2P(LANG_TAGNAVI_ALL_TRACKS), 0);
     if (tag != tag_filename && !csi->hide_special && !csi_mentions_spoken()
-        && !scrim_top_album_or_artist
+        && !hide_extra_rows
         && global_settings.show_random_row)
         dptr = add_head_row(c, dptr, offset, &sidx, TABLE_NAVIBROWSE,
                             ID2P(LANG_TAGNAVI_RANDOM), -1);

@@ -717,7 +717,7 @@ static const struct menu_item_ex *const settings_rows[] = {
     &volume_limit_row, &backlight_row, &brightness_row,
     &clicker_menu, &date_time_menu,
     &language_row, &legal_row, &reset_row,
-    &settings_files_row, &info_menu, &advanced_row,
+    &info_menu, &advanced_row,
 };
 
 MENU(settings_menu, LANG_SETTINGS, NULL, settings_rows);

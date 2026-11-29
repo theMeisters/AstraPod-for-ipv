@@ -410,6 +410,7 @@ static long codec_get_command_callback(intptr_t *param)
             LOGFQUEUE("codec < Q_CODEC_PAUSE");
             queue_wait(&codec_queue, &ev);  /* Remove message */
             codec_queue_ack(Q_CODEC_PAUSE);
+            cancel_cpu_boost();
             queue_wait(&codec_queue, NULL); /* Wait for next (no remove) */
             continue;
 

@@ -198,5 +198,4 @@ MAKE_MENU(appearance_menu, ID2P(LANG_APPEARANCE),
             NULL, Icon_Wps,
             &browse_fonts,
             &viewers_menu,
-            &peak_meter_menu,
-            &menus_menu);
+            &peak_meter_menu);

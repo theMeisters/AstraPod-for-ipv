@@ -51,21 +51,21 @@ void dialog_style_default(struct dialog_style *s)
     if (dialog_apple_style())
     {
         *s = (struct dialog_style){
-            .box_fg = LCD_WHITE,
-            .box_bg = LCD_RGBPACK(22, 39, 71),
-            .box_border_color = LCD_RGBPACK(216, 226, 244),
-            .box_border_width = 2,
-            .box_margin = 13,
+            .box_fg = LCD_RGBPACK(24, 24, 24),
+            .box_bg = LCD_RGBPACK(246, 246, 248),
+            .box_border_color = LCD_RGBPACK(132, 136, 142),
+            .box_border_width = 1,
+            .box_margin = 14,
             .box_font = DIALOG_FONT_INHERIT,
-            .edge_margin = 18,
-            .button_fg = LCD_WHITE,
-            .button_bg = LCD_RGBPACK(22, 39, 71),
-            .button_border_color = LCD_RGBPACK(86, 114, 156),
+            .edge_margin = 20,
+            .button_fg = LCD_RGBPACK(28, 28, 28),
+            .button_bg = LCD_RGBPACK(234, 236, 240),
+            .button_border_color = LCD_RGBPACK(156, 160, 168),
             .button_fg_selected = LCD_WHITE,
-            .button_bg_selected = LCD_RGBPACK(52, 114, 206),
-            .button_border_color_selected = LCD_RGBPACK(176, 208, 248),
+            .button_bg_selected = LCD_RGBPACK(24, 106, 206),
+            .button_border_color_selected = LCD_RGBPACK(18, 82, 166),
             .button_border_width = 1,
-            .button_border_radius = 6,
+            .button_border_radius = 5,
             .button_font = DIALOG_FONT_INHERIT,
             .button_gap = 10,
             .button_pad_x = 14,
@@ -146,35 +146,27 @@ static unsigned resolve_bg(struct screen *s, unsigned color)
     return color == DIALOG_COLOR_INHERIT ? s->get_background() : color;
 }
 
-/* Classic 2009 Apple UIAlertView glossy navy-blue rounded panel. */
+/* Authentic 2009 iPod Classic clean white/silver aluminum alert sheet. */
 static void draw_apple_alert_box(struct screen *s, int w, int h)
 {
-    const unsigned gloss_top = LCD_RGBPACK(102, 125, 164);
-    const unsigned gloss_bot = LCD_RGBPACK(49, 73, 116);
-    const unsigned body_top  = LCD_RGBPACK(25, 45, 81);
-    const unsigned body_bot  = LCD_RGBPACK(19, 34, 62);
-    const unsigned border_outer = LCD_RGBPACK(216, 226, 244);
-    const unsigned border_inner = LCD_RGBPACK(13, 24, 46);
-    int gloss_h = MAX(12, MIN(28, h * 36 / 100));
+    const unsigned top_col = LCD_RGBPACK(255, 255, 255);
+    const unsigned bot_col = LCD_RGBPACK(236, 238, 242);
+    const unsigned border_outer = LCD_RGBPACK(132, 136, 142);
+    const unsigned border_inner = LCD_WHITE;
 
     s->set_drawmode(DRMODE_FG);
     for (int y = 0; y < h; y++)
     {
-        unsigned c;
-        if (y < gloss_h)
-            c = color_blend(gloss_top, gloss_bot, y * 256 / MAX(1, gloss_h - 1));
-        else
-            c = color_blend(body_top, body_bot,
-                            (y - gloss_h) * 256 / MAX(1, h - gloss_h - 1));
+        unsigned c = color_blend(top_col, bot_col, y * 256 / MAX(1, h - 1));
         s->set_foreground(c);
         s->hline(0, w - 1, y);
     }
 
-    int r = MIN(10, MIN(w, h) / 3);
+    int r = MIN(6, MIN(w, h) / 4);
     s->set_foreground(border_inner);
-    draw_round_rect(s, 2, 2, w - 4, h - 4, MAX(0, r - 2), 1);
+    draw_round_rect(s, 1, 1, w - 2, h - 2, MAX(0, r - 1), 1);
     s->set_foreground(border_outer);
-    draw_round_rect(s, 0, 0, w, h, r, 2);
+    draw_round_rect(s, 0, 0, w, h, r, 1);
 }
 
 void dialog_frame_box(struct screen *screen, struct viewport *box,

@@ -817,10 +817,14 @@ void menu_pane_set_picture(const struct menu_pane_content *content)
 static void cover_step(uint32_t now, struct ui_rect *damage)
 {
     struct ui_rect pane = menu_pane_rect();
-    /* Retry an interrupted or unsuccessful load a cover's life later. */
+    /* Retry an interrupted or unsuccessful load only when storage is already
+     * awake so we never spin up a sleeping HDD just to retry missing art. */
     if (show.state == SHOW_NONE && now - show.none_at >= SHOW_LIFE_US)
     {
-        show_request();
+        if (storage_disk_is_active())
+            show_request();
+        else
+            show.none_at = now;
         return;
     }
     if (show.state == SHOW_FRESH)
@@ -863,7 +867,10 @@ static void cover_step(uint32_t now, struct ui_rect *damage)
     }
     uint32_t age = now - show.started;
 #ifdef IPOD_VIDEO
-    if (age >= SHOW_LIFE_US && storage_disk_is_active())
+    /* On a spinning HDD, rotating covers every 6.8s resets disk activity
+     * before spindown can ever expire. Keep the loaded RAM cover panning
+     * without hitting the HDD; rotate automatically only on SSD/SD. */
+    if (age >= SHOW_LIFE_US && storage_get_ssd_mode() && storage_disk_is_active())
 #else
     if (age >= SHOW_LIFE_US &&
         (storage_disk_is_active() || age >= IDLE_DWELL_US))
@@ -896,6 +903,8 @@ struct ui_rect menu_pane_step(void)
         ultra_pane_cancel();
         return damage;
     }
+    if (!lcd_active())
+        return damage;
     if (lcd_updates_held())
     {
         probe.held_steps++;
@@ -979,7 +988,7 @@ void menu_pane_status(char *out, size_t size)
 
 int menu_pane_deadline(void)
 {
-    if (!menu_pane_split())
+    if (!menu_pane_split() || !lcd_active())
         return TIMEOUT_BLOCK;
     if (ultra_pane_active())
         return ultra_pane_deadline();
@@ -1002,8 +1011,11 @@ int menu_pane_deadline(void)
             wait = MIN(wait, frame);
         else if (show.state == SHOW_NONE)
         {
-            uint32_t age = now - show.none_at;
-            wait = MIN(wait, age >= SHOW_LIFE_US ? 0 : SHOW_LIFE_US - age);
+            if (storage_disk_is_active())
+            {
+                uint32_t age = now - show.none_at;
+                wait = MIN(wait, age >= SHOW_LIFE_US ? 0 : SHOW_LIFE_US - age);
+            }
         }
         else if (show.state == SHOW_READY)
         {
@@ -1014,12 +1026,17 @@ int menu_pane_deadline(void)
             if (x != show.drawn_x || y != show.drawn_y ||
                 (age >= SHOW_LIFE_US &&
 #ifdef IPOD_VIDEO
-                 storage_disk_is_active()))
+                 storage_get_ssd_mode() && storage_disk_is_active()))
 #else
                  (storage_disk_is_active() || age >= IDLE_DWELL_US)))
 #endif
                 next = 0;
-            else if (age < SHOW_LIFE_US)
+            else if (age < SHOW_LIFE_US &&
+#ifdef IPOD_VIDEO
+                     storage_get_ssd_mode())
+#else
+                     true)
+#endif
                 next = MIN(next, SHOW_LIFE_US - age);
             wait = MIN(wait, next);
         }

@@ -94,12 +94,20 @@ static void button_queue_wait(struct queue_event *evp, int timeout)
         button_frame_wait(evp, ticks);
         if (evp->id != SYS_TIMEOUT)
         {
+            /* Only real button/wheel input should boost CPU to 80 MHz.
+             * Synthetic BUTTON_NONE wakeups (e.g. statusbar refresh) and
+             * system events must not lock HAVE_GUI_BOOST at max clock. */
+            if (evp->id != BUTTON_NONE && !(evp->id & SYS_EVENT))
+            {
             /* GUI boost build gets immediate kick, otherwise at least 3
                messages had to be there */
         #ifndef HAVE_GUI_BOOST
-            if (queue_count(&button_queue) >= 2)
+                if (queue_count(&button_queue) >= 2)
         #endif
-                button_boost(true);
+                    button_boost(true);
+            }
+            else
+                button_boost(false);
 
             break;
         }

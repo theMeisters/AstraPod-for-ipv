@@ -412,7 +412,11 @@ static unsigned int position_key = 0;
 
 #define PLAYBACK_LOG_PATH LIB_PLAYBACK_LOG
 #define PLAYBACK_LOG_MIN_ELAPSED_MS   (500) /* 500 milliseconds */
+#if MEMORYSIZE >= 64
+#define PLAYBACK_LOG_BUFSZ 16384
+#else
 #define PLAYBACK_LOG_BUFSZ (MAX_PATH * 10)
+#endif
 static int playback_log_handle = 0; /* core_alloc handle for playback log buffer */
 /* The buffer is filled by the audio thread and flushed by it or by the UI
  * thread (playback_log_flush()); every use of it holds this. */
@@ -1337,8 +1341,6 @@ static void audio_update_filebuf_watermark(int seconds)
         seconds += (spinup / HZ) + 1;
     else
         seconds += 5;
-
-    seconds += buffer_margin;
     } /* !ssd_mode */
 
     /* Watermark is a function of the bitrate of the last track in the buffer */

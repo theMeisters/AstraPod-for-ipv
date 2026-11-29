@@ -182,6 +182,13 @@ static void scroll_thread(void)
 {
     while (1)
     {
+#if defined(HAVE_LCD_ENABLE) || defined(HAVE_LCD_SLEEP)
+        if (!lcd_active())
+        {
+            sleep(HZ);
+            continue;
+        }
+#endif
         sleep(lcd_scroll_info.ticks);
 #if defined(HAVE_LCD_ENABLE) || defined(HAVE_LCD_SLEEP)
         if (lcd_active())

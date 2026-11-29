@@ -262,7 +262,16 @@ static enum list_row_kind menu_get_kind(int selected_item, void * data)
     if ((menu->flags&MENU_TYPE_MASK) == MT_RETURN_ID)
         return LIST_ROW_ACTION;
 
-    switch (menu_row_item(selected_item, menu)->flags&MENU_TYPE_MASK)
+    const struct menu_item_ex *item = menu_row_item(selected_item, menu);
+    if (item && (item->flags & MENU_HAS_DESC) && !(item->flags & MENU_DYNAMIC_DESC))
+    {
+        int id = P2ID(item->callback_and_desc->desc);
+        if (id == LANG_CUSTOM_FONT || id == LANG_MAIN_MENU_SETTINGS ||
+            id == LANG_LANGUAGE)
+            return LIST_ROW_MENU;
+    }
+
+    switch (item->flags&MENU_TYPE_MASK)
     {
         case MT_MENU:
             return LIST_ROW_MENU;
@@ -272,7 +281,7 @@ static enum list_row_kind menu_get_kind(int selected_item, void * data)
             return option_steps_in_place(setting)
                    ? LIST_ROW_TOGGLE : LIST_ROW_SETTING;
         default:
-            return root_menu_item_kind(menu_row_item(selected_item, menu));
+            return root_menu_item_kind(item);
     }
 }
 

@@ -71,11 +71,7 @@
 #define READWRITE_TIMEOUT 5*HZ
 
 #ifdef HAVE_ATA_POWER_OFF
-#ifdef IPOD_VIDEO
-#define ATA_POWER_OFF_TIMEOUT 6*HZ
-#else
 #define ATA_POWER_OFF_TIMEOUT 2*HZ
-#endif
 #define ATA_SSD_POWER_OFF_TIMEOUT 10*HZ
 #endif
 
@@ -166,14 +162,18 @@ static inline bool ata_power_off_timed_out(void)
 #ifndef ATA_TARGET_POLLING
 static ICODE_ATTR int wait_for_bsy(void)
 {
-    long timeout = current_tick + HZ*30;
+    long start = current_tick;
+    long timeout = start + HZ*30;
 
     do
     {
         if (!(ATA_IN8(ATA_STATUS) & STATUS_BSY))
             return 1;
         keep_ata_active();
-        yield();
+        if (ata_state == ATA_SPINUP || TIME_AFTER(current_tick, start))
+            sleep(1);
+        else
+            yield();
     } while (TIME_BEFORE(current_tick, timeout));
 
     return 0; /* timeout */
@@ -181,19 +181,23 @@ static ICODE_ATTR int wait_for_bsy(void)
 
 static ICODE_ATTR int wait_for_rdy(void)
 {
-    long timeout;
+    long start, timeout;
 
     if (!wait_for_bsy())
         return 0;
 
-    timeout = current_tick + HZ*10;
+    start = current_tick;
+    timeout = start + HZ*10;
 
     do
     {
         if (ATA_IN8(ATA_ALT_STATUS) & STATUS_RDY)
             return 1;
         keep_ata_active();
-        yield();
+        if (ata_state == ATA_SPINUP || TIME_AFTER(current_tick, start))
+            sleep(1);
+        else
+            yield();
     } while (TIME_BEFORE(current_tick, timeout));
 
     return 0; /* timeout */
@@ -1303,11 +1307,9 @@ int ata_event(long id, intptr_t data)
     }
     else if (id == Q_STORAGE_SLEEP) {
 #ifdef IPOD_VIDEO
-        if (!ata_ssd_mode) {
-            if (!is_backlight_on(true)) {
-                long grace = MIN(sleep_timeout, 3 * HZ);
-                last_disk_activity = current_tick - sleep_timeout + grace;
-            }
+        if (!ata_ssd_mode && is_backlight_on(true)) {
+            long grace = MIN(sleep_timeout, 2 * HZ);
+            last_disk_activity = current_tick - sleep_timeout + grace;
         }
         else
 #endif
