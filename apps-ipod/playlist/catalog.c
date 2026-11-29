@@ -160,7 +160,7 @@ static int display_playlists(char* playlist, enum catbrowse_status_flags status)
          * question is which of these to write to and a box that opens one for
          * reading answers something else. */
         .flags = BROWSE_SELECTONLY
-                 | (view ? BROWSE_SEARCH_ROW : BROWSE_NO_CONTEXT_MENU),
+                 | (view ? 0 : BROWSE_NO_CONTEXT_MENU),
         .title = str(LANG_PLAYLISTS),
         .icon = Icon_Playlist,
         .root = selected_playlist,

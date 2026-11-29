@@ -152,7 +152,6 @@ MAKE_MENU(context_menus_menu, ID2P(LANG_CONTEXT_MENUS), NULL, Icon_NOICON,
 
 MAKE_MENU(menus_menu, ID2P(LANG_MENUS), NULL, Icon_NOICON,
             &main_menu_config_item,
-            &music_menu_config_item,
             &context_menus_menu);
 
 /* Theme Settings: Scrim, Fruit Company, and Animations listed directly without
@@ -198,7 +197,6 @@ MAKE_MENU(theme_menu, ID2P(LANG_THEME_SETTINGS_MENU), NULL, Icon_NOICON,
 MAKE_MENU(appearance_menu, ID2P(LANG_APPEARANCE),
             NULL, Icon_Wps,
             &browse_fonts,
-            &elements_menu,
             &viewers_menu,
             &peak_meter_menu,
             &menus_menu);

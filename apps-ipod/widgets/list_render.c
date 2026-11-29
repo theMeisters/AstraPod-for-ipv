@@ -1179,10 +1179,24 @@ static const char *home_label(const char *text, char *buffer, size_t size)
 /* The accessory of a row that opens another screen. */
 static const char chevron[] = "Þ";
 
+/* Rows that always show their status as right-side text in Scrim (never
+ * replaced by an On/Off switch or range bar glyph). */
+static bool row_shows_value_text(const char *label)
+{
+    return equals_lang(label, LANG_SHUFFLE) ||
+           equals_lang(label, LANG_REPEAT) ||
+           equals_lang(label, LANG_BACKLIGHT) ||
+           equals_lang(label, LANG_POWEROFF_IDLE) ||
+           equals_lang(label, LANG_BATTERY_CAPACITY) ||
+           equals_lang(label, LANG_STORAGE);
+}
+
 static const char *row_accessory(const struct gui_synclist *list, int item,
                                  enum list_row_kind kind, const char *label,
                                  const char *value)
 {
+    if (row_shows_value_text(label))
+        return NULL;
     int range = list->callback_get_item_range ?
                 list->callback_get_item_range(item, list->data) : -1;
     if (range >= 0)
@@ -1387,12 +1401,13 @@ static void paint_row(struct native_list *render, struct ui_rect clip,
         !equals_lang(label, LANG_RANDOM_ALBUM))
         aux = chevron;
     /* With stock accessories a setting shows its value in words instead;
-     * otherwise a row Select changes in place does, where no glyph shows
-     * the value. */
+     * otherwise rows in row_shows_value_text() or in-place toggles without
+     * an icon show their value text on the right. */
     bool value_text = value && *value &&
-                      (chevron_selected ? (kind == LIST_ROW_SETTING ||
-                                           kind == LIST_ROW_TOGGLE)
-                                        : (kind == LIST_ROW_TOGGLE && !aux));
+                      (row_shows_value_text(label) ||
+                       (chevron_selected ? (kind == LIST_ROW_SETTING ||
+                                            kind == LIST_ROW_TOGGLE)
+                                         : (kind == LIST_ROW_TOGGLE && !aux)));
     if (value_text)
         aux = NULL;
 
@@ -1524,11 +1539,15 @@ static void paint_row(struct native_list *render, struct ui_rect clip,
     }
     if (value_text)
     {
-        int inset = m[UI_METRIC_LIST_TEXT_PADDING];
+        int inset = chevron_selected ? m[UI_METRIC_LIST_TEXT_PADDING] : 0;
         int value_width = MIN(font_getstringsize((const unsigned char *)value,
                                                  NULL, NULL, value_font),
                               (right - text_x) / 2);
-        int value_x = right - inset - value_width;
+        int value_x;
+        if (!chevron_selected && value_width < icon_size)
+            value_x = arrow + (icon_size - value_width) / 2;
+        else
+            value_x = right - inset - value_width;
         /* The value shares the label's baseline. */
         int value_y = text_y + font_get(text_font)->ascent -
                       font_get(value_font)->ascent;

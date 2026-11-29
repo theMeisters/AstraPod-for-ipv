@@ -88,6 +88,7 @@
 #include "audio.h"
 #include "system/appevents.h"
 #include "storage.h"
+#include "screens/fruit_menu.h"
 #include "dir.h"
 #include "dircache.h"                 /* whether a folder listing is free */
 #include "audio/playback.h"
@@ -3527,9 +3528,13 @@ static int retrieve_entries(struct browser_context *c, int offset, bool init)
      * sorted by album with the title level's disc and track, so each book
      * is inserted whole and in order -- and whatever Extra Rows says, since
      * without it the descent reaches only the first album. */
+    bool scrim_top_album_or_artist = !fruit_menu_active() && level == 0 &&
+        (tag == tag_album || is_artist_tag(tag));
+
     if (tag != tag_title && tag != tag_filename
         && (loading_hidden
             || (!csi->hide_special && !csi_mentions_spoken()
+                && !scrim_top_album_or_artist
                 && global_settings.show_all_tracks_row)))
         dptr = add_head_row(c, dptr, offset, &sidx,
                             csi_mentions_spoken()
@@ -3537,12 +3542,15 @@ static int retrieve_entries(struct browser_context *c, int offset, bool init)
                             : TABLE_ALLSUBENTRIES,
                             ID2P(LANG_TAGNAVI_ALL_TRACKS), 0);
     if (tag != tag_filename && !csi->hide_special && !csi_mentions_spoken()
+        && !scrim_top_album_or_artist
         && global_settings.show_random_row)
         dptr = add_head_row(c, dptr, offset, &sidx, TABLE_NAVIBROWSE,
                             ID2P(LANG_TAGNAVI_RANDOM), -1);
     /* [Shuffle Albums] on a list of albums: its rows are what it shuffles,
-     * and the album table it reads them through is only in RAM */
+     * and the album table it reads them through is only in RAM. In Scrim it
+     * lives on the Main Menu instead of inside Album lists. */
     if (tag == tag_album && !csi->hide_special && !csi_mentions_spoken()
+        && fruit_menu_active()
         && global_settings.show_shuffle_albums_row
         && tagcache_album_count() > 0)
     {
@@ -4719,12 +4727,26 @@ static struct menu_entry *main_menu_slot(int index, struct menu_root **in)
     return NULL;
 }
 
-/* A root row PodBox has a main menu row of its own for: Podcasts, whose own
- * row opens the same menu. Offered as well, it would be a second Podcasts. */
+/* Root rows that must not appear on the Main Menu (removed features or rows
+ * that have a dedicated entry such as Shuffle Albums). Filtering here ensures
+ * they disappear even when an older tagnavi.config remains on disk. */
 static bool main_menu_row_owned(const struct menu_entry *item)
 {
-    return item->type == menu_load && menus[item->link]
-           && !strcasecmp(menus[item->link]->id, BROWSER_DB_MENU_PODCASTS);
+    if (item->type == menu_load && menus[item->link])
+    {
+        const char *id = menus[item->link]->id;
+        if (!strcasecmp(id, BROWSER_DB_MENU_PODCASTS) ||
+            !strcasecmp(id, BROWSER_DB_MENU_AUDIOBOOKS) ||
+            !strcasecmp(id, "a2z") ||
+            !strcasecmp(id, "track") ||
+            !strcasecmp(id, "search") ||
+            !strcasecmp(id, "same") ||
+            !strcasecmp(id, "db_search") ||
+            !strcasecmp(id, "random_album") ||
+            menu_mentions_spoken(menus[item->link]))
+            return true;
+    }
+    return false;
 }
 
 bool browser_db_get_main_menu_row(int index, const unsigned char **out_name)
@@ -6751,9 +6773,11 @@ static bool insert_album_row(struct tagcache_search *tcs,
 /* [Shuffle Albums]: every album on this list, in a random order, each one
  * whole and in its own order. The albums are the database's album table rows,
  * so an album's tracks are read from RAM without a search per album. */
+static short shuffle_album_rows[SHUFFLE_ALBUMS_MAX];
+
 static int play_shuffled_albums(struct browser_context *c)
 {
-    static short rows[SHUFFLE_ALBUMS_MAX];
+    short *rows = shuffle_album_rows;
     struct tagcache_search tcs;
     struct playlist_insert_context context;
     struct tagcache_album al;
@@ -6866,6 +6890,106 @@ static int play_shuffled_albums(struct browser_context *c)
     playlist_start(0, 0, 0);
     remember_loaded(c);
     return 0;
+}
+
+/* Main Menu "Shuffle Albums": shuffle every album in the library in random
+ * order, playing each album whole in disc/track order. */
+int browser_db_play_shuffled_albums(void)
+{
+    short *rows = shuffle_album_rows;
+    struct tagcache_search tcs;
+    struct playlist_insert_context context;
+    struct tagcache_album al;
+    struct shuffle_track *tracks;
+    size_t bufsize = 0;
+    int total = tagcache_album_count();
+    int i, n = 0, seen = 0;
+    unsigned long last_tick;
+
+    if (total <= 0)
+        return GO_TO_PREVIOUS;
+
+    srand(current_tick);
+
+    for (i = 0; i < total; i++)
+    {
+        if (!tagcache_album_get(i, &al) || al.first < 0)
+            continue;
+        if (n < SHUFFLE_ALBUMS_MAX)
+            rows[n++] = i;
+        else
+        {
+            int pick = rand() % (seen + 1);
+            if (pick < SHUFFLE_ALBUMS_MAX)
+                rows[pick] = i;
+        }
+        seen++;
+    }
+    if (n == 0)
+        return GO_TO_PREVIOUS;
+
+    for (i = n - 1; i > 0; i--)
+    {
+        int j = rand() % (i + 1);
+        short t = rows[i];
+        rows[i] = rows[j];
+        rows[j] = t;
+    }
+
+    tracks = app_claim_buffer(&bufsize, "album shuffle");
+    if (bufsize < sizeof(*tracks))
+    {
+        app_release_buffer("album shuffle");
+        return GO_TO_PREVIOUS;
+    }
+    if (playlist_create(NULL, NULL) < 0)
+    {
+        app_release_buffer("album shuffle");
+        return GO_TO_PREVIOUS;
+    }
+    playlist_set_from_artist(false);
+    if (!tagcache_search(&tcs, tag_filename))
+    {
+        app_release_buffer("album shuffle");
+        return GO_TO_PREVIOUS;
+    }
+    if (playlist_insert_context_create(NULL, &context, PLAYLIST_INSERT_LAST,
+                                       false, false) < 0)
+    {
+        playlist_insert_context_release(&context);
+        tagcache_search_finish(&tcs);
+        app_release_buffer("album shuffle");
+        return GO_TO_PREVIOUS;
+    }
+
+    cpu_boost(true);
+    last_tick = current_tick + HZ / 2;
+    splash_progress_set_delay(HZ / 2);
+    for (i = 0; i < n; i++)
+    {
+        if (TIME_AFTER(current_tick, last_tick + HZ / 4))
+        {
+            splash_progress(i, n, "%s (%s)", str(LANG_WAIT),
+                            str(LANG_OFF_ABORT));
+            if (action_userabort(TIMEOUT_NOBLOCK))
+                break;
+            last_tick = current_tick;
+        }
+        if (!insert_album_row(&tcs, &context, rows[i], tracks,
+                              bufsize / sizeof(*tracks)))
+            break;
+        yield();
+    }
+    cpu_boost(false);
+
+    playlist_insert_context_release(&context);
+    tagcache_search_finish(&tcs);
+    app_release_buffer("album shuffle");
+
+    if (playlist_amount() <= 0)
+        return GO_TO_PREVIOUS;
+    playlist_start(0, 0, 0);
+    return GO_TO_WPS;
 }
 
 static int browser_db_play_folder(struct browser_context* c)

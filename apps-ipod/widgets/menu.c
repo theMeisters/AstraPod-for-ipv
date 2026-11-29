@@ -43,6 +43,7 @@
 #include "kernel.h"
 #include "debug.h"
 #include "usb.h"
+#include "storage.h"
 #include "panic.h"
 #include "settings/settings.h"
 #include "settings/settings_list.h"
@@ -281,10 +282,16 @@ static enum list_row_kind menu_get_kind(int selected_item, void * data)
 static const char* menu_get_value(int selected_item, void * data,
                                   char *buffer, size_t buffer_len)
 {
+    const struct menu_item_ex *item = menu_row_item(selected_item, data);
     enum list_row_kind kind;
     const char *value;
-    if (present_row(menu_row_item(selected_item, data), &kind, &value))
+    if (present_row(item, &kind, &value))
         return value;
+    if (item && (item->flags & MENU_TYPE_MASK) == MT_FUNCTION_CALL
+        && (item->flags & MENU_HAS_DESC)
+        && !(item->flags & MENU_DYNAMIC_DESC)
+        && P2ID(item->callback_and_desc->desc) == LANG_STORAGE)
+        return storage_get_ssd_mode() ? "SSD/SD" : "HDD";
     const struct settings_list *setting =
         menu_row_setting(selected_item, (const struct menu_item_ex *)data);
 

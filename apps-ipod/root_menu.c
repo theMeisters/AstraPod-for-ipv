@@ -509,15 +509,6 @@ static int browser(void* param)
         (screen >= GO_TO_TAGNAVI_FIRST && screen <= GO_TO_TAGNAVI_LAST)))
         browse.flags |= BROWSE_MUSIC_PUSH;
 
-    /* The Search row at the top of the file browser's root. Offered only when
-     * the directory cache can answer it: the names it searches are the cache's
-     * and there is no second source, so without one the row would open a box
-     * that finds nothing. Decided per browse rather than per directory load --
-     * a cache that finishes building while the browser is open is picked up
-     * the next time it is entered. */
-    if ((intptr_t)param == GO_TO_FILEBROWSER && dircache_is_ready())
-        browse.flags |= BROWSE_SEARCH_ROW;
-
     ret_val = rockbox_browse(&browse);
 
     if (ret_val == GO_TO_WPS
@@ -1047,7 +1038,7 @@ static int random_album_scrn(void* param)
     (void)param;
     if (!wait_for_album_tables())
         return GO_TO_PREVIOUS;
-    return album_random();
+    return browser_db_play_shuffled_albums();
 }
 
 static int book_shelf_scrn(void* param)
@@ -1351,8 +1342,8 @@ MENUITEM_RETURNVALUE(artist_portraits_item, ID2P(LANG_ARTIST_PORTRAITS), GO_TO_A
                         NULL, Icon_Folder);
 MENUITEM_RETURNVALUE(continue_reading, ID2P(LANG_CONTINUE_READING), GO_TO_LASTDOC,
                         item_callback, Icon_Font);
-MENUITEM_RETURNVALUE(random_album_item, ID2P(LANG_RANDOM_ALBUM), GO_TO_RANDOM_ALBUM,
-                        NULL, Icon_Playlist);
+MENUITEM_RETURNVALUE(random_album_item, (unsigned char *)"Shuffle Albums",
+                        GO_TO_RANDOM_ALBUM, NULL, Icon_NOICON);
 MENUITEM_RETURNVALUE(db_search_item, ID2P(LANG_DB_SEARCH), GO_TO_DB_SEARCH,
                         NULL, Icon_Audio);
 MENUITEM_RETURNVALUE(documents_item, ID2P(LANG_DOCUMENTS), GO_TO_DOCUMENTS,
@@ -1483,19 +1474,14 @@ static struct menu_callback_with_desc root_menu_desc = {
  * every config.cfg already out there. */
 static struct menu_table menu_table[] = {
     { "pictureflow", &album_covers_item },
-    { "database", &db_browser },
 #ifdef HAVE_USB_PODLINK
     { "cider", &cider_item },
 #endif
     { "files", &file_browser },
     { "wps", &wps_item },
     { "random", &random_album_item },
-    { "search", &db_search_item },
-    { "docs", &documents_item },
     { "spun", &spun_item },
     { "playlists", &playlists },
-    { "currentplaylist", &current_playlist },
-    { "shortcuts", &shortcut_menu },
     { "settings", &menu_ },
     { "system_menu", &system_menu_ },
     { "sleep", &sleep_item },
@@ -1537,33 +1523,23 @@ static void root_menu_set_count(unsigned count)
     root_menu_.flags |= MENU_ITEM_COUNT(count);
 }
 
-/* The default order of the main menu: Resume/Now Playing, Music, Cover Flow,
- * [tagnavi rows, in whatever order they're already in], Playlists,
- * Files, Shortcuts, Settings, System, Sleep. Applied by root_menu_set_default()
- * only -- a saved order is the user's, and nothing that loads or amends it
- * may re-sort it, or Move in Customize Main Menu is undone on the spot. It is
- * a pass rather than the order of menu_table[] because tagnavi slots must
- * stay the *last* entries there for root_menu_active_count() to trim
- * unbacked ones from the end.
- *
- * Every item not named in before_tagnavi/after_tagnavi falls into the
- * middle "tagnavi" group by construction, preserving its relative order.
- * Missing items are skipped, not left as gaps. */
+/* The default order of the main menu: Resume/Now Playing (#1), Cover Flow (#2),
+ * Playlists (#3), [tagnavi music rows], Shuffle Albums, Playback Report, Files,
+ * Settings, System, Sleep (last). */
 static void root_menu_apply_canonical_order(void)
 {
     static const struct menu_item_ex * const before_tagnavi[] = {
         &wps_item,
-        &db_browser,
+        &album_covers_item,
+        &playlists,
 #ifdef HAVE_USB_PODLINK
         &cider_item,
 #endif
     };
     static const struct menu_item_ex * const after_tagnavi[] = {
-        &random_album_item, &db_search_item,
-        &album_covers_item,
-        &current_playlist, &playlists, &spun_item,
-        &file_browser, &documents_item,
-        &shortcut_menu,
+        &random_album_item,
+        &spun_item,
+        &file_browser,
         &menu_, &system_menu_, &sleep_item,
     };
     struct menu_item_ex *reordered[MAX_MENU_ITEMS];
@@ -1686,10 +1662,7 @@ static const struct {
     const struct menu_item_ex *item;
     const struct menu_item_ex *after[3];
 } root_menu_homes[] = {
-    { &documents_item,    { &file_browser, NULL } },
-    { &random_album_item, { &db_browser, NULL } },
-    { &db_search_item,    { &db_browser, NULL } },
-    { &current_playlist,  { &playlists, NULL } },
+    { &random_album_item, { &playlists, NULL } },
     { &sleep_item,        { &system_menu_, &menu_, NULL } },
 };
 
@@ -1762,69 +1735,46 @@ static void root_menu_place_unlisted(void)
         root_menu_place(idx, -1);
 }
 
-/* True for items that live under Music: tagnavi rows, Random Album, Search. */
-static bool is_music_subitem(const struct menu_item_ex *item)
-{
-    return tagnavi_slot_of_item(item) >= 0 ||
-           item == &random_album_item ||
-           item == &db_search_item;
-}
-
-/* Keep Music sub-items directly underneath Music, and always pin Sleep at the
- * very bottom of the Home screen. Updates root_menu_off anchors consistently. */
+/* Pin Resume Playback (#1), Cover Flow (#2), Playlists (#3) at the top, and
+ * Sleep at the very bottom, preserving the relative order of all middle rows. */
 static void root_menu_enforce_order(void)
 {
+    static const struct menu_item_ex *const top_items[] = {
+        &wps_item,
+        &album_covers_item,
+        &playlists,
+    };
     unsigned count = MENU_GET_COUNT(root_menu_.flags);
     struct menu_item_ex *ordered[MAX_MENU_ITEMS];
-    struct menu_item_ex *music_subs[MAX_MENU_ITEMS];
-    struct menu_item_ex *others[MAX_MENU_ITEMS];
-    unsigned n_sub = 0, n_other = 0, out = 0;
+    unsigned out = 0;
     bool has_sleep = false;
-    bool has_music = false;
+
+    for (unsigned k = 0; k < ARRAYLEN(top_items); k++)
+    {
+        for (unsigned i = 0; i < count; i++)
+        {
+            if (root_menu__[i] == top_items[k])
+            {
+                ordered[out++] = root_menu__[i];
+                break;
+            }
+        }
+    }
 
     for (unsigned i = 0; i < count; i++)
     {
         struct menu_item_ex *item = root_menu__[i];
         if (item == &sleep_item)
+        {
             has_sleep = true;
-        else if (is_music_subitem(item))
-            music_subs[n_sub++] = item;
-        else
-        {
-            if (item == &db_browser)
-                has_music = true;
-            others[n_other++] = item;
+            continue;
         }
-    }
-
-    if (has_music)
-    {
-        for (unsigned i = 0; i < n_other; i++)
-        {
-            ordered[out++] = others[i];
-            if (others[i] == &db_browser)
-            {
-                for (unsigned j = 0; j < n_sub; j++)
-                    ordered[out++] = music_subs[j];
-            }
-        }
-    }
-    else
-    {
-        bool placed = false;
-        for (unsigned i = 0; i < n_other; i++)
-        {
-            if (!placed && others[i] != &wps_item)
-            {
-                for (unsigned j = 0; j < n_sub; j++)
-                    ordered[out++] = music_subs[j];
-                placed = true;
-            }
-            ordered[out++] = others[i];
-        }
-        if (!placed)
-            for (unsigned j = 0; j < n_sub; j++)
-                ordered[out++] = music_subs[j];
+        bool is_top = false;
+        for (unsigned k = 0; k < ARRAYLEN(top_items); k++)
+            if (item == top_items[k])
+                is_top = true;
+        if (!is_top)
+            ordered[out++] = item;
     }
 
     if (has_sleep)
@@ -1834,23 +1784,11 @@ static void root_menu_enforce_order(void)
     if (out != count)
         root_menu_set_count(out);
 
-    unsigned music_end = 0;
-    unsigned music_idx = root_menu_find(&db_browser, out);
-    if (music_idx < out)
-        music_end = music_idx + 1 + n_sub;
-    else
-    {
-        unsigned wps_idx = root_menu_find(&wps_item, out);
-        music_end = (wps_idx < out ? wps_idx + 1 : 0) + n_sub;
-    }
-
     for (unsigned k = 0; k < root_menu_off_count; k++)
     {
         const struct menu_item_ex *off_item = menu_table[root_menu_off[k].idx].item;
         if (off_item == &sleep_item)
             root_menu_off[k].after = out;
-        else if (is_music_subitem(off_item))
-            root_menu_off[k].after = music_end;
         else if (has_sleep && root_menu_off[k].after >= out)
             root_menu_off[k].after = out - 1;
     }
@@ -1860,11 +1798,11 @@ static void root_menu_enforce_order(void)
  * tagnavi.config, so root_menu_load_from_cfg() cannot tell which tagnavi
  * slots are backed by a row and keeps every one the order names, in place.
  * Called once from root_menu()'s first entry, when the row count is known,
- * this drops the slots that turned out to have no row. Trap: re-adding the
- * named slots here instead, after the load dropped them, puts them at the
- * end of the menu wherever the user had moved them. */
+ * this drops unbacked/hidden slots and auto-places any unlisted Music rows
+ * right below Playlists so removing the Music submenu never strands them. */
 static void root_menu_fixup_tagnavi_slots(void)
 {
+    int tagnavi_start = MAX_MENU_ITEMS - TAGNAVI_MAIN_MENU_SLOTS;
     unsigned count = MENU_GET_COUNT(root_menu_.flags);
     unsigned i, out = 0;
 
@@ -1878,8 +1816,53 @@ static void root_menu_fixup_tagnavi_slots(void)
             root_menu_off_shift(out, -1);
     }
 
+    /* Also drop unbacked/hidden tagnavi slots from root_menu_off[] */
+    unsigned off_out = 0;
+    for (unsigned k = 0; k < root_menu_off_count; k++)
+    {
+        int slot = tagnavi_slot_of_item(menu_table[root_menu_off[k].idx].item);
+        if (slot < 0 || browser_db_get_main_menu_row(slot, NULL))
+            root_menu_off[off_out++] = root_menu_off[k];
+    }
+    root_menu_off_count = off_out;
+
     if (out != count)
         root_menu_set_count(out);
+
+    /* Any backed Music tagnavi row not mentioned on OR off yet is enabled
+     * automatically right below Playlists (user can turn it off in Edit Main
+     * Menu, which records !tagnaviN in root_menu_off[]). */
+    unsigned insert_at = root_menu_find(&playlists, out);
+    if (insert_at < out)
+        insert_at++;
+    else
+    {
+        insert_at = root_menu_find(&album_covers_item, out);
+        if (insert_at < out)
+            insert_at++;
+        else
+            insert_at = 0;
+    }
+    while (insert_at < out && tagnavi_slot_of_item(root_menu__[insert_at]) >= 0)
+        insert_at++;
+
+    for (int slot = 0; slot < TAGNAVI_MAIN_MENU_SLOTS && out < MAX_MENU_ITEMS; slot++)
+    {
+        if (!browser_db_get_main_menu_row(slot, NULL))
+            continue;
+        struct menu_item_ex *item =
+            (struct menu_item_ex *)menu_table[tagnavi_start + slot].item;
+        if (root_menu_find(item, out) < out || root_menu_off_find(item) >= 0)
+            continue;
+        memmove(&root_menu__[insert_at + 1], &root_menu__[insert_at],
+                (out - insert_at) * sizeof(root_menu__[0]));
+        root_menu__[insert_at] = item;
+        root_menu_off_shift(insert_at, 1);
+        insert_at++;
+        out++;
+    }
+
+    root_menu_set_count(out);
     root_menu_enforce_order();
 }
 
@@ -2331,41 +2314,10 @@ void root_menu_set_default(void* setting, void* defaultval)
 
     for (i=0; i<(unsigned)active_count; i++)
     {
-        /* Tagnavi rows start disabled on a fresh/default configuration --
-         * opt in via Customize Main Menu, rather than every "main"
-         * tagnavi.config row automatically cluttering the menu on first
-         * boot. Requested explicitly. They're still counted by
-         * root_menu_active_count() (so main_menu_config.c's "not yet
-         * enabled" section can list them as available to turn on), just
-         * not included here. */
-        if ((int)i >= tagnavi_start)
+        if ((int)i >= tagnavi_start
+            && !browser_db_get_main_menu_row((int)i - tagnavi_start, NULL))
             continue;
-        /* Likewise off to begin with. Random album and Search have homes in
-         * the Music menu, so leaving them out of the root menu costs nothing
-         * but a level of nesting -- and a root entry that plays something the
-         * moment it is chosen is not one to hand someone unasked. Documents
-         * and Images are off because most players hold neither; on a device
-         * with no documents on it they would be two rows that only ever say
-         * there is nothing to show.
-         *
-         * That home is a setting now: Library > Music > Edit Music Menu
-         * turns any Music row off, and nothing here knows. Turn off
-         * Random album there without adding it here and the feature has
-         * nowhere left to be reached from -- the user's to make, but not one
-         * either screen warns about.
-         *
-         * Current playlist is off for a different reason: it is already the
-         * first entry of the Playlists context menu ("View Current Playlist"),
-         * and the WPS reaches it too, so nothing is stranded by leaving the
-         * root row out -- unlike the four above, this one cannot be made
-         * unreachable from here. The Quiz has its home in the Music menu
-         * as well. Podcasts is placed by its setting, after Audiobooks:
-         * see podcasts_row(). */
-        if (menu_table[i].item == &random_album_item
-            || menu_table[i].item == &db_search_item
-            || menu_table[i].item == &documents_item
-            || menu_table[i].item == &current_playlist
-            || menu_table[i].item == &podcasts_item)
+        if (menu_table[i].item == &random_album_item)
             continue;
         root_menu__[out++] = (struct menu_item_ex *)menu_table[i].item;
     }

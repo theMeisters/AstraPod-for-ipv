@@ -349,11 +349,8 @@ int browser_disk_load(struct browser_context* c, const char* tempdir)
     if (!tempdir && c->dirlevel == 0 && c->browse
         && (c->browse->flags & BROWSE_SEARCH_ROW))
     {
-        struct { int attr; int lang; } rows[3];
+        struct { int attr; int lang; } rows[2];
         int nrows = 0, n;
-
-        rows[nrows].attr = FILE_ATTR_SEARCH;
-        rows[nrows++].lang = LANG_DB_SEARCH;
 
         /* The playlist catalogue gets two more, because what they build is a
          * playlist and this is where the playlists are. Only with an engine

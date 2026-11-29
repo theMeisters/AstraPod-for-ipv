@@ -761,7 +761,7 @@ MENUITEM_FUNCTION(sound_album_item, MENU_FUNC_CHECK_RETVAL,
 MAKE_ONPLAYMENU( wps_playlist_menu, ID2P(LANG_CURRENT_PLAYLIST),
                  NULL, Icon_Playlist,
                  &wps_view_cur_playlist_item, &playlist_save_item,
-                 &search_playlist_item, &reshuffle_item, &playing_time_item
+                 &reshuffle_item, &playing_time_item
                );
 
 /* argument for add_to_playlist (for use by menu callbacks) */
@@ -2522,7 +2522,6 @@ MAKE_ONPLAYMENU_TITLED( browser_context_menu,
            &listen_book_item,
            &view_playlist_item,
 #ifdef ASTRAPOD_ROCK_COMPAT
-           &search_playlist_file_item,
            &export_playlist_cue_item, &open_lrcplayer_file_item,
            &view_waveform_item,
            &edit_bitmap_item, &play_bitmap_puzzle_item,

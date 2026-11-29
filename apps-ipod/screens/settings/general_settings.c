@@ -405,28 +405,14 @@ MAKE_MENU(file_menu, ID2P(LANG_DIR_BROWSER), NULL,
 MENUITEM_SETTING(battery_capacity, &global_settings.battery_capacity, NULL);
 #endif
 
-static int usbcharging_callback(int action,
-                                const struct menu_item_ex *this_item,
-                                struct gui_synclist *this_list)
-{
-    (void)this_item;
-    (void)this_list;
-    switch (action)
-    {
-        case ACTION_EXIT_MENUITEM: /* on exit */
-            usb_charging_enable(global_settings.usb_charging);
-            break;
-    }
-    return action;
-}
-MENUITEM_SETTING(usb_charging, &global_settings.usb_charging, usbcharging_callback);
 MENUITEM_SETTING(usb_mode, &global_settings.usb_mode, NULL);
-/* Disk */
-MENUITEM_SETTING(disk_spindown, &global_settings.disk_spindown, NULL);
-MENUITEM_SETTING_W_LABEL(storage_mode, &global_settings.storage_mode,
-                         ID2P(LANG_STORAGE_MODE_SHORT), NULL);
-MAKE_MENU(storage_menu, ID2P(LANG_STORAGE), 0, Icon_NOICON,
-          &disk_spindown, &storage_mode);
+/* Storage: read-only status row displaying HDD or SSD/SD on the right. */
+static int storage_status_noop(void)
+{
+    return 0;
+}
+MENUITEM_FUNCTION(storage_status_item, 0, ID2P(LANG_STORAGE),
+                  storage_status_noop, NULL, Icon_NOICON);
 
 /* Limits menu */
 MENUITEM_SETTING(max_files_in_dir, &global_settings.max_files_in_dir, NULL);
@@ -463,10 +449,9 @@ MENUITEM_SETTING(volume_adjust_norm_steps,
 
 /* Keyclick menu */
 MENUITEM_SETTING(keyclick, &global_settings.keyclick, NULL);
-MENUITEM_SETTING(keyclick_repeats, &global_settings.keyclick_repeats, NULL);
 MENUITEM_SETTING(keyclick_hardware, &global_settings.keyclick_hardware, NULL);
 MAKE_MENU(keyclick_menu, ID2P(LANG_KEYCLICK), 0, Icon_NOICON,
-           &keyclick, &keyclick_hardware, &keyclick_repeats);
+           &keyclick, &keyclick_hardware);
 
 MENUITEM_SETTING(car_adapter_mode, &global_settings.car_adapter_mode, NULL);
 MENUITEM_SETTING(car_adapter_mode_delay, &global_settings.car_adapter_mode_delay, NULL);
@@ -870,16 +855,17 @@ MAKE_MENU(startup_shutdown_menu, ID2P(LANG_STARTUP_SHUTDOWN),
  * Brightness first and on its own, a single step away, then the backlight --
  * how long the light stays on is the biggest lever there is on runtime --
  * then everything else that spends the battery, and charging last. */
+MENUITEM_SETTING(backlight_timeout_item, &global_settings.backlight_timeout, NULL);
+
 MAKE_MENU(power_menu, ID2P(LANG_BATTERY_POWER), 0, Icon_System_menu,
             &brightness_item,
-            &backlight_menu,
+            &backlight_timeout_item,
             &poweroff,
-            &storage_menu,
+            &storage_status_item,
 #if BATTERY_CAPACITY_INC > 0
             &battery_capacity,
 #endif
-            &car_adapter_mode_menu,
-            &usb_charging);
+            &car_adapter_mode_menu);
 
 
 /** Autoresume menu **/

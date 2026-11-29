@@ -992,6 +992,13 @@ void settings_apply(bool read_disk)
     global_settings.scrollbar = 0;
     global_settings.show_icons = false;
     global_settings.art_cache_album_source = ART_SOURCE_EMBEDDED;
+    global_settings.album_covers_show_year = ALBUM_YEAR_OFF;
+    global_settings.album_covers_show_album_name = ALBUM_NAME_BOTTOM;
+    global_settings.storage_mode = 0;
+    global_settings.usb_charging = USB_CHARGING_FORCE;
+    if (global_settings.keyclick)
+        global_settings.keyclick = 1;
+    global_settings.keyclick_repeats = false;
     global_settings.settings_mode = SETTINGS_MODE_EVERYTHING;
     global_settings.segregate_audiobooks = false;
     global_settings.segregate_podcasts = false;
@@ -1030,8 +1037,12 @@ void settings_apply(bool read_disk)
     backlight_set_fade_in(global_settings.backlight_fade_in);
     backlight_set_fade_out(global_settings.backlight_fade_out);
 #endif
+    storage_set_storage_mode(0);
+    global_settings.disk_spindown = storage_get_ssd_mode() ? 5 : 12;
     storage_spindown(global_settings.disk_spindown);
-    storage_set_storage_mode(global_settings.storage_mode);
+#ifdef HAVE_USB_CHARGING_ENABLE
+    usb_charging_enable(USB_CHARGING_FORCE);
+#endif
     set_poweroff_timeout(global_settings.poweroff);
     if (global_settings.sleeptimer_on_startup)
         set_sleeptimer_duration(global_settings.sleeptimer_duration);

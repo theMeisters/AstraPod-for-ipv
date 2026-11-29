@@ -277,18 +277,29 @@ static void move_item(int from, int to)
     }
 }
 
-static bool is_music_sub_key(const char *key)
-{
-    return strncmp(key, "tagnavi", 7) == 0 ||
-           strcmp(key, "random") == 0 ||
-           strcmp(key, "search") == 0;
-}
-
-/* Keep Music sub-items directly beneath Music and pin Sleep at the bottom. */
+/* Pin Resume Playback (#1), Cover Flow (#2), Playlists (#3) at the top, and
+ * Sleep at the very bottom, preserving the relative order of all middle rows. */
 static void enforce_menu_order(int count)
 {
+    static const char *const top_keys[] = { "wps", "pictureflow", "playlists" };
+
     if (count <= 1)
         return;
+
+    int next_top = 0;
+    for (unsigned k = 0; k < ARRAYLEN(top_keys); k++)
+    {
+        for (int i = next_top; i < count; i++)
+        {
+            if (strcmp(menu_items[i].string, top_keys[k]) == 0)
+            {
+                if (i != next_top)
+                    move_item(i, next_top);
+                next_top++;
+                break;
+            }
+        }
+    }
 
     for (int i = 0; i < count; i++)
     {
@@ -297,51 +308,6 @@ static void enforce_menu_order(int count)
             if (i != count - 1)
                 move_item(i, count - 1);
             break;
-        }
-    }
-
-    int anchor = -1;
-    for (int i = 0; i < count; i++)
-    {
-        if (strcmp(menu_items[i].string, "database") == 0)
-        {
-            anchor = i;
-            break;
-        }
-    }
-    if (anchor < 0)
-    {
-        for (int i = 0; i < count; i++)
-        {
-            if (strcmp(menu_items[i].string, "wps") == 0)
-            {
-                anchor = i;
-                break;
-            }
-        }
-    }
-
-    int placed = 0;
-    for (int i = 0; i < anchor; )
-    {
-        if (is_music_sub_key(menu_items[i].string))
-        {
-            move_item(i, anchor + placed);
-            anchor--;
-            placed++;
-        }
-        else
-            i++;
-    }
-
-    int insert_at = anchor + 1 + placed;
-    for (int i = insert_at; i < count; i++)
-    {
-        if (is_music_sub_key(menu_items[i].string))
-        {
-            if (i != insert_at)
-                move_item(i, insert_at);
-            insert_at++;
         }
     }
 }

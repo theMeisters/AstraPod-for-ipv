@@ -1696,26 +1696,13 @@ void carousel_album_caption(const char *albumtxt, const char *artisttxt,
     int albumtxt_x, albumtxt_y, artisttxt_x;
     bool show_artist;
 
+    (void)year;
     if (global_settings.album_covers_show_album_name == ALBUM_NAME_HIDE)
         return;
 
-    show_artist = (global_settings.album_covers_show_album_name == ALBUM_AND_ARTIST_TOP
-                || global_settings.album_covers_show_album_name == ALBUM_AND_ARTIST_BOTTOM);
+    show_artist = false;
 
-    if (global_settings.album_covers_show_year == ALBUM_YEAR_BEFORE
-        && year > 0)
-    {
-        snprintf(album_and_year, sizeof(album_and_year), "%d \xe2\x80\x93 %s",
-                  year, albumtxt);
-    }
-    else if (global_settings.album_covers_show_year == ALBUM_YEAR_AFTER
-        && year > 0)
-    {
-        snprintf(album_and_year, sizeof(album_and_year), "%s \xe2\x80\x93 %d",
-                  albumtxt, year);
-    }
-    else
-        snprintf(album_and_year, sizeof(album_and_year), "%s", albumtxt);
+    snprintf(album_and_year, sizeof(album_and_year), "%s", albumtxt);
 
     int bold = carousel_caption_font(true);
     bool ready = font_prefetch_text(bold, album_and_year);
@@ -5768,10 +5755,7 @@ static void panel_layout_header(void)
     else if (panel.count >= 0 && !stock_look())
     {
         const char *format = panel_chinese() ? "%d 首" : (const char *)str(LANG_N_TRACKS_TITLE);
-        int year = panel.request.album.year;
-        int n = year > 0 ? snprintf(panel.count_label, sizeof(panel.count_label),
-                                    "%d%s", year, panel_middot) : 0;
-        snprintf(panel.count_label + n, sizeof(panel.count_label) - n, format, panel.count);
+        snprintf(panel.count_label, sizeof(panel.count_label), format, panel.count);
     }
     bool ready = font_prefetch_text(title, panel.header.title);
     ready &= font_prefetch_text(title, ".");
