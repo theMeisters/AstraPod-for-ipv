@@ -42,6 +42,13 @@
 #include "ui/native_theme.h"
 #include "ui/native_theme_runtime.h"
 #include "ui/stock_art_ids.h"
+#include "ui/theme_art.h"
+#include "ui/statusbar.h"
+#include "ui/frame.h"
+#include "draw/viewport.h"
+#include "backlight.h"
+#include "lcd.h"
+#include "system/shutdown.h"
 #include "speech/language.h"
 #include "fruit_menu.h"
 #include "ui/scene.h"
@@ -68,13 +75,6 @@ static int not_available(void)
  * empty stock list. */
 static int empty(void)
 {
-    return 0;
-}
-
-/* A setting's own picker, from a row that shows no value, as stock's do */
-static int pick(const void *variable, int title)
-{
-    option_screen(find_setting(variable), NULL, false, ID2P(title));
     return 0;
 }
 
@@ -143,40 +143,6 @@ static int sleep_timer(void)
 
 /* Not static in their files */
 int time_screen(void *ignored);
-
-/* Every song in the library, shuffled, as the stock main menu's row does. */
-static int shuffle_songs(void)
-{
-    static char path[MAX_PATH];
-    struct tagcache_search tcs;
-    struct playlist_insert_context context;
-    if (!tagcache_is_usable() || !tagcache_search(&tcs, tag_filename))
-    {
-        splash(HZ, ID2P(LANG_TAGCACHE_BUSY));
-        return 0;
-    }
-    if (playlist_create(NULL, NULL) < 0 ||
-        playlist_insert_context_create(NULL, &context, PLAYLIST_INSERT_LAST,
-                                       false, false) < 0)
-    {
-        playlist_insert_context_release(&context);
-        tagcache_search_finish(&tcs);
-        return 0;
-    }
-    cpu_boost(true);
-    int added = 0;
-    while (tagcache_get_next(&tcs, path, sizeof(path)) &&
-           playlist_insert_context_add(&context, tcs.result) >= 0)
-        added++;
-    playlist_insert_context_release(&context);
-    tagcache_search_finish(&tcs);
-    cpu_boost(false);
-    if (!added)
-        return 0;
-    playlist_shuffle_songs(current_tick, -1);
-    playlist_start(0, 0, 0);
-    return run(GO_TO_WPS);
-}
 
 /* A row of a menu: name, what it runs, and the callback that hides it. */
 #define ROW(name, lang, func, cb) \
@@ -301,14 +267,236 @@ static int volume_limit(void)
     return 0;
 }
 
+/* Stock iPod Video 5.5G Backlight Timer presets */
+static const struct {
+    int seconds;
+    const char *label;
+} bl_presets[] = {
+    { -1, "Off" },
+    {  2, "2 Seconds" },
+    {  5, "5 Seconds" },
+    { 10, "10 Seconds" },
+    { 15, "15 Seconds" },
+    { 20, "20 Seconds" },
+    {  0, "Always On" },
+};
+
+static const char *bl_preset_name(int item, void *data, char *buf, size_t len)
+{
+    (void)data; (void)buf; (void)len;
+    return (unsigned)item < ARRAYLEN(bl_presets) ? bl_presets[item].label : "";
+}
+
+static const char *bl_preset_value(int item, void *data, char *buf, size_t len)
+{
+    (void)data; (void)buf; (void)len;
+    return (unsigned)item < ARRAYLEN(bl_presets) &&
+           global_settings.backlight_timeout == bl_presets[item].seconds
+           ? "\xe2\x9c\x93" : NULL;
+}
+
+static enum list_row_kind bl_preset_kind(int item, void *data)
+{
+    (void)item; (void)data;
+    return LIST_ROW_SETTING;
+}
+
+static int bl_preset_action(int action, struct gui_synclist *lists)
+{
+    if (action == ACTION_STD_OK)
+    {
+        int sel = gui_synclist_get_sel_pos(lists);
+        if ((unsigned)sel < ARRAYLEN(bl_presets))
+        {
+            global_settings.backlight_timeout = bl_presets[sel].seconds;
+            backlight_set_timeout(global_settings.backlight_timeout);
+            settings_save();
+        }
+        return ACTION_STD_CANCEL;
+    }
+    return action;
+}
+
 static int backlight(void)
 {
-    return pick(&global_settings.backlight_timeout, LANG_BACKLIGHT);
+    struct simplelist_info info;
+    simplelist_info_init(&info, str(LANG_BACKLIGHT), ARRAYLEN(bl_presets), NULL);
+    info.get_name = bl_preset_name;
+    info.get_value = bl_preset_value;
+    info.get_kind = bl_preset_kind;
+    info.action_callback = bl_preset_action;
+    for (unsigned i = 0; i < ARRAYLEN(bl_presets); i++)
+        if (global_settings.backlight_timeout == bl_presets[i].seconds)
+        {
+            info.selection = i;
+            break;
+        }
+    bool previous = action_set_menu_back(true);
+    struct ui_scene scene = {0};
+    ui_scene_open_page(&scene, "stock-backlight-push");
+    bool usb = simplelist_show_list(&info);
+    ui_scene_close_modal(&scene, !usb, "stock-backlight-pop");
+    action_set_menu_back(previous);
+    return usb ? MENU_ATTACHED_USB : 0;
+}
+
+/* Draw a crisp stock-iPod-style sun glyph centred at (cx, cy). */
+static void draw_sun_glyph(int cx, int cy, bool bright)
+{
+    unsigned col = bright ? LCD_RGBPACK(58, 62, 68) : LCD_RGBPACK(150, 156, 164);
+    lcd_set_drawmode(DRMODE_FG);
+    lcd_set_foreground(col);
+    int r = bright ? 4 : 3;
+    lcd_fillrect(cx - r + 1, cy - r, 2 * r - 1, 2 * r + 1);
+    lcd_fillrect(cx - r, cy - r + 1, 2 * r + 1, 2 * r - 1);
+    if (bright)
+    {
+        int d1 = r + 2, d2 = r + 4;
+        lcd_vline(cx, cy - d2, cy - d1);
+        lcd_vline(cx, cy + d1, cy + d2);
+        lcd_hline(cx - d2, cx - d1, cy);
+        lcd_hline(cx + d1, cx + d2, cy);
+        for (int k = 0; k < 2; k++)
+        {
+            int o = r + 1 + k;
+            lcd_drawpixel(cx - o, cy - o);
+            lcd_drawpixel(cx + o, cy - o);
+            lcd_drawpixel(cx - o, cy + o);
+            lcd_drawpixel(cx + o, cy + o);
+        }
+    }
+    else
+    {
+        int d = r + 2;
+        lcd_drawpixel(cx, cy - d);
+        lcd_drawpixel(cx, cy + d);
+        lcd_drawpixel(cx - d, cy);
+        lcd_drawpixel(cx + d, cy);
+        lcd_drawpixel(cx - d + 1, cy - d + 1);
+        lcd_drawpixel(cx + d - 1, cy - d + 1);
+        lcd_drawpixel(cx - d + 1, cy + d - 1);
+        lcd_drawpixel(cx + d - 1, cy + d - 1);
+    }
+}
+
+/* Stock iPod Video 5.5G full-screen horizontal Brightness slider. */
+static void paint_stock_brightness(int val, int min_v, int max_v)
+{
+    struct viewport vp;
+    viewport_set_defaults(&vp, SCREEN_MAIN);
+    int top_y = vp.y;
+    struct viewport *prev = lcd_set_viewport(NULL);
+    lcd_set_drawmode(DRMODE_SOLID);
+    lcd_set_foreground(LCD_WHITE);
+    lcd_fillrect(0, top_y, LCD_WIDTH, LCD_HEIGHT - top_y);
+
+    int bar_w = 216;
+    int bar_h = 28;
+    int bar_x = (LCD_WIDTH - bar_w) / 2;
+    int bar_y = top_y + (LCD_HEIGHT - top_y - bar_h) / 2;
+    int span = MAX(1, max_v - min_v);
+    int filled = (val - min_v) * bar_w / span;
+    if (filled < 0) filled = 0;
+    if (filled > bar_w) filled = bar_w;
+
+    struct ui_rect clip = { bar_x, bar_y, bar_w, bar_h };
+    if (filled > 0)
+        ui_art_tile(STOCK_ART_NOWPLAYING_PROGRESSBAR_ACTIVE_FILL,
+                    bar_x, bar_y, filled, false, clip);
+    if (filled < bar_w)
+        ui_art_tile(STOCK_ART_NOWPLAYING_PROGRESSBAR_ACTIVE_BACKGROUND,
+                    bar_x + filled, bar_y, bar_w - filled, true, clip);
+
+    int cy = bar_y + bar_h / 2;
+    draw_sun_glyph(bar_x - 20, cy, false);
+    draw_sun_glyph(bar_x + bar_w + 20, cy, true);
+
+    lcd_set_viewport(prev);
+    sb_update(SCREEN_MAIN, true);
+    ui_mark_dirty(SCREEN_MAIN);
+    ui_flush_dirty();
 }
 
 static int brightness(void)
 {
-    return pick(&global_settings.brightness, LANG_BRIGHTNESS);
+    int val = global_settings.brightness;
+    int min_v = MIN_BRIGHTNESS_SETTING;
+    int max_v = MAX_BRIGHTNESS_SETTING;
+    if (val < min_v) val = min_v;
+    if (val > max_v) val = max_v;
+
+    char prev_title[MAX_PATH];
+    enum themable_icons prev_icon = Icon_NOICON;
+    bool had_title = sb_get_persistent_title(SCREEN_MAIN, prev_title,
+                                             sizeof(prev_title), &prev_icon);
+    sb_set_persistent_title(str(LANG_BRIGHTNESS), Icon_NOICON, SCREEN_MAIN);
+
+    bool prev_menu_back = action_set_menu_back(true);
+    struct ui_scene scene = {0};
+    ui_scene_open_page(&scene, "stock-brightness-push");
+    paint_stock_brightness(val, min_v, max_v);
+
+    int ret = 0;
+    bool done = false;
+    while (!done)
+    {
+        int action = get_action(CONTEXT_SETTINGS, HZ);
+        switch (action)
+        {
+            case ACTION_SETTINGS_INC:
+            case ACTION_SETTINGS_INCREPEAT:
+            case ACTION_SETTINGS_INCBIGSTEP:
+            case ACTION_STD_NEXT:
+            case ACTION_STD_NEXTREPEAT:
+                if (val < max_v)
+                {
+                    val++;
+                    global_settings.brightness = val;
+                    backlight_set_brightness(val);
+                    paint_stock_brightness(val, min_v, max_v);
+                }
+                break;
+            case ACTION_SETTINGS_DEC:
+            case ACTION_SETTINGS_DECREPEAT:
+            case ACTION_SETTINGS_DECBIGSTEP:
+            case ACTION_STD_PREV:
+            case ACTION_STD_PREVREPEAT:
+                if (val > min_v)
+                {
+                    val--;
+                    global_settings.brightness = val;
+                    backlight_set_brightness(val);
+                    paint_stock_brightness(val, min_v, max_v);
+                }
+                break;
+            case ACTION_STD_OK:
+            case ACTION_STD_CANCEL:
+            case ACTION_STD_MENU:
+                settings_save();
+                done = true;
+                break;
+            case ACTION_REDRAW:
+                paint_stock_brightness(val, min_v, max_v);
+                break;
+            case ACTION_NONE:
+                sb_update(SCREEN_MAIN, false);
+                ui_flush_dirty();
+                break;
+            default:
+                if (default_event_handler(action) == SYS_USB_CONNECTED)
+                {
+                    settings_save();
+                    ret = MENU_ATTACHED_USB;
+                    done = true;
+                }
+                break;
+        }
+    }
+
+    sb_set_persistent_title(had_title ? prev_title : NULL, prev_icon, SCREEN_MAIN);
+    ui_scene_close_modal(&scene, ret != MENU_ATTACHED_USB, "stock-brightness-pop");
+    action_set_menu_back(prev_menu_back);
+    return ret;
 }
 
 /* Leaving a screen for Home, as AstraPod's Menu does, is back to the row
@@ -543,13 +731,9 @@ static int in_place(const struct menu_item_ex *item, bool step)
     }
     if (item == &clicker_headphone_row)
     {
-        static const int labels[] = {
-            LANG_OFF, LANG_WEAK, LANG_MODERATE, LANG_STRONG,
-        };
         if (step)
-            set_value(&g->keyclick, (g->keyclick + 1) % (int)ARRAYLEN(labels));
-        return (unsigned)g->keyclick < ARRAYLEN(labels) ?
-               labels[g->keyclick] : LANG_OFF;
+            set_value(&g->keyclick, g->keyclick ? 0 : 2);
+        return g->keyclick ? LANG_ON : LANG_OFF;
     }
     if (item == &clock_24_row)
     {
@@ -588,7 +772,7 @@ bool fruit_menu_step(const struct menu_item_ex *item)
 enum {
     HOME_MUSIC, HOME_COVER_FLOW, HOME_PLAYLISTS, HOME_ARTISTS, HOME_ALBUMS,
     HOME_COMPILATIONS, HOME_SONGS, HOME_RADIO, HOME_GENRES, HOME_COMPOSERS,
-    HOME_SEARCH, HOME_EXTRAS, HOME_GAMES, HOME_SHUFFLE_SONGS, HOME_SLEEP,
+    HOME_SEARCH, HOME_EXTRAS, HOME_GAMES, HOME_SLEEP,
     HOME_PLAYBACK_REPORT, HOME_ROWS
 };
 
@@ -601,7 +785,7 @@ static const struct check_row home_checks[HOME_ROWS] = {
     { LANG_FRUIT_COMPOSERS, true },
     { LANG_SEARCH, true }, { LANG_FRUIT_EXTRAS, false },
     { LANG_PLUGIN_GAMES, true },
-    { LANG_SHUFFLE_SONGS, false }, { LANG_FRUIT_SLEEP, false },
+    { LANG_FRUIT_SLEEP, false },
     { LANG_SPUN, false },
 };
 
@@ -626,7 +810,6 @@ ROW(home_genres, LANG_FRUIT_GENRES, genres, home_callback);
 ROW(home_composers, LANG_FRUIT_COMPOSERS, composers, home_callback);
 ROW(home_search, LANG_SEARCH, search, home_callback);
 ROW(home_games, LANG_PLUGIN_GAMES, games, home_callback);
-ROW(home_shuffle, LANG_SHUFFLE_SONGS, shuffle_songs, home_callback);
 ROW(home_sleep, LANG_FRUIT_SLEEP, sleep_timer, home_callback);
 ROW(home_playback_report, LANG_SPUN, playback_report, home_callback);
 ROW(home_now_playing, LANG_NOW_PLAYING, now_playing, home_callback);
@@ -639,7 +822,6 @@ static const struct row_bit home_bits[] = {
     { &home_composers, HOME_COMPOSERS },
     { &home_search, HOME_SEARCH },
     { &extras_menu, HOME_EXTRAS }, { &home_games, HOME_GAMES },
-    { &home_shuffle, HOME_SHUFFLE_SONGS },
     { &home_sleep, HOME_SLEEP },
     { &home_playback_report, HOME_PLAYBACK_REPORT },
 };
@@ -669,7 +851,7 @@ static const struct menu_item_ex *const home_rows[] = {
     &home_albums, &home_compilations, &home_songs, &home_genres,
     &home_composers, &home_search,
     &extras_menu, &home_games,
-    &settings_menu, &home_shuffle, &home_sleep, &home_playback_report,
+    &settings_menu, &home_sleep, &home_playback_report,
     &home_now_playing,
 };
 
@@ -735,8 +917,6 @@ enum list_pane_kind fruit_menu_item_pane(const struct menu_item_ex *menu,
         return LIST_PANE_ART;
     else if (item == &settings_menu)
         return LIST_PANE_DEVICE;
-    else if (item == &home_shuffle)
-        return LIST_PANE_SHUFFLE;
     else if (item == &home_now_playing)
         return LIST_PANE_PLAYING;
     else

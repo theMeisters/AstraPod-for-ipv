@@ -92,13 +92,13 @@
   desc: main menu title
   user: core
   <source>
-    *: "AstraPod"
+    *: "Brik"
   </source>
   <dest>
-    *: "AstraPod"
+    *: "Brik"
   </dest>
   <voice>
-    *: "AstraPod"
+    *: "Brik"
   </voice>
 </phrase>
 <phrase>

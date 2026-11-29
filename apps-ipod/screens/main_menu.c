@@ -505,16 +505,8 @@ MENUITEM_FUNCTION(main_menu_config_item, 0, ID2P(LANG_MAIN_MENU_SETTINGS),
 
 /** Main menu **/
 
-/* At the top of the tree rather than buried in it: the whole point is to not
- * have to know where a setting lives. Walks this same menu, which is why it is
- * declared after everything it can reach. */
-MENUITEM_FUNCTION(settings_search_item, MENU_FUNC_CHECK_RETVAL,
-                  ID2P(LANG_DB_SEARCH), settings_search_run,
-                  NULL, Icon_NOICON);
-
 MAKE_MENU(main_menu_, ID2P(LANG_SETTINGS), NULL,
         Icon_Submenu_Entered,
-        &settings_search_item,
         &sound_settings,
         &playback_settings,
 #ifdef HAVE_RECORDING

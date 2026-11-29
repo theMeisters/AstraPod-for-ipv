@@ -1406,24 +1406,86 @@ static LV_PIXELS_ARM void lv_restore(int top, int bottom)
 
 static void lv_body(int top, int bottom)
 {
-    if (lv.mode.manual)
+    int center_y = (LV_BODY_TOP + LV_BODY_BOTTOM) / 2;
+    if (!lv.mode.manual && lv.gap)
     {
-        lv_browse_body(top, bottom);
+        lv_dots(center_y, 256, top, bottom);
         return;
     }
-    for (int slot = 0; slot < lv.pose_count; slot++)
+    int count = lyrics_count();
+    int active = lv.mode.focus;
+    if (!lyrics_loaded() || count <= 0 || active < 0 || active >= count)
     {
-        int i = lv.pose_first + slot;
-        lv_line(i, lv_pose_at(slot, lv.motion_frame), top, bottom);
+        if (!lv.pending)
+        {
+            const char *text = lv_status();
+            if (font_prefetch_text(lv_font(), text))
+                lv_text(text, -1, lv_font(), lv.font_height,
+                        center_y - lv.font_height / 2, 256, -1, 256,
+                        top, bottom, 1, NULL,
+                        lv_ink_above(font_get(lv_font())));
+        }
+        return;
     }
-    if (lv.gap)
-        lv_gap_body(top, bottom);
-    if (!lv.pose_count && !lv.pending)
+
+    const char *line = lyrics_text(active);
+    if (!line || !*line)
+        return;
+    if (!font_prefetch_text(lv_font(), line))
+        return;
+
+    struct lv_layout tmp;
+    const struct lv_layout *layout = lv_layout(active, false, false, line, &tmp);
+    int n = layout->count;
+    int h = layout->height;
+    int pitch = h + 4;
+    int total_h = n * pitch - 4;
+    int start_y = center_y - total_h / 2;
+    int align = global_settings.lyric_align;
+    for (int r = 0; r < n; r++)
     {
-        const char *text = lv_status();
-        if (font_prefetch_text(lv_font(), text))
-            lv_text(text, -1, lv_font(), lv.font_height, LV_ANCHOR, 256, -1, 256, top, bottom, 1,
-                    NULL, lv_ink_above(font_get(lv_font())));
+        int y = start_y + r * pitch;
+        if (y >= bottom || y + h <= top)
+            continue;
+        const struct lv_row *row = &layout->rows[r];
+        char text[LV_TEXT];
+        const char *start = line + row->start;
+        size_t length = MIN(row->length, sizeof(text) - 4);
+        while (length && ((unsigned char)start[length] & 0xc0) == 0x80)
+            length--;
+        const char *render;
+        if (r == n - 1 && start[length] && row->length < sizeof(text) - 4)
+            render = text_fit(start, text, sizeof(text), layout->font, LV_STRIP_WIDTH);
+        else
+        {
+            memcpy(text, start, length);
+            text[length] = '\0';
+            render = text;
+        }
+        lv_text(render, -1, layout->font, h, y, 256, -1, 256,
+                top, bottom, align, NULL, layout->ink_above);
+    }
+
+    if (lv.mode.manual)
+    {
+        char pos[24];
+        snprintf(pos, sizeof(pos), "%d / %d", active + 1, count);
+        int ui_font = screens[SCREEN_MAIN].getuifont();
+        int pw = 0, ph = 0;
+        font_getstringsize((const unsigned char *)pos, &pw, &ph, ui_font);
+        struct viewport clip = lv.vp;
+        clip.y = MAX(top, LV_BODY_BOTTOM - ph - 4);
+        clip.height = MIN(bottom, LV_BODY_BOTTOM) - clip.y;
+        clip.bg_pattern = lv.bg;
+        if (clip.height > 0)
+        {
+            struct viewport *prev = lcd_set_viewport(&clip);
+            lcd_setfont(ui_font);
+            lcd_set_drawmode(DRMODE_FG);
+            lcd_set_foreground(color_blend(lv.bg, lv.fg, 128));
+            lcd_putsxy((LCD_WIDTH - pw) / 2, 0, pos);
+            lcd_set_viewport(prev);
+        }
     }
 }
 
@@ -1431,7 +1493,7 @@ static void lv_paint_header(void)
 {
     const struct mp3entry *id3 = lv.remote ? get_wps_state()->id3 : audio_current_track();
     const char *title = (id3 && id3->title && id3->title[0]) ? id3->title : NULL;
-    int font = lv_face(true, false);
+    int font = screens[SCREEN_MAIN].getuifont();
     if (title && font_prefetch_text(font, title))
     {
         char fitted[128];
@@ -1513,10 +1575,11 @@ static bool lv_draw_pixels(bool force, enum lv_output output, fb_data *layer)
     lv.vocal_elapsed = lv_lyric_elapsed();
     lv.sweep = -1;
     int dots = lv_gap_opacity(now);
-    bool manual_changed = lv.mode.manual && lv_manual_focus(now);
+    int active_key = (!lyrics_loaded() || (!lv.mode.manual && lv.gap))
+                     ? -1
+                     : (lv.mode.focus * 2 + (lv.mode.manual ? 1 : 0));
     bool full = force || !lv.painted;
-    bool body = full || lv.motion_frame != lv.painted_frame ||
-                dots != lv.old_gap_opacity || manual_changed;
+    bool body = full || active_key != lv.old_words || dots != lv.old_gap_opacity;
     bool bar = full || progress != lv.old_progress;
     if (!body && !bar)
         return false;
@@ -1554,7 +1617,7 @@ static bool lv_draw_pixels(bool force, enum lv_output output, fb_data *layer)
         memcpy(layer, lv_frame(), LV_FRAME);
     lv.painted_frame = lv.motion_frame;
     lv.old_progress = progress;
-    lv.old_words = lv.sweep;
+    lv.old_words = active_key;
     lv.painted = true;
     return true;
 }
@@ -1564,29 +1627,21 @@ static void lv_prefetch_row(int i)
     const char *text = lyrics_text(i);
     if (!text || !*text)
         return;
-    font_prefetch_text(lv_face(false, false), text);
-    font_prefetch_text(lv_face(false, true), text);
-    struct lyrics_vocal bg = lyrics_vocal_at(i, true);
-    if (bg.text)
-        font_prefetch_text(lv_face(true, false), bg.text);
+    font_prefetch_text(lv_font(), text);
 }
 
 static void lv_prefetch_document(void)
 {
     int count = lyrics_count();
-    int first = MAX(0, lv.mode.focus - 5), end = MIN(count, lv.mode.focus + 11);
     lv.font_center = lv.mode.focus;
+    lv.font_reflow = false;
+    if (count <= 0)
+        return;
     font_prefetch_begin();
-    /* Keep the initial viewport ahead of the rest of a long document. */
+    int first = MAX(0, lv.mode.focus);
+    int end = MIN(count, first + 2);
     for (int i = first; i < end; i++)
         lv_prefetch_row(i);
-    for (int i = 0; i < first; i++)
-        lv_prefetch_row(i);
-    for (int i = end; i < count; i++)
-        lv_prefetch_row(i);
-    font_prefetch_text(lv_face(false, false), ".");
-    font_prefetch_text(lv_face(false, true), ".");
-    font_prefetch_text(lv_face(true, false), ".");
     font_prefetch_end();
 }
 
@@ -1599,20 +1654,14 @@ static bool lv_draw_layer(bool force, enum lv_output output, fb_data *layer)
     {
         lv.font_epoch = epoch;
         force = true;
-        if (lv.font_reflow)
-        {
-            lv.font_reflow = false;
-            if (!lv.mode.manual && lyrics_loaded())
-                lv_motion(lv.mode.focus, lv.returning, lv_clock());
-        }
+        lv.font_reflow = false;
     }
-    /* A later seek or scroll can put a different part of a long document
-     * on screen after the initial bounded batch. */
     if (lyrics_loaded() && lv.font_center != lv.mode.focus)
     {
         lv.font_center = lv.mode.focus;
-        for (int i = MAX(0, lv.mode.focus - 5);
-             i < MIN(lyrics_count(), lv.mode.focus + 11); i++)
+        int first = MAX(0, lv.mode.focus);
+        int end = MIN(lyrics_count(), first + 3);
+        for (int i = first; i < end; i++)
             lv_prefetch_row(i);
     }
     bool drawn = lv_draw_pixels(force, output, layer);
@@ -2178,7 +2227,7 @@ static bool lv_select_seek(uint32_t pressed)
 #endif
     struct lv_playback_sample clock = lv_playback_clock(id3);
     lv.elapsed = clock.elapsed;
-    int picked = lv_browse_highlight(lv.mode.focus, LV_ANCHOR + lv_wheel_at(pressed));
+    int picked = lv.mode.focus;
     if (picked == lyrics_index_at(lv_lyric_elapsed()))
     {
         lv_return(picked, pressed);
@@ -2226,24 +2275,16 @@ static void lv_first_frame(uint32_t started)
 
 static void __attribute__((noinline)) lv_load_fonts(void)
 {
-    lv.font = ui_theme_current_font_load(UI_FONT_LYRICS, 64);
-    lv.small_font = ui_theme_current_font_load(UI_FONT_LYRICS_BACKGROUND, 32);
-    lv.large_font = ui_theme_current_font_load(UI_FONT_LYRICS_FOCUS, 64);
+    lv.font = ui_theme_current_font_load(UI_FONT_LYRICS_FOCUS, 64);
+    lv.small_font = -1;
+    lv.large_font = -1;
     font_prefetch_mark_hot(lv.font);
-    font_prefetch_mark_hot(lv.small_font);
-    font_prefetch_mark_hot(lv.large_font);
     const struct font *normal = font_get(lv_font());
-    const struct font *focus = font_get(lv_face(false, true));
-    const struct font *bg = font_get(lv_face(true, false));
-    /* PBF1 bearings can extend past both ends of the logical cell.
-     * Keep that ink in the native mask and in the shared row pitch. */
     int normal_ascent = normal->ascent + lv_ink_above(normal);
-    int focus_ascent = focus->ascent + lv_ink_above(focus);
     lv.font_height = lv_ink_height(normal);
-    int focus_height = lv_ink_height(focus);
-    lv.raster_height = MAX(MAX(lv.font_height, focus_height), lv_ink_height(bg));
-    lv.main_ascent = MAX(normal_ascent, focus_ascent);
-    lv.main_pitch = lv.main_ascent + MAX(lv.font_height - normal_ascent, focus_height - focus_ascent);
+    lv.raster_height = lv.font_height;
+    lv.main_ascent = normal_ascent;
+    lv.main_pitch = lv.font_height;
 }
 
 int lyric_viewer(void)

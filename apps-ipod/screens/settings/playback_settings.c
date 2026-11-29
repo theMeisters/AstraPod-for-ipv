@@ -48,6 +48,5 @@ MAKE_MENU(playback_settings,ID2P(LANG_PLAYBACK),0,
 #if CONFIG_CPU == S5L8702 && !defined(SIMULATOR)
           ,&convert_library
 #endif
-          ,&playlist_settings
          );
 

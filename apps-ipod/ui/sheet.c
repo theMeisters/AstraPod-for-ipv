@@ -5,6 +5,7 @@
 #include "kernel.h"
 #include "perf.h"
 #include "native_theme_runtime.h"
+#include "screens/fruit_menu.h"
 #include "sheet.h"
 #include "ultra_sheet.h"
 #include "system.h"
@@ -15,6 +16,21 @@
 #define SHEET_CLOSE_FRAMES ANIM_F(12)
 #define SHEET_PROGRESS 1024
 #define SHEET_DIM (UI_FULL_OPACITY * 35 / 100)
+#define SHEET_DIM_APPLE (UI_FULL_OPACITY * 44 / 100)
+#define SHEET_APPLE_RADIUS 10
+
+static int apple_corner_inset(int y, int h)
+{
+    static const uint8_t insets[SHEET_APPLE_RADIUS] = {
+        6, 4, 3, 2, 2, 1, 1, 1, 0, 0
+    };
+    if (y < SHEET_APPLE_RADIUS)
+        return insets[y];
+    int from_bottom = h - 1 - y;
+    if (from_bottom >= 0 && from_bottom < SHEET_APPLE_RADIUS)
+        return insets[from_bottom];
+    return 0;
+}
 
 void ui_sheet_cancel(struct ui_sheet *sheet)
 {
@@ -36,7 +52,8 @@ void ui_sheet_begin(struct ui_sheet *sheet, bool open, const char *route)
         return;
     }
     uint32_t now = USEC_TIMER;
-    sheet->tint = ui_theme_rgb565(UI_COLOR_DIM);
+    sheet->tint = fruit_menu_active() ? LCD_RGBPACK(8, 14, 28)
+                                      : ui_theme_rgb565(UI_COLOR_DIM);
     int from = sheet->starting ? sheet->tween.from :
         ui_tween_sample(&sheet->tween, ui_clock_frame(now - sheet->tween.start_clock));
     int to = open ? SHEET_PROGRESS : 0;
@@ -144,7 +161,11 @@ void ui_sheet_paint_in(struct ui_sheet *sheet, const fb_data *backdrop,
     int progress = ui_tween_sample(&sheet->tween, frame);
     bounds.y += (height - bounds.y) * (SHEET_PROGRESS - progress) / SHEET_PROGRESS;
     struct ui_rect visible = clip(bounds, width, height);
-    int light = UI_FULL_OPACITY - SHEET_DIM * progress / SHEET_PROGRESS;
+    bool apple = fruit_menu_active() &&
+                 bounds.width >= 2 * SHEET_APPLE_RADIUS &&
+                 bounds.height >= 2 * SHEET_APPLE_RADIUS;
+    int dim = apple ? SHEET_DIM_APPLE : SHEET_DIM;
+    int light = UI_FULL_OPACITY - dim * progress / SHEET_PROGRESS;
     struct ui_rect damage = {0};
     if (light != sheet->light)
         damage = (struct ui_rect){0, 0, width, height};
@@ -159,10 +180,16 @@ void ui_sheet_paint_in(struct ui_sheet *sheet, const fb_data *backdrop,
         if (visible.height > 0 && visible.width > 0 && y >= visible.y &&
             y < visible.y + visible.height)
         {
-            split = visible.x;
-            end = split + visible.width;
-            const fb_data *source = body + (y - bounds.y) * bounds.width + split - bounds.x;
-            memcpy(output + row + split, source, visible.width * sizeof(*source));
+            int inset = apple ? apple_corner_inset(y - bounds.y, bounds.height) : 0;
+            split = MAX(visible.x, bounds.x + inset);
+            end = MIN(visible.x + visible.width, bounds.x + bounds.width - inset);
+            if (end > split)
+            {
+                const fb_data *source = body + (y - bounds.y) * bounds.width + split - bounds.x;
+                memcpy(output + row + split, source, (size_t)(end - split) * sizeof(*source));
+            }
+            else
+                split = end = right;
         }
         if (split > damage.x)
             ui_blit_tint(output + row + damage.x, backdrop + row + damage.x,

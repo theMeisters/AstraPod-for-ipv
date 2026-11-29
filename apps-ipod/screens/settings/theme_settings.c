@@ -164,12 +164,10 @@ MAKE_MENU(menus_menu, ID2P(LANG_MENUS), NULL, Icon_NOICON,
 /* Appearance: everything about how the player looks, filed by what a setting
    does rather than by the subsystem that implements it -- so the peak meter,
    the viewers and the root menu editor all sit here. */
-MENUITEM_FUNCTION(native_theme_item, MENU_FUNC_CHECK_RETVAL, ID2P(LANG_NATIVE_THEME),
-                  ui_theme_choose, NULL, Icon_Config,
+MENUITEM_FUNCTION(theme_menu, MENU_FUNC_CHECK_RETVAL,
+                  ID2P(LANG_THEME_SETTINGS_MENU),
+                  ui_theme_choose, NULL, Icon_Display_menu,
                   .settings = {.variable = &global_settings.native_theme});
-
-MAKE_MENU(theme_menu, ID2P(LANG_THEME_SETTINGS_MENU), NULL, Icon_Display_menu,
-            &native_theme_item);
 
 MAKE_MENU(appearance_menu, ID2P(LANG_APPEARANCE),
             NULL, Icon_Wps,

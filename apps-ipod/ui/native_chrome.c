@@ -362,7 +362,8 @@ const char *native_chrome_title(const char *title)
 {
     if (!title)
         return "";
-    return strcmp(title, "Rockbox") == 0 ? "AstraPod" : title;
+    return (strcmp(title, "Rockbox") == 0 || strcmp(title, "AstraPod") == 0)
+           ? "Brik" : title;
 }
 
 /* The clock is generated as ASCII in left-to-right order. Keep the full

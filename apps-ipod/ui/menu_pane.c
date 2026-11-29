@@ -862,8 +862,12 @@ static void cover_step(uint32_t now, struct ui_rect *damage)
         *damage = pane;
     }
     uint32_t age = now - show.started;
+#ifdef IPOD_VIDEO
+    if (age >= SHOW_LIFE_US && storage_disk_is_active())
+#else
     if (age >= SHOW_LIFE_US &&
         (storage_disk_is_active() || age >= IDLE_DWELL_US))
+#endif
         show_request();
 }
 
@@ -1009,7 +1013,11 @@ int menu_pane_deadline(void)
             uint32_t next = (age / PAN_US_PER_PX + 1) * PAN_US_PER_PX - age;
             if (x != show.drawn_x || y != show.drawn_y ||
                 (age >= SHOW_LIFE_US &&
+#ifdef IPOD_VIDEO
+                 storage_disk_is_active()))
+#else
                  (storage_disk_is_active() || age >= IDLE_DWELL_US)))
+#endif
                 next = 0;
             else if (age < SHOW_LIFE_US)
                 next = MIN(next, SHOW_LIFE_US - age);

@@ -71,7 +71,11 @@
 #define READWRITE_TIMEOUT 5*HZ
 
 #ifdef HAVE_ATA_POWER_OFF
+#ifdef IPOD_VIDEO
+#define ATA_POWER_OFF_TIMEOUT 6*HZ
+#else
 #define ATA_POWER_OFF_TIMEOUT 2*HZ
+#endif
 #define ATA_SSD_POWER_OFF_TIMEOUT 10*HZ
 #endif
 
@@ -1298,6 +1302,15 @@ int ata_event(long id, intptr_t data)
         ata_sleepnow();
     }
     else if (id == Q_STORAGE_SLEEP) {
+#ifdef IPOD_VIDEO
+        if (!ata_ssd_mode) {
+            if (!is_backlight_on(true)) {
+                long grace = MIN(sleep_timeout, 3 * HZ);
+                last_disk_activity = current_tick - sleep_timeout + grace;
+            }
+        }
+        else
+#endif
         last_disk_activity = current_tick - sleep_timeout + HZ / 5;
     }
 #ifdef HAVE_ATA_POWER_OFF

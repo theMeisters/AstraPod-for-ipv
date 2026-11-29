@@ -491,8 +491,7 @@ MENUITEM_SETTING(iap_browse_size, &global_settings.iap_browse_size,
 MENUITEM_SETTING(car_artwork, &global_settings.car_artwork, iap_only_callback);
 #ifdef USB_ENABLE_IAP
 MENUITEM_SETTING(iap2_mode, &global_settings.iap2_mode, iap_only_callback);
-MENUITEM_SETTING(iap_identity, &global_settings.iap_identity,
-                 iap_only_callback);
+MENUITEM_SETTING(iap_identity, &global_settings.iap_identity, NULL);
 #endif
 MENUITEM_SETTING(serial_bitrate, &global_settings.serial_bitrate,
                  iap_only_callback);
@@ -742,20 +741,11 @@ MAKE_MENU(usb_menu, ID2P(LANG_USB), 0, Icon_NOICON,
 #endif
          );
 
-/* The dock connector's other pins, and the headphone jack's remote. */
+/* The dock connector's other pins, and USB accessory identity. */
 MAKE_MENU(accessories_menu, ID2P(LANG_ACCESSORIES), 0, Icon_NOICON,
-            &lineout_onoff,
-#ifdef HAVE_COMPOSITE_VIDEO_OUT
-            &tv_out_menu,
-#endif
-            &iap_enabled,
+            &lineout_onoff
 #ifdef USB_ENABLE_IAP
-            &iap2_mode, &iap_identity,
-#endif
-            &accessory_supply,
-            &iap_browse_size, &car_artwork, &serial_bitrate
-#ifdef HAVE_MIKEY_REMOTE
-            , &remote_track_skip
+            , &iap_identity
 #endif
          );
 

@@ -28,10 +28,16 @@
 #include "ui/sheet.h"
 #include "ui/scene.h"
 #include "ui/statusbar.h"
+#include "screens/fruit_menu.h"
 #include <string.h>
 #ifdef HAVE_WHEEL_WPS_CHORD
 #include "input/agents_shortcut.h"
 #endif
+
+static bool dialog_apple_style(void)
+{
+    return fruit_menu_active();
+}
 
 static unsigned theme_color(const struct ui_theme *theme, enum ui_color_role role,
                             const struct ui_album_palette *palette)
@@ -42,6 +48,32 @@ static unsigned theme_color(const struct ui_theme *theme, enum ui_color_role rol
 
 void dialog_style_default(struct dialog_style *s)
 {
+    if (dialog_apple_style())
+    {
+        *s = (struct dialog_style){
+            .box_fg = LCD_WHITE,
+            .box_bg = LCD_RGBPACK(22, 39, 71),
+            .box_border_color = LCD_RGBPACK(216, 226, 244),
+            .box_border_width = 2,
+            .box_margin = 13,
+            .box_font = DIALOG_FONT_INHERIT,
+            .edge_margin = 18,
+            .button_fg = LCD_WHITE,
+            .button_bg = LCD_RGBPACK(22, 39, 71),
+            .button_border_color = LCD_RGBPACK(86, 114, 156),
+            .button_fg_selected = LCD_WHITE,
+            .button_bg_selected = LCD_RGBPACK(52, 114, 206),
+            .button_border_color_selected = LCD_RGBPACK(176, 208, 248),
+            .button_border_width = 1,
+            .button_border_radius = 6,
+            .button_font = DIALOG_FONT_INHERIT,
+            .button_gap = 10,
+            .button_pad_x = 14,
+            .button_pad_y = 6,
+        };
+        return;
+    }
+
     struct ui_theme theme;
     struct ui_album_palette palette;
     ui_theme_snapshot(&theme);
@@ -114,6 +146,37 @@ static unsigned resolve_bg(struct screen *s, unsigned color)
     return color == DIALOG_COLOR_INHERIT ? s->get_background() : color;
 }
 
+/* Classic 2009 Apple UIAlertView glossy navy-blue rounded panel. */
+static void draw_apple_alert_box(struct screen *s, int w, int h)
+{
+    const unsigned gloss_top = LCD_RGBPACK(102, 125, 164);
+    const unsigned gloss_bot = LCD_RGBPACK(49, 73, 116);
+    const unsigned body_top  = LCD_RGBPACK(25, 45, 81);
+    const unsigned body_bot  = LCD_RGBPACK(19, 34, 62);
+    const unsigned border_outer = LCD_RGBPACK(216, 226, 244);
+    const unsigned border_inner = LCD_RGBPACK(13, 24, 46);
+    int gloss_h = MAX(12, MIN(28, h * 36 / 100));
+
+    s->set_drawmode(DRMODE_FG);
+    for (int y = 0; y < h; y++)
+    {
+        unsigned c;
+        if (y < gloss_h)
+            c = color_blend(gloss_top, gloss_bot, y * 256 / MAX(1, gloss_h - 1));
+        else
+            c = color_blend(body_top, body_bot,
+                            (y - gloss_h) * 256 / MAX(1, h - gloss_h - 1));
+        s->set_foreground(c);
+        s->hline(0, w - 1, y);
+    }
+
+    int r = MIN(10, MIN(w, h) / 3);
+    s->set_foreground(border_inner);
+    draw_round_rect(s, 2, 2, w - 4, h - 4, MAX(0, r - 2), 1);
+    s->set_foreground(border_outer);
+    draw_round_rect(s, 0, 0, w, h, r, 2);
+}
+
 void dialog_frame_box(struct screen *screen, struct viewport *box,
                       const struct dialog_style *style,
                       struct viewport *content_out)
@@ -121,7 +184,17 @@ void dialog_frame_box(struct screen *screen, struct viewport *box,
     int bw = MIN(style->box_border_width, box->width / 2);
     struct dialog_insets in;
 
-    if (screen->depth > 1)
+    if (screen->depth > 1 && dialog_apple_style())
+    {
+        unsigned fg = resolve_fg(screen, style->box_fg);
+        unsigned bg = resolve_bg(screen, style->box_bg);
+        draw_apple_alert_box(screen, box->width, box->height);
+        screen->set_foreground(fg);
+        screen->set_drawmode(DRMODE_SOLID);
+        box->fg_pattern = fg;
+        box->bg_pattern = bg;
+    }
+    else if (screen->depth > 1)
     {
         unsigned fg = resolve_fg(screen, style->box_fg);
         unsigned bg = resolve_bg(screen, style->box_bg);
@@ -278,10 +351,29 @@ void dialog_draw_button_ex(struct screen *screen,
                           : resolve_fg(screen, style->button_border_color);
 
         screen->set_drawmode(DRMODE_FG);
-        screen->set_foreground(fill);
-        fill_round_rect(screen, x, y, w, h, r);
-        screen->set_foreground(border);
-        draw_round_rect(screen, x, y, w, h, r, bw);
+        if (dialog_apple_style())
+        {
+            unsigned top_fill = color_blend(fill, LCD_WHITE, selected ? 62 : 28);
+            unsigned shine    = color_blend(fill, LCD_WHITE, selected ? 116 : 56);
+            screen->set_foreground(fill);
+            fill_round_rect(screen, x, y, w, h, r);
+            if (h > 4 && w > 4)
+            {
+                screen->set_foreground(top_fill);
+                fill_round_rect(screen, x + 1, y + 1, w - 2, h / 2, MAX(0, r - 1));
+                screen->set_foreground(shine);
+                screen->hline(x + r, x + w - 1 - r, y + 1);
+            }
+            screen->set_foreground(border);
+            draw_round_rect(screen, x, y, w, h, r, bw);
+        }
+        else
+        {
+            screen->set_foreground(fill);
+            fill_round_rect(screen, x, y, w, h, r);
+            screen->set_foreground(border);
+            draw_round_rect(screen, x, y, w, h, r, bw);
+        }
     }
     else if (selected)
     {
