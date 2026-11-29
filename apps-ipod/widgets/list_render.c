@@ -292,7 +292,15 @@ void list_render_warm(void)
         LANG_MUSIC_BROWSER, LANG_SETTINGS, LANG_NOW_PLAYING,
         LANG_DIR_BROWSER, LANG_PLAYLISTS,
     };
+    static const char ascii[] =
+        " !\"#$%&'()*+,-./0123456789:;<=>?@"
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`"
+        "abcdefghijklmnopqrstuvwxyz{|}~";
     font_prefetch_begin();
+    font_prefetch_text(render->text_font, ascii);
+    font_prefetch_text(render->title_font, ascii);
+    if (render->icon_font >= 0)
+        font_prefetch_text(render->icon_font, "\x3e\xc3\xb6\xc3\xb7\xc3\x96\xc3\x97");
     for (unsigned i = 0; i < ARRAYLEN(labels); ++i)
     {
         const char *label = (const char *)str(labels[i]);

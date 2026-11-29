@@ -278,6 +278,9 @@ static enum list_row_kind menu_get_kind(int selected_item, void * data)
         case MT_SETTING:
         case MT_SETTING_W_TEXT:
             setting = menu_row_setting(selected_item, menu);
+            if (setting && (setting->setting == &global_status.volume ||
+                            setting->setting == &global_settings.brightness))
+                return LIST_ROW_MENU;
             return option_steps_in_place(setting)
                    ? LIST_ROW_TOGGLE : LIST_ROW_SETTING;
         default:
@@ -501,7 +504,9 @@ static int menu_get_range(int selected_item, void * data)
     const struct settings_list *setting =
         menu_row_setting(selected_item, (const struct menu_item_ex *)data);
 
-    if (!setting || option_steps_in_place(setting))
+    if (!setting || option_steps_in_place(setting) ||
+        setting->setting == &global_status.volume ||
+        setting->setting == &global_settings.brightness)
         return -1;
     return option_value_position(setting);
 }
@@ -846,6 +851,7 @@ static int init_menu_lists(const struct menu_item_ex *menu,
 
     title = init_title(menu, &icon, buf, buf_sz);
     gui_synclist_init(lists,get_menu_item_name,(void*)menu,false,1, parent);
+    lists->require_row_glyphs = true;
     gui_synclist_set_title(lists, title, icon);
     gui_synclist_set_row_callbacks(lists, menu_get_kind, menu_get_value, NULL);
     gui_synclist_set_range_callback(lists, menu_get_range);

@@ -681,7 +681,11 @@ static int set_date_time(void)
 /* AstraPod's own Settings tree */
 static int advanced_settings(void)
 {
-    return run(GO_TO_MAINMENU);
+    unsigned gen = ui_theme_generation();
+    int ret = run(GO_TO_MAINMENU);
+    if (ui_theme_generation() != gen)
+        return GO_TO_ROOT;
+    return ret;
 }
 
 static int legal(void)

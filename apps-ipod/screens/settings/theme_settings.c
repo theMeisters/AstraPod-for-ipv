@@ -159,9 +159,8 @@ MAKE_MENU(menus_menu, ID2P(LANG_MENUS), NULL, Icon_NOICON,
 static int select_theme_builtin(void *param)
 {
     enum ui_theme_builtin_id id = (enum ui_theme_builtin_id)(intptr_t)param;
-    unsigned prev_tree = ui_theme_style(UI_STYLE_MENU_TREE);
     ui_theme_set(ui_theme_builtin_name(id), true);
-    return ui_theme_style(UI_STYLE_MENU_TREE) != prev_tree ? GO_TO_ROOT : 0;
+    return GO_TO_ROOT;
 }
 
 static char *theme_row_name(int selected_item, void *data, char *buf, size_t len)

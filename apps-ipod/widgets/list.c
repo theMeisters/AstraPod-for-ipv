@@ -305,6 +305,9 @@ static void gui_list_put_selection_on_screen(struct gui_synclist * gui_list,
 
 static void edge_beep(struct gui_synclist * gui_list, bool wrap)
 {
+    (void)gui_list;
+    (void)wrap;
+    return;
     if (gui_list->keyclick)
     {
         enum system_sound sound = SOUND_LIST_EDGE_BEEP_WRAP;
