@@ -100,7 +100,7 @@ MENUITEM_FUNCTION(tc_paths, MENU_ADVANCED, ID2P(LANG_SELECT_DATABASE_DIRS),
 
 MAKE_MENU(tagcache_menu, ID2P(LANG_TAGCACHE), 0, Icon_NOICON,
                 &tagcache_scan_on_startup, &tagcache_scan_on_eject,
-                &tc_paths, &year_from_folder, &skip_ipod_games,
+                &tc_paths, &year_from_folder,
                 &tc_export, &tc_import
                 );
 
@@ -874,7 +874,6 @@ MAKE_MENU(power_menu, ID2P(LANG_BATTERY_POWER), 0, Icon_System_menu,
             &brightness_item,
             &backlight_menu,
             &poweroff,
-            &sleep_timer_menu,
             &storage_menu,
 #if BATTERY_CAPACITY_INC > 0
             &battery_capacity,
@@ -1179,7 +1178,6 @@ MAKE_MENU(music_menu, ID2P(LANG_MUSIC_BROWSER), 0, Icon_NOICON,
           &album_show_year,
           &extra_rows_menu,
           &featured_artists,
-          &quiz_menu,
           &music_appearance_menu    /* theme_settings.c */
           );
 
@@ -1188,12 +1186,9 @@ MAKE_MENU(music_menu, ID2P(LANG_MUSIC_BROWSER), 0, Icon_NOICON,
 /* Reached from the root menu, and gathered into System below. */
 extern const struct menu_item_ex timedate_item, manage_settings;
 
-/* One family, not two: the text viewer and the lyrics viewer are the same
-   shape of screen with nearly the same settings, and splitting them by where
-   each is opened from would scatter them across two branches. Listed under
-   Appearance and under Library, as the same item. */
+/* One family, not two: the lyrics viewer and Playback Report. */
 MAKE_MENU(viewers_menu, ID2P(LANG_VIEWERS), 0, Icon_NOICON,
-          &text_viewer_menu, &lyric_viewer_menu, &spun_menu);
+          &lyric_viewer_menu, &spun_menu);
 
 static struct browse_folder_info langs = { LANG_DIR, SHOW_LNG };
 

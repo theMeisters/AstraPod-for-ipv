@@ -17602,13 +17602,13 @@
   desc: in the main menu
   user: core
   <source>
-    *: "Album Covers"
+    *: "Cover Flow"
   </source>
   <dest>
-    *: "专辑封面"
+    *: "Cover Flow"
   </dest>
   <voice>
-    *: "专辑封面"
+    *: "Cover Flow"
   </voice>
 </phrase>
 <phrase>

@@ -163,8 +163,7 @@ unsigned ui_theme_rgb565(enum ui_color_role role)
 
 unsigned ui_theme_duration(unsigned frames)
 {
-    (void)frames;
-    return 0;
+    return global_settings.animations ? frames : 0;
 }
 
 unsigned ui_theme_motion(enum ui_motion_role role, unsigned frames,
@@ -219,11 +218,22 @@ static void theme_font_path(char *path, size_t size, const char *name, int role)
     snprintf(path, size, FONT_DIR "/%s.%s", name, role == UI_FONT_ICON ? "fnt" : "pbf");
 }
 
+static int load_theme_font(const char *path, enum ui_font_role role, int glyphs)
+{
+    /* The bundled RB12 icon face has 460 slots. Keep its complete bitmap
+     * table resident so menu and chrome glyphs need no storage reads after
+     * a theme switch or a font-cache miss. */
+    if (role == UI_FONT_ICON &&
+        !strcmp(path, FONT_DIR "/24x24-icons.fnt") && glyphs < 460)
+        glyphs = 460;
+    return font_load_ex(path, 0, glyphs);
+}
+
 int ui_theme_font_load(const struct ui_theme *theme, enum ui_font_role role, int glyphs)
 {
     char path[sizeof(FONT_DIR "/.pbf") + UI_THEME_FONT_NAME_MAX];
     theme_font_path(path, sizeof(path), theme->font[role], role);
-    return font_load_ex(path, 0, glyphs);
+    return load_theme_font(path, role, glyphs);
 }
 
 void ui_theme_current_font_path(enum ui_font_role role, char *path, size_t size)
@@ -242,7 +252,13 @@ int ui_theme_current_font_load(enum ui_font_role role, int glyphs)
 {
     char path[UI_THEME_FONT_PATH_MAX];
     ui_theme_current_font_path(role, path, sizeof(path));
-    return font_load_ex(path, 0, glyphs);
+    return load_theme_font(path, role, glyphs);
+}
+
+bool ui_theme_is_builtin(enum ui_theme_builtin_id id)
+{
+    const char *selected = global_settings.native_theme;
+    return builtin_id(selected, strlen(selected)) == (int)id;
 }
 
 static const enum ui_theme_builtin_id selectable_themes[] = {

@@ -912,7 +912,7 @@ const struct settings_list settings[] = {
                     ID2P(LANG_INVERT_CURSOR_COLOR),
                     ID2P(LANG_INVERT_CURSOR_GRADIENT)),
     CHOICE_SETTING(F_TEMPVAR, scrollbar,
-                  LANG_SCROLL_BAR, SCROLLBAR_DEFAULT, "scrollbar","off,left,right",
+                  LANG_SCROLL_BAR, SCROLLBAR_OFF, "scrollbar","off,left,right",
                   NULL, 3, ID2P(LANG_OFF), ID2P(LANG_LEFT), ID2P(LANG_RIGHT)),
     INT_SETTING(0, scrollbar_width, LANG_SCROLLBAR_WIDTH, 6,
                 "scrollbar width",UNIT_INT, 3, MAX(LCD_WIDTH/10,25), 1,
@@ -955,7 +955,7 @@ const struct settings_list settings[] = {
        quickscreen would be a strange place to change the shape of the settings
        menu from. */
     CHOICE_SETTING(F_BANFROMQS, settings_mode, LANG_SETTINGS_MODE,
-                   SETTINGS_MODE_STANDARD, "settings mode",
+                   SETTINGS_MODE_EVERYTHING, "settings mode",
                    "standard,everything",
                    NULL, 2, ID2P(LANG_SETTINGS_MODE_STANDARD),
                    ID2P(LANG_SETTINGS_MODE_EVERYTHING)),
@@ -2022,10 +2022,10 @@ const struct settings_list settings[] = {
     /* Fruit Company's own main menu and Music menu rows: Music, Radio,
      * and Extras on the main menu,
      * all of Music, without Audiobooks or Podcasts. Their checklists are the UI. */
-    INT_SETTING(F_BANFROMQS, fruit_main_menu, LANG_MAIN_MENU, 0x0881,
+    INT_SETTING(F_BANFROMQS, fruit_main_menu, LANG_MAIN_MENU, 0x0401,
                 "fruit main menu", UNIT_INT, -0x7fffffff - 1, 0x7fffffff, 1,
                 NULL, NULL, NULL),
-    INT_SETTING(F_BANFROMQS, fruit_music_menu, LANG_FRUIT_MUSIC_MENU, 0x3ff,
+    INT_SETTING(F_BANFROMQS, fruit_music_menu, LANG_FRUIT_MUSIC_MENU, 0x01ff,
                 "fruit music menu", UNIT_INT, 0, 0x7fffffff, 1,
                 NULL, NULL, NULL),
     /* Fruit Company's Settings > Sort By: Extras > Contacts in order of

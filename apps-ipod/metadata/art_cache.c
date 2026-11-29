@@ -3589,7 +3589,7 @@ static enum bg_result aa_task_run(void)
 #define ARTIST_TILE_ROOT ROCKBOX_DIR "/podbox"
 #define ARTIST_TILE_CACHE ARTIST_TILE_ROOT "/cache"
 #define ARTIST_TILE_DIR ARTIST_TILE_CACHE "/artist"
-enum { ARTIST_TILE_EDGE = 56, ARTIST_TILE_SLOTS = 16, ARTIST_TILE_PENDING = 24 };
+enum { ARTIST_TILE_EDGE = 56, ARTIST_TILE_SLOTS = 24, ARTIST_TILE_PENDING = 24 };
 struct artist_tile
 {
     struct artist_tile_source source;
@@ -3699,99 +3699,35 @@ static bool artist_folder(const char *track, const char *name, char *path)
             if (n > 0 && n < MAX_PATH && file_exists(path))
                 return true;
         }
-        /* A matched artist folder has no portrait. Try the next track. */
         break;
     }
     return false;
 }
 
-static bool artist_locate(const struct artist_tile_job *job, struct aa_src *src,
-                          char *folder, char *embedded, char *first)
+/* Fast single-track lookup for an artist fallback: never scan every track or
+ * open audio files on the spinning HDD in a loop. */
+static bool artist_locate_first(const struct artist_tile_job *job,
+                                struct aa_src *src, char *folder, char *first)
 {
     struct tagcache_search search;
-    char track[MAX_PATH], name[MAX_PATH], tag[MAX_PATH], first_album[MAX_PATH] = "";
-    long first_year = 0;
-    bool first_spoken = true;
-    bool have_embedded = false, have_folder = false;
+    char track[MAX_PATH], name[MAX_PATH];
+    bool have_folder = false;
 
     if (!tagcache_seek_string(job->source.tag, job->source.seek, name, sizeof(name)) ||
         !tagcache_search(&search, tag_filename))
         return false;
-    if (tagcache_search_add_filter(&search, job->source.tag, job->source.seek))
+    if (tagcache_search_add_filter(&search, job->source.tag, job->source.seek) &&
+        !tagcache_is_busy() && tagcache_get_next(&search, track, sizeof(track)))
     {
-        while (!tagcache_is_busy() && tagcache_get_next(&search, track, sizeof(track)))
+        strlcpy(first, search.result, MAX_PATH);
+        if (artist_folder(first, name, folder))
         {
-            if (artist_folder(search.result, name, folder))
-            {
-                have_folder = true;
-                *src = (struct aa_src){ .path = folder, .emb_pos = -1 };
-                break;
-            }
-            if (!have_embedded &&
-                get_metadata_ex(&aa_id3, -1, search.result, METADATA_EXCLUDE_ID3_PATH) &&
-                aa_id3.artist_art.size && image_embedded_usable(aa_id3.artist_art.type))
-            {
-                strlcpy(embedded, search.result, MAX_PATH);
-                *src = (struct aa_src){
-                    .path = embedded, .emb_pos = aa_id3.artist_art.pos,
-                    .emb_size = aa_id3.artist_art.size, .emb_flags = aa_id3.artist_art.type,
-                };
-                have_embedded = true;
-            }
-            if (!have_embedded)
-            {
-                bool spoken = tagcache_retrieve(&search, search.idx_id,
-                                               tag_genre, tag, sizeof(tag))
-                              && db_spoken_is_spoken_genre(tag);
-                long year = MAX(0, tagcache_get_numeric(&search, tag_year));
-
-                /* Music supplies the fallback when this artist has both. */
-                bool ahead = !*first || (first_spoken && !spoken);
-                if ((ahead || (spoken == first_spoken && year >= first_year)) &&
-                    tagcache_retrieve(&search, search.idx_id, tag_album,
-                                      tag, sizeof(tag)) &&
-                    (ahead || year > first_year ||
-                     strcasecmp(tag, first_album) < 0))
-                {
-                    strlcpy(first_album, tag, sizeof(first_album));
-                    strlcpy(first, search.result, MAX_PATH);
-                    first_year = year;
-                    first_spoken = spoken;
-                }
-            }
-            yield();
+            have_folder = true;
+            *src = (struct aa_src){ .path = folder, .emb_pos = -1 };
         }
     }
     tagcache_search_finish(&search);
-    return have_folder || have_embedded;
-}
-
-static unsigned artist_file_hash(const struct aa_src *src)
-{
-    unsigned hash = aa_hash(src->path);
-    const char *leaf = strrchr(src->path, '/');
-    if (!leaf)
-        return hash;
-    char folder[MAX_PATH];
-    size_t length = leaf - src->path;
-    if (length >= sizeof(folder))
-        return hash;
-    memcpy(folder, src->path, length);
-    folder[length] = 0;
-    DIR *dir = opendir(length ? folder : "/");
-    if (dir)
-    {
-        struct dirent *entry;
-        while ((entry = readdir(dir)))
-            if (!strcasecmp(entry->d_name, leaf + 1))
-            {
-                struct dirinfo info = dir_get_info(dir, entry);
-                hash ^= (unsigned)info.mtime * 16777619u ^ (unsigned)info.size;
-                break;
-            }
-        closedir(dir);
-    }
-    return hash ^ (unsigned)src->emb_pos ^ (unsigned)src->emb_size;
+    return have_folder;
 }
 
 static bool artist_decode(const struct aa_src *source, int dim)
@@ -3822,29 +3758,60 @@ static bool artist_decode(const struct aa_src *source, int dim)
     return ok;
 }
 
-static bool artist_album_tile(const char *path, int dim)
+static bool artist_album_tile_by_key(unsigned key, int dim)
 {
-    bool ok = false;
+    if (!key)
+        return false;
     int preferred = -1;
     for (unsigned i = 0; i < ART_CACHE_NUM_SIZES; ++i)
         if (art_sizes[i].layout == AA_ROWS && art_sizes[i].dim >= dim &&
+            art_sizes[i].dim <= ARTIST_TILE_EDGE &&
             (preferred < 0 || art_sizes[i].dim < art_sizes[preferred].dim))
             preferred = i;
-    unsigned key = art_cache_track_key(path);
-    if (preferred >= 0 && key)
+    if (preferred < 0)
+        return false;
+    char file[MAX_PATH];
+    art_cache_thumb_path(key, preferred, file, sizeof(file));
+    int fd = open(file, O_RDONLY);
+    if (fd < 0)
+        return false;
+    struct bitmap bm = { .data = (unsigned char *)artist_work,
+                         .width = art_sizes[preferred].dim,
+                         .height = art_sizes[preferred].dim,
+                         .format = FORMAT_NATIVE };
+    bool ok = art_cache_load_aat(fd, &bm, sizeof(artist_work), NULL) > 0 &&
+              bm.width > 0 && bm.height > 0;
+    close(fd);
+    if (ok && (bm.width != dim || bm.height != dim))
     {
-        char file[MAX_PATH];
-        art_cache_thumb_path(key, preferred, file, sizeof(file));
-        int fd = open(file, O_RDONLY);
-        if (fd >= 0)
+        int sw = bm.width, sh = bm.height;
+        for (int y = 0; y < dim; ++y)
         {
-            struct bitmap bm = { .data = (unsigned char *)artist_work,
-                                 .width = dim, .height = dim, .format = FORMAT_NATIVE };
-            ok = art_cache_load_aat(fd, &bm, sizeof(artist_work), NULL) > 0;
-            close(fd);
+            int sy = y * sh / dim;
+            for (int x = 0; x < dim; ++x)
+                artist_work[y * dim + x] = artist_work[sy * sw + x * sw / dim];
         }
     }
     return ok;
+}
+
+/* Look up an artist's cached album .aat thumbnail directly from the RAM album
+ * table without any tagcache disk search or image decode. */
+static bool artist_ram_album_tile(unsigned identity, int dim)
+{
+    int count = tagcache_album_count();
+    for (int i = 0; i < count; ++i)
+    {
+        struct tagcache_album al;
+        if (!tagcache_album_get(i, &al))
+            continue;
+        if (al.artist_art_hash == identity && al.art_hash != 0)
+        {
+            if (artist_album_tile_by_key(al.art_hash, dim))
+                return true;
+        }
+    }
+    return false;
 }
 
 static bool artist_disk_read(const char *file, unsigned hash, size_t bytes)
@@ -3876,35 +3843,22 @@ static void artist_disk_write(const char *file, unsigned hash, size_t bytes)
 
 static bool artist_build_tile(const struct artist_tile_job *job)
 {
-    char folder[MAX_PATH], embedded[MAX_PATH], first[MAX_PATH] = "";
+    char folder[MAX_PATH], first[MAX_PATH] = "";
     char file[sizeof(ARTIST_TILE_DIR) + 32];
     struct aa_src source = {0};
-    unsigned hash;
     int dim = job->dim;
     size_t bytes = dim * dim * sizeof(fb_data);
     bool remote = job->source.remote[0] != 0;
-    bool portrait = !remote && artist_locate(job, &source, folder, embedded, first);
-    if (remote)
-        hash = aa_hash(job->source.remote);
-    else if (portrait)
-        hash = artist_file_hash(&source);
-    else if (*first)
-    {
-        /* Locate the actual album image as well as its cached rendition. */
-        source = (struct aa_src){ .path = first, .emb_pos = -1 };
-        if (aa_find_file(first))
-            source.path = aa_artpath;
-        else
-            aa_find_embedded(first, &source);
-        hash = artist_file_hash(&source) ^ art_cache_track_key(first);
-    }
-    else
-        return false;
+    unsigned hash = remote ? aa_hash(job->source.remote)
+                           : ((unsigned)job->commit ^ 0xA7157002u);
+
     snprintf(file, sizeof(file), ARTIST_TILE_DIR "/%c%08x-%d.tile",
              remote ? 'r' : 'l', job->source.identity, dim);
+    /* Check the disk cache FIRST before any tagcache/HDD lookup. */
     if (artist_disk_read(file, hash, bytes))
         return true;
-    bool ok;
+
+    bool ok = false;
     if (remote)
     {
 #ifdef HAVE_USB_PODLINK
@@ -3917,12 +3871,32 @@ static bool artist_build_tile(const struct artist_tile_job *job)
                                     x * ARTIST_TILE_EDGE / dim];
         if (!ok)
             cider_prefetch_art(job->source.remote, "S");
-#else
-        ok = false;
 #endif
     }
     else
-        ok = artist_decode(&source, dim) || (*first && artist_album_tile(first, dim));
+    {
+        /* Fast path: reuse an already pre-decoded album .aat from RAM table. */
+        ok = artist_ram_album_tile(job->source.identity, dim);
+        if (!ok)
+        {
+            bool portrait = artist_locate_first(job, &source, folder, first);
+            if (portrait)
+                ok = artist_decode(&source, dim);
+            if (!ok && *first)
+            {
+                ok = artist_album_tile_by_key(art_cache_track_key(first), dim);
+                if (!ok)
+                {
+                    source = (struct aa_src){ .path = first, .emb_pos = -1 };
+                    if (aa_find_file(first))
+                        source.path = aa_artpath;
+                    else
+                        aa_find_embedded(first, &source);
+                    ok = artist_decode(&source, dim);
+                }
+            }
+        }
+    }
     if (ok)
         artist_disk_write(file, hash, bytes);
     return ok;

@@ -980,26 +980,41 @@ void settings_apply(bool read_disk)
     enc_global_settings_apply();
 #endif
 
-    global_settings.animations = false;
     global_settings.unplug_mode = 1;
     global_settings.unplug_autoresume = true;
     global_settings.sort_playlists = 0;
     global_settings.playlist_viewer_icons = false;
-    if ((unsigned)global_settings.fruit_main_menu & ~0x7fffu)
+    global_settings.wps_art_source = WPS_ART_ALBUM;
+    global_settings.album_art = AA_PREFER_CACHE;
+    global_settings.trim_titles = false;
+    global_settings.battery_display = 0;
+    global_settings.volume_type = 0;
+    global_settings.scrollbar = 0;
+    global_settings.settings_mode = SETTINGS_MODE_EVERYTHING;
+    global_settings.segregate_audiobooks = false;
+    global_settings.segregate_podcasts = false;
+    if ((unsigned)global_settings.fruit_main_menu & ~0x0fffu)
     {
         unsigned old = (unsigned)global_settings.fruit_main_menu;
-        unsigned migrated = old & 0x07ffu;
-        if (old & (1u << 18)) migrated |= 1u << 11; /* Extras */
-        if (old & (1u << 23)) migrated |= 1u << 12; /* Games */
-        if (old & (1u << 28)) migrated |= 1u << 13; /* Sleep */
-        if (old & (1u << 29)) migrated |= 1u << 14; /* Playback Report */
+        unsigned migrated = old & 0x03ffu; /* bits 0..9: Music..Composers */
+        if (old & ~0x7fffu)
+        {
+            /* Migrate 30-bit upstream mask */
+            if (old & (1u << 28)) migrated |= 1u << 10; /* Sleep */
+            if (old & (1u << 29)) migrated |= 1u << 11; /* Playback Report */
+        }
+        else
+        {
+            /* Migrate previous 15-bit mask (removed Search=10, Extras=11, Games=12) */
+            if (old & (1u << 13)) migrated |= 1u << 10; /* Sleep */
+            if (old & (1u << 14)) migrated |= 1u << 11; /* Playback Report */
+        }
+        if (!(migrated & 1u))
+            migrated |= 1u; /* ensure Music stays visible */
         global_settings.fruit_main_menu = (int)migrated;
     }
-    else if ((unsigned)global_settings.fruit_main_menu == 0x2881u)
-    {
-        /* Migrate previous 16-bit default (which had bit 13 = Shuffle Songs). */
-        global_settings.fruit_main_menu = 0x0881;
-    }
+    if ((unsigned)global_settings.fruit_music_menu & ~0x01ffu)
+        global_settings.fruit_music_menu &= 0x01ff;
 
     sound_settings_apply();
 
@@ -1029,7 +1044,8 @@ void settings_apply(bool read_disk)
     set_battery_capacity(global_settings.battery_capacity);
 #endif
 
-    lcd_update(); /* refresh after flipping the screen */
+    if (!read_disk)
+        lcd_update(); /* preserve Apple boot logo during startup */
     settings_apply_pm_range();
     peak_meter_init_times(
         global_settings.peak_meter_release, global_settings.peak_meter_hold,

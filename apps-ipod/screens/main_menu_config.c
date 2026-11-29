@@ -99,10 +99,8 @@ static const char * menu_get_name(int selected_item, void * data,
      * icon, and a move you cannot see is a move you cannot finish. Same
      * reasoning as the playlist viewer's '>'. The list renderer strips the
      * '>' and the ": On" to find that icon. */
-    snprintf(buffer, buffer_len, "%s%s: %s",
-             selected_item == moving_item ? ">" : "", label,
-             menu_items[selected_item].enabled ?
-             str(LANG_ON) : str(LANG_OFF));
+    snprintf(buffer, buffer_len, "%s%s",
+             selected_item == moving_item ? ">" : "", label);
 
     return buffer;
 }

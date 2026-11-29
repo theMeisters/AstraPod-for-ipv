@@ -105,10 +105,7 @@ MENUITEM_FUNCTION_W_PARAM(save_sound_item, 0, ID2P(LANG_SAVE_SOUND),
 MENUITEM_FUNCTION(reset_settings_item, 0, ID2P(LANG_RESET),
                   main_menu_reset_settings, NULL, Icon_NOICON);
 
-MENUITEM_SETTING(settings_mode_item, &global_settings.settings_mode, NULL);
-
 MAKE_MENU(manage_settings, ID2P(LANG_MANAGE_MENU), NULL, Icon_Config,
-          &settings_mode_item,
           &browse_configs, &reset_settings_item,
           &save_settings_item, &save_sound_item);
 
@@ -517,8 +514,4 @@ MAKE_MENU(main_menu_, ID2P(LANG_SETTINGS), NULL,
         &appearance_menu,
         &power_menu,
         &system_menu,
-        /* At the foot of the root rather than buried in System: it changes the
-           shape of every screen in the tree, so it belongs where the tree
-           starts. Also listed under Settings Files, as the same item. */
-        &settings_mode_item,
         );

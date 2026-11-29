@@ -17636,13 +17636,13 @@
   desc: in the main menu
   user: core
   <source>
-    *: "Album Covers"
+    *: "Cover Flow"
   </source>
   <dest>
-    *: "Album Covers"
+    *: "Cover Flow"
   </dest>
   <voice>
-    *: "Album Covers"
+    *: "Cover Flow"
   </voice>
 </phrase>
 <phrase>

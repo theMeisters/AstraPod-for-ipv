@@ -1251,6 +1251,13 @@ void root_menu_cover_shortcut(void)
 
 #endif
 
+static int sleep_scrn(void *param)
+{
+    (void)param;
+    fruit_sleep_now();
+    return GO_TO_ROOT;
+}
+
 static const struct root_items items[] = {
     [GO_TO_FILEBROWSER] =   { browser, (void*)GO_TO_FILEBROWSER, &file_menu},
     [GO_TO_DBBROWSER] =     { browser, (void*)GO_TO_DBBROWSER, &tagcache_menu },
@@ -1286,6 +1293,7 @@ static const struct root_items items[] = {
     [GO_TO_DOCUMENTS] = { documents_scrn, NULL, &text_viewer_menu },
     [GO_TO_IMAGES] = { images_scrn, NULL, NULL },
     [GO_TO_VIDEOS] = { videos_scrn, NULL, NULL },
+    [GO_TO_SLEEP] = { sleep_scrn, NULL, NULL },
     [GO_TO_BOOKS] = { books_scrn, NULL, &text_viewer_menu },
     [GO_TO_PODCASTS] = { browser, (void*)GO_TO_PODCASTS, &tagcache_menu },
     [GO_TO_LIBRARY_ROW] = { browser, (void*)GO_TO_LIBRARY_ROW, &tagcache_menu },
@@ -1451,6 +1459,8 @@ MENUITEM_RETURNVALUE(plugins_item, ID2P(LANG_PLUGINS), GO_TO_BROWSEPLUGINS,
 #endif
 MENUITEM_RETURNVALUE(system_menu_, ID2P(LANG_SYSTEM), GO_TO_SYSTEM_SCREEN,
                      NULL, Icon_System_menu);
+MENUITEM_RETURNVALUE(sleep_item, ID2P(LANG_FRUIT_SLEEP), GO_TO_SLEEP,
+                     NULL, Icon_NOICON);
 
 #ifdef HAVE_USB_PODLINK
 /* "Rufin Remote" or "Cider Remote": the backend the host names (FU56). */
@@ -1469,7 +1479,7 @@ static struct menu_callback_with_desc root_menu_desc = {
 
 /* These strings are the tokens written into the saved main-menu order, so they
  * are an on-disk format and not free to rename with the code. "pictureflow" is
- * the screen now called Album covers; changing it would drop the row from
+ * the screen now called Cover Flow; changing it would drop the row from
  * every config.cfg already out there. */
 static struct menu_table menu_table[] = {
     { "pictureflow", &album_covers_item },
@@ -1479,7 +1489,6 @@ static struct menu_table menu_table[] = {
 #endif
     { "files", &file_browser },
     { "wps", &wps_item },
-    { "reading", &continue_reading },
     { "random", &random_album_item },
     { "search", &db_search_item },
     { "docs", &documents_item },
@@ -1488,10 +1497,8 @@ static struct menu_table menu_table[] = {
     { "currentplaylist", &current_playlist },
     { "shortcuts", &shortcut_menu },
     { "settings", &menu_ },
-#ifdef ASTRAPOD_ROCK_COMPAT
-    { "plugins", &plugins_item },
-#endif
     { "system_menu", &system_menu_ },
+    { "sleep", &sleep_item },
     /* Kept last: root_menu_get_options()/root_menu_set_default() trim the
      * *tail* of this array down to however many of these are actually backed
      * by a tagnavi.config row (browser_db_get_main_menu_tag_row_count()), so any
@@ -1530,9 +1537,9 @@ static void root_menu_set_count(unsigned count)
     root_menu_.flags |= MENU_ITEM_COUNT(count);
 }
 
-/* The default order of the main menu: Resume/Now Playing, Music, Album
- * covers, [tagnavi rows, in whatever order they're already in], Playlists,
- * Files, Shortcuts, Settings, System. Applied by root_menu_set_default()
+/* The default order of the main menu: Resume/Now Playing, Music, Cover Flow,
+ * [tagnavi rows, in whatever order they're already in], Playlists,
+ * Files, Shortcuts, Settings, System, Sleep. Applied by root_menu_set_default()
  * only -- a saved order is the user's, and nothing that loads or amends it
  * may re-sort it, or Move in Customize Main Menu is undone on the spot. It is
  * a pass rather than the order of menu_table[] because tagnavi slots must
@@ -1545,7 +1552,7 @@ static void root_menu_set_count(unsigned count)
 static void root_menu_apply_canonical_order(void)
 {
     static const struct menu_item_ex * const before_tagnavi[] = {
-        &wps_item, &continue_reading,
+        &wps_item,
         &db_browser,
 #ifdef HAVE_USB_PODLINK
         &cider_item,
@@ -1557,10 +1564,7 @@ static void root_menu_apply_canonical_order(void)
         &current_playlist, &playlists, &spun_item,
         &file_browser, &documents_item,
         &shortcut_menu,
-#ifdef ASTRAPOD_ROCK_COMPAT
-        &plugins_item,
-#endif
-        &menu_, &system_menu_,
+        &menu_, &system_menu_, &sleep_item,
     };
     struct menu_item_ex *reordered[MAX_MENU_ITEMS];
     unsigned count = MENU_GET_COUNT(root_menu_.flags);
@@ -1686,6 +1690,7 @@ static const struct {
     { &random_album_item, { &db_browser, NULL } },
     { &db_search_item,    { &db_browser, NULL } },
     { &current_playlist,  { &playlists, NULL } },
+    { &sleep_item,        { &system_menu_, &menu_, NULL } },
 };
 
 /* Where in root_menu__[] 'item' is, or 'count' */
@@ -1701,11 +1706,8 @@ static unsigned root_menu_find(const struct menu_item_ex *item, unsigned count)
 /* The rows that go in on where the order does not name them */
 static bool root_menu_new_on(const struct menu_item_ex *item)
 {
-#ifdef ASTRAPOD_ROCK_COMPAT
-    if (item == &plugins_item)
+    if (item == &sleep_item)
         return true;
-#endif
-    (void)item;
     return false;
 }
 

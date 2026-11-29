@@ -1193,9 +1193,9 @@ static const char *row_accessory(const struct gui_synclist *list, int item,
     }
     if (kind == LIST_ROW_TOGGLE)
     {
-        if (equals_lang(value, LANG_SET_BOOL_YES))
+        if (equals_lang(value, LANG_SET_BOOL_YES) || equals_lang(value, LANG_ON))
             return "ö";
-        if (equals_lang(value, LANG_SET_BOOL_NO))
+        if (equals_lang(value, LANG_SET_BOOL_NO) || equals_lang(value, LANG_OFF))
             return "÷";
     }
     if (kind == LIST_ROW_SETTING)
@@ -1386,9 +1386,13 @@ static void paint_row(struct native_list *render, struct ui_rect clip,
         !equals_lang(label, LANG_SHUFFLE_SONGS) &&
         !equals_lang(label, LANG_RANDOM_ALBUM))
         aux = chevron;
-    /* With stock accessories a setting shows its value in words instead. */
-    bool value_text = chevron_selected && value && *value &&
-                      (kind == LIST_ROW_SETTING || kind == LIST_ROW_TOGGLE);
+    /* With stock accessories a setting shows its value in words instead;
+     * otherwise a row Select changes in place does, where no glyph shows
+     * the value. */
+    bool value_text = value && *value &&
+                      (chevron_selected ? (kind == LIST_ROW_SETTING ||
+                                           kind == LIST_ROW_TOGGLE)
+                                        : (kind == LIST_ROW_TOGGLE && !aux));
     if (value_text)
         aux = NULL;
 
@@ -2648,7 +2652,7 @@ static bool marker_damage(const struct native_list *render,
         band.x = shown->marker.x;
         band.width = shown->marker.width;
     }
-    if (ultra && (render->glint_frame >= 0 || !marquee_resting(render)))
+    if ((ultra && render->glint_frame >= 0) || !marquee_resting(render))
     {
         struct ui_rect bar = { g->rows.x, render->cursor_y, g->rows.width,
                                render->cursor_height };
@@ -2744,7 +2748,7 @@ static bool repaint_waiting(struct native_list *render,
         struct ui_rect row = slot_row(render, g, slot);
         if (!render->shown.skipped[slot] || row.height <= 0)
             continue;
-        if (rows + row.height > REPAIR_ROWS)
+        if (rows && rows + row.height > REPAIR_ROWS)
             return true;
         render->page.damage = row;
         ui_page_paint(&render->page);
@@ -3542,6 +3546,12 @@ int list_render_timeout(const struct gui_synclist *list, int timeout)
 {
     int delay = motion_deadline(list, true);
     if (delay != TIMEOUT_BLOCK && (timeout == TIMEOUT_BLOCK || timeout > delay))
+    {
+        /* An overdue repaint can consume another frame before returning.
+         * Give the glyph worker and other threads a turn between paints. */
+        if (delay == TIMEOUT_NOBLOCK)
+            yield();
         return delay;
+    }
     return timeout;
 }

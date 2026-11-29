@@ -32,6 +32,7 @@ void ui_theme_current_font_path(enum ui_font_role role, char *path,
                                 size_t size);
 void ui_theme_apply_settings(void);
 bool ui_theme_set(const char *name, bool fallback);
+bool ui_theme_is_builtin(enum ui_theme_builtin_id id);
 int ui_theme_choose(void);
 
 #endif

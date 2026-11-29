@@ -1087,7 +1087,9 @@ static void label_update(enum wps_view id, struct wps_label *label, const char *
         ui_page_invalidate(&wps->page, view_bounds(id));
     }
     struct ui_rect bounds = view_bounds(id);
-    if (global_settings.scrolling_enabled && label->scroll && label->width > bounds.width)
+    bool pause_hold = !wps->classic && current_playmode() == STATUS_PAUSE;
+    if (!pause_hold && global_settings.scrolling_enabled &&
+        label->scroll && label->width > bounds.width)
     {
         unsigned frame = ui_clock_frame(now - label->scroll_started);
         unsigned distance = (unsigned)label->width + SCROLL_GAP;
@@ -1099,10 +1101,15 @@ static void label_update(enum wps_view id, struct wps_label *label, const char *
             ui_page_invalidate(&wps->page, bounds);
         }
     }
-    else if (label->offset)
+    else
     {
-        label->offset = 0;
-        ui_page_invalidate(&wps->page, bounds);
+        if (pause_hold)
+            label->scroll_started = now;
+        if (label->offset)
+        {
+            label->offset = 0;
+            ui_page_invalidate(&wps->page, bounds);
+        }
     }
 }
 

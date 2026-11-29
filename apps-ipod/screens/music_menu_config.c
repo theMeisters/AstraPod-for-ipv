@@ -52,12 +52,7 @@ static const char *row_get_name(int selected_item, void *data,
         return buffer;
     }
 
-    /* The state reads on the row itself, as the main menu's own screen does:
-     * an icon for "off" leaves a blank cell that looks like a missing icon
-     * rather than like a choice. */
-    snprintf(buffer, buffer_len, "%s: %s",
-             P2STR(rows[selected_item].name),
-             rows[selected_item].shown ? str(LANG_ON) : str(LANG_OFF));
+    strmemccpy(buffer, P2STR(rows[selected_item].name), buffer_len);
 
     return buffer;
 }

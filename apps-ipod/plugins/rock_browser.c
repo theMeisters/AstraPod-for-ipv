@@ -16,13 +16,12 @@ int rock_browser(void *unused)
 {
     (void)unused;
     MENUITEM_STRINGLIST(categories, ID2P(LANG_PLUGINS), NULL,
-                        ID2P(LANG_PLUGIN_APPS), ID2P(LANG_PLUGIN_GAMES),
-                        ID2P(LANG_PLUGIN_DEMOS));
+                        ID2P(LANG_PLUGIN_APPS), ID2P(LANG_PLUGIN_DEMOS));
     static const char *const paths[] = {
-        PLUGIN_APPS_DIR, PLUGIN_GAMES_DIR, PLUGIN_DEMOS_DIR
+        PLUGIN_APPS_DIR, PLUGIN_DEMOS_DIR
     };
     static const int titles[] = {
-        LANG_PLUGIN_APPS, LANG_PLUGIN_GAMES, LANG_PLUGIN_DEMOS
+        LANG_PLUGIN_APPS, LANG_PLUGIN_DEMOS
     };
     int selected = 0;
     for (;;)

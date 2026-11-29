@@ -24,6 +24,15 @@ bool option_screen(const struct settings_list *setting,
 
 void option_select_next_val(const struct settings_list *setting,
                             bool previous, bool apply);
+
+/* A bool, a choice of at most OPTION_IN_PLACE_MAX values, or a number/table of
+ * at most OPTION_NUMBER_IN_PLACE_MAX values steps in place on Select instead
+ * of opening a sub-screen. */
+#define OPTION_IN_PLACE_MAX        4
+#define OPTION_NUMBER_IN_PLACE_MAX 3
+bool option_steps_in_place(const struct settings_list *setting);
+void option_step_in_place(const struct settings_list *setting);
+
 const char *option_get_valuestring(const struct settings_list *setting,
                              char *buffer, int buf_len,
                              intptr_t temp_var);

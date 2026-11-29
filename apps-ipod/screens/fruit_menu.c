@@ -41,12 +41,16 @@
 #include "widgets/yesno.h"
 #include "ui/native_theme.h"
 #include "ui/native_theme_runtime.h"
+#include "metadata/album_palette.h"
+#include "draw/color.h"
 #include "ui/stock_art_ids.h"
 #include "ui/theme_art.h"
 #include "ui/statusbar.h"
 #include "ui/frame.h"
 #include "draw/viewport.h"
 #include "backlight.h"
+#include "power.h"
+#include "powermgmt.h"
 #include "lcd.h"
 #include "system/shutdown.h"
 #include "speech/language.h"
@@ -112,33 +116,31 @@ static int songs(void)
 {
     return root_menu_library_row("track", row_label("Title"));
 }
-static int search(void)       { return run(GO_TO_DB_SEARCH); }
 static int now_playing(void)  { return run(GO_TO_WPS); }
 
-/* Music Quiz is a screen of the main menu's, not a plugin: the list leaves
- * for it, and comes back once it is done */
-static int app_list(enum app_list_kind kind)
-{
-    int ret;
-    while ((ret = app_list_screen(kind)) == GO_TO_MUSIC_QUIZ)
-        if ((ret = run(GO_TO_MUSIC_QUIZ)))
-            return ret;
-    return ret == GO_TO_PREVIOUS || ret == GO_TO_ROOT ? 0 : ret;
-}
-
-static int games(void)        { return app_list(APP_LIST_GAMES); }
 static int files(void)        { return run(GO_TO_FILEBROWSER); }
 static int playback_report(void) { return run(GO_TO_SPUN); }
 
-/* AstraPod's sleep timer menu, the stock Sleep row */
-extern const struct menu_item_ex sleep_timer_menu;
+/* Immediate stock Apple iPod Sleep: pause and power down cleanly without any
+ * submenu. When on external charger, pause playback and turn off backlight. */
+int fruit_sleep_now(void)
+{
+#if CONFIG_CHARGING && !defined(HAVE_POWEROFF_WHILE_CHARGING)
+    if (charger_inserted())
+    {
+        if (audio_status() & AUDIO_STATUS_PLAY)
+            audio_pause();
+        backlight_off();
+        return 0;
+    }
+#endif
+    sys_poweroff();
+    return 0;
+}
+
 static int sleep_timer(void)
 {
-    struct ui_scene scene = {0};
-    ui_scene_open_page(&scene, "sleep-menu-push");
-    int ret = do_menu(&sleep_timer_menu, NULL, NULL, false);
-    ui_scene_close_modal(&scene, ret != MENU_ATTACHED_USB, "sleep-menu-pop");
-    return ret == MENU_ATTACHED_USB ? ret : 0;
+    return fruit_sleep_now();
 }
 
 /* Not static in their files */
@@ -181,7 +183,7 @@ static int bit_of(const struct row_bit *rows, int count,
 enum {
     MUSIC_COVER_FLOW, MUSIC_PLAYLISTS, MUSIC_ARTISTS, MUSIC_ALBUMS,
     MUSIC_COMPILATIONS, MUSIC_SONGS, MUSIC_RADIO, MUSIC_GENRES,
-    MUSIC_COMPOSERS, MUSIC_SEARCH, MUSIC_ROWS
+    MUSIC_COMPOSERS, MUSIC_ROWS
 };
 
 static const struct check_row music_checks[MUSIC_ROWS] = {
@@ -189,7 +191,7 @@ static const struct check_row music_checks[MUSIC_ROWS] = {
     { LANG_ARTISTS, false }, { LANG_ALBUMS, false },
     { LANG_FRUIT_COMPILATIONS, false }, { LANG_FRUIT_SONGS, false },
     { LANG_FRUIT_RADIO, false }, { LANG_FRUIT_GENRES, false },
-    { LANG_FRUIT_COMPOSERS, false }, { LANG_SEARCH, false },
+    { LANG_FRUIT_COMPOSERS, false },
 };
 
 static int music_callback(int action, const struct menu_item_ex *this_item,
@@ -203,7 +205,6 @@ ROW(music_compilations, LANG_FRUIT_COMPILATIONS, empty, music_callback);
 ROW(music_songs, LANG_FRUIT_SONGS, songs, music_callback);
 ROW(music_genres, LANG_FRUIT_GENRES, genres, music_callback);
 ROW(music_composers, LANG_FRUIT_COMPOSERS, composers, music_callback);
-ROW(music_search, LANG_SEARCH, search, music_callback);
 
 /* Radio has no row: stock shows it only with the radio remote attached. */
 static const struct row_bit music_bits[] = {
@@ -211,7 +212,6 @@ static const struct row_bit music_bits[] = {
     { &music_artists, MUSIC_ARTISTS }, { &music_albums, MUSIC_ALBUMS },
     { &music_compilations, MUSIC_COMPILATIONS }, { &music_songs, MUSIC_SONGS },
     { &music_genres, MUSIC_GENRES }, { &music_composers, MUSIC_COMPOSERS },
-    { &music_search, MUSIC_SEARCH },
 };
 
 static int music_callback(int action, const struct menu_item_ex *this_item,
@@ -230,7 +230,6 @@ static int music_callback(int action, const struct menu_item_ex *this_item,
 static const struct menu_item_ex *const music_rows[] = {
     &music_cover_flow, &music_playlists, &music_artists, &music_albums,
     &music_compilations, &music_songs, &music_genres, &music_composers,
-    &music_search,
 };
 
 static int home_callback(int action, const struct menu_item_ex *this_item,
@@ -238,18 +237,8 @@ static int home_callback(int action, const struct menu_item_ex *this_item,
 
 MENU(music_menu_fruit, LANG_MUSIC_BROWSER, home_callback, music_rows);
 
-/** Extras **/
-
-ROW(extras_games_row, LANG_PLUGIN_GAMES, games, NULL);
-
 /* Not static in main_menu.c: AstraPod's System menu */
 extern const struct menu_item_ex info_menu;
-
-static const struct menu_item_ex *const extras_rows[] = {
-    &extras_games_row,
-};
-
-MENU(extras_menu, LANG_FRUIT_EXTRAS, home_callback, extras_rows);
 
 /** Settings **/
 
@@ -341,9 +330,8 @@ static int backlight(void)
 }
 
 /* Draw a crisp stock-iPod-style sun glyph centred at (cx, cy). */
-static void draw_sun_glyph(int cx, int cy, bool bright)
+static void draw_sun_glyph_col(int cx, int cy, bool bright, unsigned col)
 {
-    unsigned col = bright ? LCD_RGBPACK(58, 62, 68) : LCD_RGBPACK(150, 156, 164);
     lcd_set_drawmode(DRMODE_FG);
     lcd_set_foreground(col);
     int r = bright ? 4 : 3;
@@ -379,37 +367,99 @@ static void draw_sun_glyph(int cx, int cy, bool bright)
     }
 }
 
-/* Stock iPod Video 5.5G full-screen horizontal Brightness slider. */
+static unsigned rgb24_to_565(uint32_t rgb)
+{
+    return LCD_RGBPACK((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255);
+}
+
+/* Full-screen horizontal Brightness slider: stock white iPod Video 5.5G style
+ * in Fruit Company, and theme-colored vertical gradient in Scrim. */
 static void paint_stock_brightness(int val, int min_v, int max_v)
 {
     struct viewport vp;
     viewport_set_defaults(&vp, SCREEN_MAIN);
     int top_y = vp.y;
+    int body_h = MAX(1, LCD_HEIGHT - top_y);
+    bool stock = fruit_menu_active();
     struct viewport *prev = lcd_set_viewport(NULL);
     lcd_set_drawmode(DRMODE_SOLID);
-    lcd_set_foreground(LCD_WHITE);
-    lcd_fillrect(0, top_y, LCD_WIDTH, LCD_HEIGHT - top_y);
 
     int bar_w = 216;
     int bar_h = 28;
     int bar_x = (LCD_WIDTH - bar_w) / 2;
-    int bar_y = top_y + (LCD_HEIGHT - top_y - bar_h) / 2;
+    int bar_y = top_y + (body_h - bar_h) / 2;
     int span = MAX(1, max_v - min_v);
     int filled = (val - min_v) * bar_w / span;
     if (filled < 0) filled = 0;
     if (filled > bar_w) filled = bar_w;
-
-    struct ui_rect clip = { bar_x, bar_y, bar_w, bar_h };
-    if (filled > 0)
-        ui_art_tile(STOCK_ART_NOWPLAYING_PROGRESSBAR_ACTIVE_FILL,
-                    bar_x, bar_y, filled, false, clip);
-    if (filled < bar_w)
-        ui_art_tile(STOCK_ART_NOWPLAYING_PROGRESSBAR_ACTIVE_BACKGROUND,
-                    bar_x + filled, bar_y, bar_w - filled, true, clip);
-
     int cy = bar_y + bar_h / 2;
-    draw_sun_glyph(bar_x - 20, cy, false);
-    draw_sun_glyph(bar_x + bar_w + 20, cy, true);
+
+    if (stock)
+    {
+        lcd_set_foreground(LCD_WHITE);
+        lcd_fillrect(0, top_y, LCD_WIDTH, body_h);
+
+        struct ui_rect clip = { bar_x, bar_y, bar_w, bar_h };
+        if (filled > 0)
+            ui_art_tile(STOCK_ART_NOWPLAYING_PROGRESSBAR_ACTIVE_FILL,
+                        bar_x, bar_y, filled, false, clip);
+        if (filled < bar_w)
+            ui_art_tile(STOCK_ART_NOWPLAYING_PROGRESSBAR_ACTIVE_BACKGROUND,
+                        bar_x + filled, bar_y, bar_w - filled, true, clip);
+
+        draw_sun_glyph_col(bar_x - 20, cy, false, LCD_RGBPACK(150, 156, 164));
+        draw_sun_glyph_col(bar_x + bar_w + 20, cy, true, LCD_RGBPACK(58, 62, 68));
+    }
+    else
+    {
+        struct ui_theme theme;
+        struct ui_album_palette palette;
+        ui_theme_snapshot(&theme);
+        album_palette_snapshot(&palette);
+
+        unsigned bg = rgb24_to_565(ui_theme_color(&theme, UI_COLOR_BACKGROUND, &palette));
+        unsigned tint = rgb24_to_565(ui_theme_color(&theme, UI_COLOR_LIST_TINT, &palette));
+        unsigned accent = rgb24_to_565(ui_theme_color(&theme, UI_COLOR_ACCENT, &palette));
+        unsigned fg = rgb24_to_565(ui_theme_color(&theme, UI_COLOR_FOREGROUND, &palette));
+        unsigned muted = rgb24_to_565(ui_theme_color(&theme, UI_COLOR_MUTED, &palette));
+
+        unsigned grad_top = color_blend(tint != bg ? tint : bg, accent, 58);
+        unsigned grad_bot = color_blend(bg, LCD_BLACK, 85);
+        for (int y = 0; y < body_h; y++)
+        {
+            unsigned alpha = (unsigned)(y * 255 / MAX(1, body_h - 1));
+            lcd_set_foreground(color_blend(grad_top, grad_bot, alpha));
+            lcd_hline(0, LCD_WIDTH - 1, top_y + y);
+        }
+
+        /* Scrim themed horizontal bar */
+        int track_h = 18;
+        int track_y = cy - track_h / 2;
+        unsigned border = color_blend(grad_top, fg, 95);
+        unsigned track_top = color_blend(bg, LCD_BLACK, 110);
+        unsigned track_bot = color_blend(bg, fg, 35);
+        lcd_set_foreground(border);
+        lcd_drawrect(bar_x - 1, track_y - 1, bar_w + 2, track_h + 2);
+        for (int row = 0; row < track_h; row++)
+        {
+            unsigned a = (unsigned)(row * 255 / MAX(1, track_h - 1));
+            lcd_set_foreground(color_blend(track_top, track_bot, a));
+            lcd_hline(bar_x, bar_x + bar_w - 1, track_y + row);
+        }
+        if (filled > 0)
+        {
+            unsigned fill_hi = color_blend(accent, LCD_WHITE, 70);
+            unsigned fill_lo = color_blend(accent, bg, 55);
+            for (int row = 0; row < track_h; row++)
+            {
+                unsigned a = (unsigned)(row * 255 / MAX(1, track_h - 1));
+                lcd_set_foreground(color_blend(fill_hi, fill_lo, a));
+                lcd_hline(bar_x, bar_x + filled - 1, track_y + row);
+            }
+        }
+        draw_sun_glyph_col(bar_x - 20, cy, false, muted);
+        draw_sun_glyph_col(bar_x + bar_w + 20, cy, true, fg);
+    }
 
     lcd_set_viewport(prev);
     sb_update(SCREEN_MAIN, true);
@@ -417,7 +467,7 @@ static void paint_stock_brightness(int val, int min_v, int max_v)
     ui_flush_dirty();
 }
 
-static int brightness(void)
+int fruit_brightness_screen(void)
 {
     int val = global_settings.brightness;
     int min_v = MIN_BRIGHTNESS_SETTING;
@@ -497,6 +547,11 @@ static int brightness(void)
     ui_scene_close_modal(&scene, ret != MENU_ATTACHED_USB, "stock-brightness-pop");
     action_set_menu_back(prev_menu_back);
     return ret;
+}
+
+static int brightness(void)
+{
+    return fruit_brightness_screen();
 }
 
 /* Leaving a screen for Home, as AstraPod's Menu does, is back to the row
@@ -772,8 +827,7 @@ bool fruit_menu_step(const struct menu_item_ex *item)
 enum {
     HOME_MUSIC, HOME_COVER_FLOW, HOME_PLAYLISTS, HOME_ARTISTS, HOME_ALBUMS,
     HOME_COMPILATIONS, HOME_SONGS, HOME_RADIO, HOME_GENRES, HOME_COMPOSERS,
-    HOME_SEARCH, HOME_EXTRAS, HOME_GAMES, HOME_SLEEP,
-    HOME_PLAYBACK_REPORT, HOME_ROWS
+    HOME_SLEEP, HOME_PLAYBACK_REPORT, HOME_ROWS
 };
 
 /* Settings > Main Menu, as stock lists it: a row's sub-items indented */
@@ -783,8 +837,6 @@ static const struct check_row home_checks[HOME_ROWS] = {
     { LANG_FRUIT_COMPILATIONS, true }, { LANG_FRUIT_SONGS, true },
     { LANG_FRUIT_RADIO, true }, { LANG_FRUIT_GENRES, true },
     { LANG_FRUIT_COMPOSERS, true },
-    { LANG_SEARCH, true }, { LANG_FRUIT_EXTRAS, false },
-    { LANG_PLUGIN_GAMES, true },
     { LANG_FRUIT_SLEEP, false },
     { LANG_SPUN, false },
 };
@@ -798,8 +850,8 @@ static int main_menu_rows(void)
     return checklist_show(LANG_MAIN_MENU, &list);
 }
 
-/* The main menu's own copies of rows that Music and Extras also
- * have: a row's callback, which hides it, is the item's own. */
+/* The main menu's own copies of rows that Music also has:
+ * a row's callback, which hides it, is the item's own. */
 ROW(home_cover_flow, LANG_COVER_FLOW_TITLE, cover_flow, home_callback);
 ROW(home_playlists, LANG_PLAYLISTS, playlists, home_callback);
 ROW(home_artists, LANG_ARTISTS, artists, home_callback);
@@ -808,8 +860,6 @@ ROW(home_compilations, LANG_FRUIT_COMPILATIONS, empty, home_callback);
 ROW(home_songs, LANG_FRUIT_SONGS, songs, home_callback);
 ROW(home_genres, LANG_FRUIT_GENRES, genres, home_callback);
 ROW(home_composers, LANG_FRUIT_COMPOSERS, composers, home_callback);
-ROW(home_search, LANG_SEARCH, search, home_callback);
-ROW(home_games, LANG_PLUGIN_GAMES, games, home_callback);
 ROW(home_sleep, LANG_FRUIT_SLEEP, sleep_timer, home_callback);
 ROW(home_playback_report, LANG_SPUN, playback_report, home_callback);
 ROW(home_now_playing, LANG_NOW_PLAYING, now_playing, home_callback);
@@ -820,15 +870,12 @@ static const struct row_bit home_bits[] = {
     { &home_albums, HOME_ALBUMS }, { &home_compilations, HOME_COMPILATIONS },
     { &home_songs, HOME_SONGS }, { &home_genres, HOME_GENRES },
     { &home_composers, HOME_COMPOSERS },
-    { &home_search, HOME_SEARCH },
-    { &extras_menu, HOME_EXTRAS }, { &home_games, HOME_GAMES },
     { &home_sleep, HOME_SLEEP },
     { &home_playback_report, HOME_PLAYBACK_REPORT },
 };
 
 /* Hides the main menu's rows Settings > Main Menu turned off, and Now
- * Playing while nothing plays. Music and Extras carry it
- * too, for the main menu that lists them. */
+ * Playing while nothing plays. */
 static int home_callback(int action, const struct menu_item_ex *this_item,
                          struct gui_synclist *this_list)
 {
@@ -843,14 +890,11 @@ static int home_callback(int action, const struct menu_item_ex *this_item,
     return action;
 }
 
-/* The main menu in the order it shows its rows: stock's rows, each
- * followed by the sub-items Settings > Main Menu put beside it, then
- * AstraPod's Playback Report, which starts hidden */
+/* The main menu in the order it shows its rows */
 static const struct menu_item_ex *const home_rows[] = {
     &music_menu_fruit, &home_cover_flow, &home_playlists, &home_artists,
     &home_albums, &home_compilations, &home_songs, &home_genres,
-    &home_composers, &home_search,
-    &extras_menu, &home_games,
+    &home_composers,
     &settings_menu, &home_sleep, &home_playback_report,
     &home_now_playing,
 };
@@ -866,8 +910,7 @@ const struct menu_item_ex *fruit_menu_root(void)
 
 bool fruit_menu_owns(const struct menu_item_ex *menu)
 {
-    return menu == &home_menu || menu == &music_menu_fruit ||
-           menu == &extras_menu;
+    return menu == &home_menu || menu == &music_menu_fruit;
 }
 
 bool fruit_menu_is_stock(const struct menu_item_ex *menu)
@@ -876,50 +919,16 @@ bool fruit_menu_is_stock(const struct menu_item_ex *menu)
            menu == &date_time_menu || menu == &clicker_menu;
 }
 
-/* Beside a stock Extras item, stock's picture of it at stock's place, and
- * the caption under it. Whether `item` is one. */
-static bool extras_pane(const struct menu_item_ex *item)
-{
-    struct menu_pane_content c = {
-        .kind = LIST_PANE_PICTURE, .art = -1, .baseline = 221,
-    };
-    if (item == &extras_menu || item == &extras_games_row || item == &home_games)
-    {
-        int games = app_list_count(APP_LIST_GAMES);
-        c.art = STOCK_ART_EXTRAS_GAMES_PREVIEW;
-        c.x = 170, c.y = 83;
-        snprintf(c.title, sizeof(c.title), str(games == 1 ?
-                 LANG_FRUIT_ONE_GAME : LANG_FRUIT_GAMES_COUNT), games);
-    }
-    else
-        return false;
-    menu_pane_set_picture(&c);
-    return true;
-}
-
 enum list_pane_kind fruit_menu_item_pane(const struct menu_item_ex *menu,
                                          const struct menu_item_ex *item,
                                          int *art)
 {
-    if (extras_pane(item))
-        return LIST_PANE_PICTURE;
-    int bit = bit_of(home_bits, ARRAYLEN(home_bits), item);
-    if (bit < 0)
-        bit = bit_of(music_bits, ARRAYLEN(music_bits), item) >= 0 ?
-              HOME_COVER_FLOW : -1;
-    if (menu == &extras_menu)
-        bit = HOME_GAMES;
-
+    (void)menu;
     *art = STOCK_ART_NO_CONTENT_MUSIC_PREVIEW;
-    if (item == &music_playlists || item == &home_playlists)
-        *art = STOCK_ART_NO_CONTENT_PLAYLIST_PREVIEW;
-    else if (bit >= HOME_MUSIC && bit <= HOME_SEARCH)
-        return LIST_PANE_ART;
-    else if (item == &settings_menu)
+    if (item == &settings_menu)
         return LIST_PANE_DEVICE;
-    else if (item == &home_now_playing)
+    if (item == &home_now_playing)
         return LIST_PANE_PLAYING;
-    else
-        *art = STOCK_ART_EXTRAS_GAMES_PREVIEW;
-    return LIST_PANE_CATEGORY;
+    /* Keep the album cover preview for Music, Playlists, Sleep, etc. */
+    return LIST_PANE_ART;
 }

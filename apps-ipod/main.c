@@ -431,66 +431,16 @@ static void boot_viewport(struct viewport *vp)
 static void boot_paint(int step, int total) INIT_ATTR;
 static void boot_paint(int step, int total)
 {
-    const struct boot_palette *pal = boot_palette();
-    struct screen *screen = &screens[SCREEN_MAIN];
-    struct viewport vp;
-    struct viewport *last_vp;
-
-    lcd_set_background(pal->bg);
-    lcd_set_foreground(pal->fg);
-    lcd_clear_display();
-
-    boot_viewport(&vp);
-    last_vp = screen->set_viewport(&vp);
-    about_draw_boot_logo(screen, &vp, BOOT_BAR_Y - 12);
-
-    if (boot_caption != BOOT_KEEP_CAPTION)
-    {
-        const char *text = str(boot_caption);
-        if (!boot_font_covers(FONT_SYSFIXED, text))
-        {
-            if (boot_caption_font != FONT_SYSFIXED &&
-                boot_font_covers(boot_caption_font, text))
-                vp.font = boot_caption_font;
-            else
-                text = lang_id_to_english(boot_caption);
-        }
-        int tw, th;
-        screen->getstringsize(text, &tw, &th);
-        screen->putsxy((vp.width - tw) / 2, BOOT_CAPTION_Y, text);
-    }
-
-    vp.fg_pattern = pal->accent;
-    progress_bar_draw(screen, BOOT_BAR_X, BOOT_BAR_Y, BOOT_BAR_W, BOOT_BAR_H,
-                      step, total, global_settings.progress_bar_radius);
-
-    screen->set_viewport(last_vp);
-    lcd_update();
+    /* Preserve the hardware Apple boot logo until the main menu paints. */
+    (void)step;
+    (void)total;
 }
 
-/* The bar alone, over what the last full paint left on the LCD, because a
- * repaint four times a second is otherwise a full-screen blit each time. The
- * fill only ever grows, so drawing over the old one needs no clearing.
- *
- * Only valid while that paint is still on screen: anything that puts up a
- * screen of its own -- the tagcache thread's commit prompt -- has to be
- * followed by a full paint before this is used again. */
 static void boot_paint_bar(int step, int total) INIT_ATTR;
 static void boot_paint_bar(int step, int total)
 {
-    struct screen *screen = &screens[SCREEN_MAIN];
-    struct viewport vp;
-    struct viewport *last_vp;
-
-    boot_viewport(&vp);
-    vp.fg_pattern = boot_palette()->accent;
-    last_vp = screen->set_viewport(&vp);
-
-    progress_bar_draw(screen, BOOT_BAR_X, BOOT_BAR_Y, BOOT_BAR_W, BOOT_BAR_H,
-                      step, total, global_settings.progress_bar_radius);
-
-    screen->set_viewport(last_vp);
-    lcd_update_rect(BOOT_BAR_X, BOOT_BAR_Y, BOOT_BAR_W, BOOT_BAR_H);
+    (void)step;
+    (void)total;
 }
 
 static void boot_progress(enum boot_stage stage, int num, int den,

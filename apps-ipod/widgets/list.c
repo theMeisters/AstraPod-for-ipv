@@ -951,7 +951,7 @@ bool list_do_action(int context, int timeout,
      * wait for input still refreshes the panel. */
     if (*action == ACTION_NONE)
     {
-        if (list_render_motion_due(lists))
+        if (!handled && list_render_motion_due(lists))
             draw_due(lists);
         if (!gui_synclist_moving(lists))
             lcd_update();

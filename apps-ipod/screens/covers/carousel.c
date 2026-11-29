@@ -2782,6 +2782,7 @@ static void coverflow_place(uint32_t now)
 static void coverflow_idle(void)
 {
     flow_pace.recover_full_rate = true;
+    flow_pace.recover_sync = true;
     center_slide.slide_index = center_index;
     uint32_t now = USEC_TIMER;
     stock_init(&flow_row, number_of_slides, center_index, now, false);
@@ -9093,7 +9094,10 @@ static int album_covers_loop(unsigned *trace, bool restored_pixels,
                     /* Publish the complete framebuffer once on the final pose. */
                     if (pf_state == pf_idle && !leaving)
                     {
-                        full_flush_owed = true;
+                        /* The 3D renderer tracks changed rows, including at
+                         * rest. Only a flat view or fade needs the full flush. */
+                        if (flat_view() || fade)
+                            full_flush_owed = true;
                         drew_caption |= caption_owed || captioned_index != carousel_caption_index();
                         caption_owed = false;
                         captioned_index = carousel_caption_index();
@@ -9223,9 +9227,13 @@ static int album_covers_loop(unsigned *trace, bool restored_pixels,
             if (caption_flush_owed)
             {
                 int top = caption_flush_top, end = caption_flush_end;
-                /* The stock look sends the caption with the covers, so a
-                 * frame is one transfer in one refresh. */
-                if (stock_look() && dirty_end > dirty_top)
+                /* Synchronous output pays another presentation for a second
+                 * rectangle. Keep art and caption in one transfer. */
+                bool split_caption = false;
+#ifdef HAVE_LCD_VSYNC
+                split_caption = lcd_te_async_enabled();
+#endif
+                if ((stock_look() || !split_caption) && dirty_end > dirty_top)
                 {
                     dirty_top = MIN(dirty_top, top);
                     dirty_end = MAX(dirty_end, end);

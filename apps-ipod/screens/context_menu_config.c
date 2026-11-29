@@ -38,9 +38,7 @@ static const char *row_get_name(int selected_item, void *data,
 {
     (void)data;
 
-    /* The state reads on the row itself, as on the main menu's own screen */
-    snprintf(buffer, buffer_len, "%s: %s", str(edit_rows[selected_item]),
-             row_shown(selected_item) ? str(LANG_ON) : str(LANG_OFF));
+    snprintf(buffer, buffer_len, "%s", str(edit_rows[selected_item]));
     return buffer;
 }
 
