@@ -57,8 +57,6 @@
 #include "screens/system/sound_library.h"
 #include "screens/system/sound_scan.h"
 #include "database/sound_index.h"
-#include "viewers/playback_viewer/pv_index.h"  /* the Playback Report's two */
-#include "viewers/playback_viewer/pv_names.h"  /* caches, cleared together */
 
 
 /** Tagcache menu **/
@@ -162,7 +160,6 @@ static int maint_run(void *param)
 MAINT_ITEM(maint_update_db,      0, LANG_UPDATE_DB);
 MAINT_ITEM(maint_update_index,   1, LANG_UPDATE_INDEX);
 MAINT_ITEM(maint_update_cache,   2, LANG_UPDATE_CACHE);
-MAINT_ITEM(maint_rescan_files,   3, LANG_RESCAN_FILES);
 MAINT_ITEM(maint_rebuild_db,     4, LANG_REBUILD_DB);
 MAINT_ITEM(maint_rebuild_cache,  5, LANG_REBUILD_CACHE);
 
@@ -200,36 +197,11 @@ MENUITEM_FUNCTION(maint_update_sound, 0, ID2P(LANG_UPDATE_SOUND),
 MENUITEM_FUNCTION(maint_rebuild_sound, 0, ID2P(LANG_REBUILD_SOUND),
                   maint_sound_rebuild, maint_sound_callback, Icon_NOICON);
 
-/* Neither a table row nor a background task: this deletes the files the
- * Playback Report caches and leaves the screen to rebuild them the next time
- * it opens, which is where the work is and why the splash promises it rather
- * than reporting it.
- *
- * Both of them, because they only make sense together. The index holds the
- * rows the log added up to, and the moved-folder table says where the files
- * those rows were named from are now, so clearing only one rebuilds the same
- * rows from the same names. */
-static int maint_report_rebuild(void)
-{
-    if (yesno_pop_confirm(ID2P(LANG_REBUILD_REPORT)))
-    {
-        pv_index_discard();
-        pv_names_discard();
-        splash(HZ, ID2P(LANG_REBUILD_REPORT_SPLASH));
-    }
-    return 0;
-}
-
-MENUITEM_FUNCTION(maint_rebuild_report, 0, ID2P(LANG_REBUILD_REPORT),
-                  maint_report_rebuild, NULL, Icon_NOICON);
-
 MAKE_MENU(maintenance_menu, ID2P(LANG_LIBRARY_MAINTENANCE), 0, Icon_NOICON,
             &maint_update_db,
             &maint_update_index,
             &maint_update_cache,
-            &maint_rescan_files,
             &maint_update_sound,
-            &maint_rebuild_report,
             &maint_rebuild_db,
             &maint_rebuild_cache,
             &maint_rebuild_sound);
@@ -434,10 +406,6 @@ MENUITEM_SETTING(keyclick_hardware, &global_settings.keyclick_hardware, NULL);
 MAKE_MENU(keyclick_menu, ID2P(LANG_KEYCLICK), 0, Icon_NOICON,
            &keyclick, &keyclick_hardware);
 
-MENUITEM_SETTING(car_adapter_mode, &global_settings.car_adapter_mode, NULL);
-MENUITEM_SETTING(car_adapter_mode_delay, &global_settings.car_adapter_mode_delay, NULL);
-MAKE_MENU(car_adapter_mode_menu, ID2P(LANG_CAR_ADAPTER_MODE), 0, Icon_NOICON,
-           &car_adapter_mode, &car_adapter_mode_delay);
 MENUITEM_SETTING(iap_enabled, &global_settings.iap_enabled, NULL);
 /* Accessory Protocol off silences every accessory transport, iAP2 included,
  * so the rows that only shape what an accessory is told are hidden while it
@@ -516,8 +484,6 @@ static int remote_track_skip_callback(int action,
 MENUITEM_SETTING(remote_track_skip, &global_settings.remote_track_skip,
                  remote_track_skip_callback);
 #endif
-MENUITEM_SETTING(usb_hid, &global_settings.usb_hid, NULL);
-MENUITEM_SETTING(usb_keypad_mode, &global_settings.usb_keypad_mode, NULL);
 #ifdef HAVE_USB_HOST_AUDIO
 MENUITEM_SETTING(usb_dac_output, &global_settings.usb_dac_output, NULL);
 
@@ -697,8 +663,6 @@ MAKE_MENU(debug_logs_menu, ID2P(LANG_DEBUG_LOG), debug_logs_menu_callback,
 /* What the player does when something is plugged into it. */
 MAKE_MENU(usb_menu, ID2P(LANG_USB), 0, Icon_NOICON,
             &usb_mode,
-            &usb_hid,
-            &usb_keypad_mode,
 #ifdef USB_ENABLE_AUDIO
             &usb_audio,
 #endif
@@ -842,11 +806,11 @@ MAKE_MENU(power_menu, ID2P(LANG_BATTERY_POWER), 0, Icon_System_menu,
             &brightness_item,
             &backlight_timeout_item,
             &poweroff,
-            &storage_status_item,
+            &storage_status_item
 #if BATTERY_CAPACITY_INC > 0
-            &battery_capacity,
+            ,&battery_capacity
 #endif
-            &car_adapter_mode_menu);
+         );
 
 
 /** Autoresume menu **/
@@ -1170,8 +1134,6 @@ MAKE_MENU(language_menu, ID2P(LANG_LANGUAGE_AND_TEXT), 0, Icon_Language,
    from these browsers. */
 MAKE_MENU(library_menu, ID2P(LANG_LIBRARY), 0, Icon_Playlist,
           &art_cache_menu,
-          &lyric_viewer_menu,
-          &spun_menu,
           &maintenance_menu);
 
 /* See the note where usb_menu is defined: this is built last because it

@@ -1581,6 +1581,9 @@ static void thread(void)
 
         if(ev.id != SYS_TIMEOUT) {
             bool usb_pending = false;
+#ifdef HAVE_ADJUSTABLE_CPU_FREQ
+            bool loader_boosted = false;
+#endif
             while (1) {
                 /* Drain the wakeups that piled up while we were loading, and
                  * keep going, rather than abandoning the run to fetch them.
@@ -1596,8 +1599,13 @@ static void thread(void)
                  * art only catches up once the animation stops. */
                 while (!queue_empty(&thread_q)) {
                     queue_wait_w_tmo(&thread_q, &ev, 0);
-                    if (ev.id == EV_EXIT)
+                    if (ev.id == EV_EXIT) {
+#ifdef HAVE_ADJUSTABLE_CPU_FREQ
+                        if (loader_boosted)
+                            cpu_boost(false);
+#endif
                         return;
+                    }
                     if (ev.id == SYS_USB_CONNECTED) {
                         /* Put it back and stop the run: the acknowledgement
                          * belongs in one place, and the outer loop is it. */
@@ -1609,6 +1617,12 @@ static void thread(void)
                 if (usb_pending)
                     break;
 
+#ifdef HAVE_ADJUSTABLE_CPU_FREQ
+                if (!loader_boosted) {
+                    cpu_boost(true);
+                    loader_boosted = true;
+                }
+#endif
                 buf_ctx_lock();
                 if (model->art_version)
                 {
@@ -1637,6 +1651,10 @@ static void thread(void)
                     break;
                 yield();
             }
+#ifdef HAVE_ADJUSTABLE_CPU_FREQ
+            if (loader_boosted)
+                cpu_boost(false);
+#endif
         }
     }
 }
@@ -2304,6 +2322,10 @@ static inline bool load_and_prepare_surface(const int slide_index,
 {
     if ((unsigned)cache_index >= SLIDE_CACHE_SIZE || slide_index < 0)
         return false;
+    const int preload_radius = model->external ? (ALBUM_COVERS_NUM_SLIDES + 4)
+                                               : (SLIDE_CACHE_SIZE / 2);
+    if (abs(slide_index - center_index) > preload_radius)
+        return false;
     unsigned int generation = slide_cache_generation;
     unsigned int version = 0;
     unsigned int hash = model->read_art ? 0 : model->art_key(slide_index);
@@ -2344,7 +2366,7 @@ static inline bool load_and_prepare_surface(const int slide_index,
 
     buf_ctx_lock();
     bool current = generation == slide_cache_generation &&
-                   abs(slide_index - center_index) <= ALBUM_COVERS_NUM_SLIDES + 4;
+                   abs(slide_index - center_index) <= preload_radius;
     int hid = empty_slide_hid;
     char *block = NULL;
     if (current && allocation)
@@ -9914,15 +9936,16 @@ static int carousel_body(const struct carousel_model *m, const char *selected_fi
         wps_handover.returning = false;
     }
     bool loader = create_pf_thread();
-    if (loader && pf_entry_prepared && !model->external && !panel.live &&
-        pf_motion_scale && lcd_active())
+    if (loader && !model->external && !panel.live && lcd_active() &&
+        !restored_covers_ready())
     {
-        /* Keep the source page on the panel while the decoder fills the
-         * visible window. Missing art resolves to the normal placeholder. */
+        /* Let the boosted loader fill the visible window before frame 1 so
+         * cold entry shows real covers immediately without placeholder pop-in
+         * or redundant intermediate redraws. Warm resume skips this in 0 ms. */
         font_prefetch_begin();
         prefetch_caption(center_index);
         font_prefetch_end();
-        long until = current_tick + HZ / 5;
+        long until = current_tick + HZ / 4;
         while (lcd_active() && TIME_BEFORE(current_tick, until) &&
                (!restored_covers_ready() || font_prefetch_busy()))
             sleep(1);

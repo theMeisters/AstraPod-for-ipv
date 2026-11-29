@@ -1005,7 +1005,10 @@ void settings_apply(bool read_disk)
     global_settings.settings_mode = SETTINGS_MODE_EVERYTHING;
     global_settings.segregate_audiobooks = false;
     global_settings.segregate_podcasts = false;
-    if ((unsigned)global_settings.fruit_main_menu & ~0x1fffu)
+    global_settings.playback_log = 0;
+    global_settings.car_adapter_mode = false;
+    global_settings.usb_hid = false;
+    if ((unsigned)global_settings.fruit_main_menu & ~0x0fffu)
     {
         unsigned old = (unsigned)global_settings.fruit_main_menu;
         unsigned migrated = old & 0x03ffu; /* bits 0..9: Music..Composers */
@@ -1013,13 +1016,17 @@ void settings_apply(bool read_disk)
         {
             /* Migrate 30-bit upstream mask */
             if (old & (1u << 28)) migrated |= 1u << 10; /* Sleep */
-            if (old & (1u << 29)) migrated |= 1u << 11; /* Playback Report */
+        }
+        else if (old & ~0x1fffu)
+        {
+            /* Migrate previous 15-bit mask */
+            if (old & (1u << 13)) migrated |= 1u << 10; /* Sleep */
         }
         else
         {
-            /* Migrate previous 15-bit mask (removed Search=10, Extras=11, Games=12) */
-            if (old & (1u << 13)) migrated |= 1u << 10; /* Sleep */
-            if (old & (1u << 14)) migrated |= 1u << 11; /* Playback Report */
+            /* Migrate 13-bit mask (removed Playback Report=11, Shuffle Albums 12->11) */
+            if (old & (1u << 10)) migrated |= 1u << 10; /* Sleep */
+            if (old & (1u << 12)) migrated |= 1u << 11; /* Shuffle Albums */
         }
         if (!(migrated & 1u))
             migrated |= 1u; /* ensure Music stays visible */
@@ -1198,10 +1205,8 @@ void settings_apply(bool read_disk)
 
 
     usb_set_mode(global_settings.usb_mode);
-    /* usb.c starts with HID on, and nothing else tells it otherwise until the
-     * setting is changed -- while on, HID takes the endpoint a 5G's sound
-     * card needs in mass-storage mode. */
-    usb_set_hid(global_settings.usb_hid);
+    /* Keep USB HID permanently disabled (HID mode removed). */
+    usb_set_hid(false);
     iap_enable(global_settings.iap_enabled);
 #ifdef USB_ENABLE_IAP
     usb_set_iap(global_settings.iap_enabled);

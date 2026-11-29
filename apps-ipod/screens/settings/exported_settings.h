@@ -24,8 +24,6 @@ extern const struct menu_item_ex
         , carousel_appearance_menu  /* album_covers_settings.c -- under
                                        Appearance */
         , text_viewer_menu          /* text_viewer_settings.c */
-        , lyric_viewer_menu         /* lyric_viewer_settings.c */
-        , spun_menu                 /* spun_settings.c */
         , wps_settings              /* general_settings.c -- shown under
                                        Playback, defined beside the browser and
                                        hotkey settings it shares a screen
@@ -53,8 +51,7 @@ extern const struct menu_item_ex
                                        item so there is only one callback */
         , codepage_setting          /* display_settings.c -- under System >
                                        Language & Text */
-        , autoresume_menu           /* general_settings.c -- under Playback */
-        , car_adapter_mode_menu;    /* general_settings.c -- under Battery */
+        , autoresume_menu;          /* general_settings.c -- under Playback */
 
 struct browse_folder_info {
     const char* dir;

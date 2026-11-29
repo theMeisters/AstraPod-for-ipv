@@ -213,7 +213,6 @@ int main(void)
     }
 #endif
 
-    allocate_playback_log();
 #if defined(USB_ENABLE_IAP) || defined(IPOD_ACCESSORY_PROTOCOL)
     iap_player_name_load();
 #endif
@@ -945,7 +944,6 @@ static void init(void)
     /* runtime database has to be initialized after audio_init() */
     cpu_boost(false);
 
-    car_adapter_mode_init();
     announce_init();
     output_pause_init();
     iap_setup(global_settings.serial_bitrate);

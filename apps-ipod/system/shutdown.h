@@ -17,7 +17,6 @@
 long default_event_handler_ex(long event, void (*callback)(void *), void *parameter);
 long default_event_handler(long event);
 bool list_stop_handler(void);
-void car_adapter_mode_init(void) INIT_ATTR;
 
 #ifdef BOOTFILE
 void check_bootfile(bool do_rolo);

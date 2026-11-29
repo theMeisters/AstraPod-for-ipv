@@ -77,7 +77,6 @@
 #include "speech/language.h"
 #include "files/filetypes.h"
 #include "viewers/text_viewer/text_viewer.h"
-#include "viewers/playback_viewer/pv_row.h"
 #include "disk.h"
 #include "sound.h"
 #include "screens/fruit_menu.h"
@@ -1075,17 +1074,6 @@ static int books_scrn(void* param)
     return ebook_shelf_run();
 }
 
-/* Spun.
- *
- * It has to be a root-menu screen to work at all now that a card can be
- * played: GO_TO_WPS is zero, and a menu action signals "I am finished" by
- * returning non-zero, so nothing below the root menu can ask for the WPS. */
-static int playback_viewer_scrn(void* param)
-{
-    (void)param;
-    return pv_row_screen();
-}
-
 static int listen_stats_scrn(void* param)
 {
     (void)param;
@@ -1288,7 +1276,7 @@ static const struct root_items items[] = {
     [GO_TO_BOOKS] = { books_scrn, NULL, &text_viewer_menu },
     [GO_TO_PODCASTS] = { browser, (void*)GO_TO_PODCASTS, &tagcache_menu },
     [GO_TO_LIBRARY_ROW] = { browser, (void*)GO_TO_LIBRARY_ROW, &tagcache_menu },
-    [GO_TO_SPUN] = { playback_viewer_scrn, NULL, NULL },
+    [GO_TO_SPUN] = { NULL, NULL, NULL },
     [GO_TO_MUSIC_QUIZ] = { music_quiz_scrn, NULL, &tagcache_menu },
     [GO_TO_LISTEN_STATS] = { listen_stats_scrn, NULL, &tagcache_menu },
     [GO_TO_ALBUM_COVERS_TRACKS] = { cover_tracks_scrn, (void*)GO_TO_ALBUM_COVERS_TRACKS, &tagcache_menu },
@@ -1356,8 +1344,6 @@ MENUITEM_RETURNVALUE(videos_item, ID2P(LANG_VIDEOS), GO_TO_VIDEOS,
 #endif
 MENUITEM_RETURNVALUE(books_item, ID2P(LANG_EBOOKS), GO_TO_BOOKS,
                         NULL, Icon_Font);
-MENUITEM_RETURNVALUE(spun_item, ID2P(LANG_SPUN), GO_TO_SPUN,
-                        NULL, Icon_Audio);
 MENUITEM_RETURNVALUE(podcasts_item, ID2P(LANG_PODCASTS), GO_TO_PODCASTS,
                         NULL, Icon_Audio);
 MENUITEM_RETURNVALUE(quiz_item, ID2P(LANG_QUIZ), GO_TO_MUSIC_QUIZ,
@@ -1480,7 +1466,6 @@ static struct menu_table menu_table[] = {
     { "files", &file_browser },
     { "wps", &wps_item },
     { "random", &random_album_item },
-    { "spun", &spun_item },
     { "playlists", &playlists },
     { "settings", &menu_ },
     { "system_menu", &system_menu_ },
@@ -1524,8 +1509,8 @@ static void root_menu_set_count(unsigned count)
 }
 
 /* The default order of the main menu: Resume/Now Playing (#1), Cover Flow (#2),
- * Playlists (#3), [tagnavi music rows], Shuffle Albums, Playback Report, Files,
- * Settings, System, Sleep (last). */
+ * Playlists (#3), [tagnavi music rows], Files, System, Shuffle Albums,
+ * Settings, Sleep (last). */
 static void root_menu_apply_canonical_order(void)
 {
     static const struct menu_item_ex * const before_tagnavi[] = {
@@ -1537,7 +1522,6 @@ static void root_menu_apply_canonical_order(void)
 #endif
     };
     static const struct menu_item_ex * const after_tagnavi[] = {
-        &spun_item,
         &file_browser,
         &system_menu_,
         &random_album_item,

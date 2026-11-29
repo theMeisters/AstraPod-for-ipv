@@ -113,7 +113,6 @@ static int songs(void)
 static int now_playing(void)  { return run(GO_TO_WPS); }
 
 static int files(void)        { return run(GO_TO_FILEBROWSER); }
-static int playback_report(void) { return run(GO_TO_SPUN); }
 
 /* Immediate stock Apple iPod Sleep: pause and power down cleanly without any
  * submenu. When on external charger, pause playback and turn off backlight. */
@@ -943,7 +942,7 @@ static int shuffle_albums(void) { return run(GO_TO_RANDOM_ALBUM); }
 enum {
     HOME_MUSIC, HOME_COVER_FLOW, HOME_PLAYLISTS, HOME_ARTISTS, HOME_ALBUMS,
     HOME_COMPILATIONS, HOME_SONGS, HOME_RADIO, HOME_GENRES, HOME_COMPOSERS,
-    HOME_SLEEP, HOME_PLAYBACK_REPORT, HOME_SHUFFLE_ALBUMS, HOME_ROWS
+    HOME_SLEEP, HOME_SHUFFLE_ALBUMS, HOME_ROWS
 };
 
 /* Settings > Main Menu, as stock lists it: a row's sub-items indented */
@@ -954,7 +953,6 @@ static const struct check_row home_checks[HOME_ROWS] = {
     { LANG_FRUIT_RADIO, true }, { LANG_FRUIT_GENRES, true },
     { LANG_FRUIT_COMPOSERS, true },
     { LANG_FRUIT_SLEEP, false },
-    { LANG_SPUN, false },
     { LANG_RANDOM_ALBUM, false },
 };
 
@@ -978,7 +976,6 @@ ROW(home_songs, LANG_FRUIT_SONGS, songs, home_callback);
 ROW(home_genres, LANG_FRUIT_GENRES, genres, home_callback);
 ROW(home_composers, LANG_FRUIT_COMPOSERS, composers, home_callback);
 ROW(home_sleep, LANG_FRUIT_SLEEP, sleep_timer, home_callback);
-ROW(home_playback_report, LANG_SPUN, playback_report, home_callback);
 MENUITEM_FUNCTION(home_shuffle_albums, 0, (unsigned char *)"Shuffle Albums",
                   shuffle_albums, home_callback, Icon_NOICON);
 ROW(home_now_playing, LANG_NOW_PLAYING, now_playing, home_callback);
@@ -990,7 +987,6 @@ static const struct row_bit home_bits[] = {
     { &home_songs, HOME_SONGS }, { &home_genres, HOME_GENRES },
     { &home_composers, HOME_COMPOSERS },
     { &home_sleep, HOME_SLEEP },
-    { &home_playback_report, HOME_PLAYBACK_REPORT },
     { &home_shuffle_albums, HOME_SHUFFLE_ALBUMS },
 };
 
@@ -1015,7 +1011,7 @@ static const struct menu_item_ex *const home_rows[] = {
     &home_now_playing, &home_cover_flow,
     &music_menu_fruit, &home_playlists, &home_artists,
     &home_albums, &home_compilations, &home_songs, &home_genres,
-    &home_composers, &home_playback_report,
+    &home_composers,
     &home_shuffle_albums, &settings_menu, &home_sleep,
 };
 

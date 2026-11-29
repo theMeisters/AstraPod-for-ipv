@@ -17,8 +17,16 @@ void reflection_build(fb_data *out, const fb_data *cover, int size,
                       int stride, fb_data bg)
 {
     int rows = reflection_rows(size);
+    if (rows <= 0)
+        return;
+    unsigned char weight[128];
+    int n = rows < (int)sizeof(weight) ? rows : (int)sizeof(weight);
+    for (int y = 0; y < n; y++)
+        weight[y] = (unsigned char)(32 - fade[y * 64 / rows]);
     for (int x = 0; x < size; x++, cover += stride)
-        for (int y = 0; y < rows; y++)
-            *out++ = stock_color_mix(cover[size - 1 - y], bg,
-                                     32 - fade[y * 64 / rows]);
+    {
+        const fb_data *src = cover + size - 1;
+        for (int y = 0; y < n; y++)
+            *out++ = stock_color_mix(src[-y], bg, weight[y]);
+    }
 }
