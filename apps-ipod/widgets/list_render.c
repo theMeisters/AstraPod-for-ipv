@@ -1294,6 +1294,51 @@ static void marker(struct native_list *render, struct ui_rect clip, struct ui_re
     lcd_set_viewport(prior);
 }
 
+/* Compact pill toggle switch proportioned to match the left-side text font. */
+static void draw_toggle_pill(struct ui_rect clip, struct ui_rect cell,
+                             bool on, unsigned int accent,
+                             unsigned int muted, unsigned int bg)
+{
+    static bool masks_ready;
+    static unsigned char pill_mask[12 * 12];
+    static unsigned char knob_on_mask[8 * 8];
+    static unsigned char knob_off_mask[6 * 6];
+    if (!masks_ready)
+    {
+        round_rect_build_mask(pill_mask, 6, LCD_BLEND_OPAQUE);
+        round_rect_build_mask(knob_on_mask, 4, LCD_BLEND_OPAQUE);
+        round_rect_build_mask(knob_off_mask, 3, LCD_BLEND_OPAQUE);
+        masks_ready = true;
+    }
+
+    const int w = 22;
+    const int h = 12;
+    int px = cell.x + (cell.width - w) / 2;
+    int py = cell.y + (cell.height - h) / 2;
+    struct ui_rect box = { px, py, w, h };
+    struct viewport vp;
+    if (!set_clip(&vp, clip, box, FONT_UI, on ? accent : muted))
+        return;
+    struct viewport *prior = lcd_set_viewport(&vp);
+    int rx = px - vp.x;
+    int ry = py - vp.y;
+    if (on)
+    {
+        fill_round_rect_aa(&screens[SCREEN_MAIN], rx, ry, w, h, 6,
+                           pill_mask, LCD_BLEND_OPAQUE);
+        lcd_set_foreground(bg);
+        fill_round_rect_aa(&screens[SCREEN_MAIN], rx + w - 10, ry + 2, 8, 8, 4,
+                           knob_on_mask, LCD_BLEND_OPAQUE);
+    }
+    else
+    {
+        draw_round_rect(&screens[SCREEN_MAIN], rx, ry, w, h, 6, 1);
+        fill_round_rect_aa(&screens[SCREEN_MAIN], rx + 3, ry + 3, 6, 6, 3,
+                           knob_off_mask, LCD_BLEND_OPAQUE);
+    }
+    lcd_set_viewport(prior);
+}
+
 static void draw_owner_row(struct gui_synclist *list, struct ui_rect clip,
                            struct ui_rect row, int item, enum themable_icons icon,
                            bool selected, int font, unsigned int fg, unsigned int bg,
@@ -1361,7 +1406,7 @@ static void paint_row(struct native_list *render, struct ui_rect clip,
     int margin = m[UI_METRIC_LIST_ICON_MARGIN];
     int text_x = m[UI_METRIC_LIST_TEXT_PADDING];
     bool icon_column = list->show_icons && (files || main_settings || activity == ACTIVITY_SYSTEMSCREEN ||
-        library_menu || books_menu || agents || activity == ACTIVITY_MAINMENU || menu_config ||
+        library_menu || books_menu || agents || activity == ACTIVITY_MAINMENU ||
         (database && (kind == LIST_ROW_CUSTOM || kind == LIST_ROW_CUSTOM_MENU ||
          equals_lang(list->title, LANG_CUSTOM_MENU))));
     if (!icon_column && list->show_icons && database && kind == LIST_ROW_COMMAND)
@@ -1396,13 +1441,15 @@ static void paint_row(struct native_list *render, struct ui_rect clip,
     if (render->theme.style[UI_STYLE_LIST_ICONS] == UI_LIST_ICONS_OFF &&
         !agents)
         icon_column = false;
+    if (checkbox_glyph)
+        icon_column = false;
 
     if (marker_only)
     {
         if (art)
             text_x += MIN(m[UI_METRIC_LIST_ART_SIZE], row.height) +
                       m[UI_METRIC_LIST_AUX_PADDING] + 1;
-        else if (icon_column || marked >= 0 || checkbox_glyph)
+        else if (icon_column || marked >= 0)
             text_x += icon_size + m[UI_METRIC_LIST_ICON_GAP];
         int x = text_x - m[UI_METRIC_LIST_TEXT_PADDING] + margin;
         struct ui_rect rect = row_cell(row, x, 0,
@@ -1429,14 +1476,16 @@ static void paint_row(struct native_list *render, struct ui_rect clip,
                                                       sizeof(render->scratch.row.home)) : label;
     bool chevron_selected =
         render->theme.style[UI_STYLE_ACCESSORY] == UI_ACCESSORY_SELECTED;
-    const char *aux = menu_config ||
+    const char *aux = checkbox_glyph ? own_glyph :
+                      menu_config ||
                       (activity == ACTIVITY_MAINMENU && !chevron_selected) ? NULL :
                       row_accessory(list, item, kind, label, value);
     /* Home's rows open screens, except the ones that start playback. */
     if (activity == ACTIVITY_MAINMENU && chevron_selected && !aux &&
         !equals_lang(label, LANG_RESUME_PLAYBACK) &&
         !equals_lang(label, LANG_SHUFFLE_SONGS) &&
-        !equals_lang(label, LANG_RANDOM_ALBUM))
+        !equals_lang(label, LANG_RANDOM_ALBUM) &&
+        strcmp(label, "Shuffle Albums") != 0)
         aux = chevron;
     /* With stock accessories a setting shows its value in words instead;
      * otherwise rows in row_shows_value_text() or in-place toggles without
@@ -1512,7 +1561,7 @@ static void paint_row(struct native_list *render, struct ui_rect clip,
                       false, 0, false);
         text_x += cover_size + m[UI_METRIC_LIST_AUX_PADDING] + 1;
     }
-    else if (icon_column || marked >= 0 || checkbox_glyph)
+    else if (icon_column || marked >= 0)
     {
         text_x += icon_size + m[UI_METRIC_LIST_ICON_GAP];
         if (render->icon_font >= 0)
@@ -1530,10 +1579,7 @@ static void paint_row(struct native_list *render, struct ui_rect clip,
                 const char *at = strchr(agent_icons, value[1]);
                 glyph = at ? glyphs[at - agent_icons] : NULL;
             }
-            unsigned int icon_fg = checkbox_glyph ?
-                (checkbox_checked ? render->colors[UI_COLOR_ACCENT]
-                                  : render->colors[UI_COLOR_MUTED]) : fg;
-            draw_text(render, clip, icon_cell, render->icon_font, icon_fg,
+            draw_text(render, clip, icon_cell, render->icon_font, fg,
                       glyph, false, 0, false);
         }
     }
@@ -1616,12 +1662,23 @@ static void paint_row(struct native_list *render, struct ui_rect clip,
                        intersection(clip, cell));
         aux = NULL;
     }
-    if (render->icon_font >= 0 && aux)
+    if (aux)
     {
-        unsigned int aux_fg = !strcmp(aux, "ö") ?
-            render->colors[UI_COLOR_ACCENT] : fg;
-        draw_text(render, clip, row_cell(row, arrow, icon_y, icon_size, icon_size, rtl),
-                  render->icon_font, aux_fg, aux, false, 0, false);
+        struct ui_rect aux_cell = row_cell(row, arrow, icon_y, icon_size, icon_size, rtl);
+        if (!strcmp(aux, "ö") || !strcmp(aux, "÷"))
+        {
+            draw_toggle_pill(clip, aux_cell, !strcmp(aux, "ö"),
+                             render->colors[UI_COLOR_ACCENT],
+                             render->colors[UI_COLOR_MUTED], bg);
+        }
+        else if (render->icon_font >= 0)
+        {
+            unsigned int aux_fg = checkbox_glyph ?
+                (checkbox_checked ? render->colors[UI_COLOR_ACCENT]
+                                  : render->colors[UI_COLOR_MUTED]) : fg;
+            draw_text(render, clip, aux_cell,
+                      render->icon_font, aux_fg, aux, false, 0, false);
+        }
     }
 }
 

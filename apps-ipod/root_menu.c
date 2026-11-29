@@ -1537,10 +1537,12 @@ static void root_menu_apply_canonical_order(void)
 #endif
     };
     static const struct menu_item_ex * const after_tagnavi[] = {
-        &random_album_item,
         &spun_item,
         &file_browser,
-        &menu_, &system_menu_, &sleep_item,
+        &system_menu_,
+        &random_album_item,
+        &menu_,
+        &sleep_item,
     };
     struct menu_item_ex *reordered[MAX_MENU_ITEMS];
     unsigned count = MENU_GET_COUNT(root_menu_.flags);
@@ -1742,12 +1744,15 @@ static void root_menu_enforce_order(void)
     static const struct menu_item_ex *const top_items[] = {
         &wps_item,
         &album_covers_item,
-        &playlists,
+    };
+    static const struct menu_item_ex *const bottom_items[] = {
+        &random_album_item,
+        &menu_,
+        &sleep_item,
     };
     unsigned count = MENU_GET_COUNT(root_menu_.flags);
     struct menu_item_ex *ordered[MAX_MENU_ITEMS];
     unsigned out = 0;
-    bool has_sleep = false;
 
     for (unsigned k = 0; k < ARRAYLEN(top_items); k++)
     {
@@ -1764,21 +1769,29 @@ static void root_menu_enforce_order(void)
     for (unsigned i = 0; i < count; i++)
     {
         struct menu_item_ex *item = root_menu__[i];
-        if (item == &sleep_item)
-        {
-            has_sleep = true;
-            continue;
-        }
-        bool is_top = false;
-        for (unsigned k = 0; k < ARRAYLEN(top_items); k++)
-            if (item == top_items[k])
-                is_top = true;
-        if (!is_top)
+        bool pinned = false;
+        for (unsigned k = 0; !pinned && k < ARRAYLEN(top_items); k++)
+            pinned = (item == top_items[k]);
+        for (unsigned k = 0; !pinned && k < ARRAYLEN(bottom_items); k++)
+            pinned = (item == bottom_items[k]);
+        if (!pinned)
             ordered[out++] = item;
     }
 
-    if (has_sleep)
-        ordered[out++] = (struct menu_item_ex *)&sleep_item;
+    bool has_sleep = false;
+    for (unsigned k = 0; k < ARRAYLEN(bottom_items); k++)
+    {
+        for (unsigned i = 0; i < count; i++)
+        {
+            if (root_menu__[i] == bottom_items[k])
+            {
+                if (bottom_items[k] == &sleep_item)
+                    has_sleep = true;
+                ordered[out++] = root_menu__[i];
+                break;
+            }
+        }
+    }
 
     memcpy(root_menu__, ordered, out * sizeof(root_menu__[0]));
     if (out != count)
@@ -2316,8 +2329,6 @@ void root_menu_set_default(void* setting, void* defaultval)
     {
         if ((int)i >= tagnavi_start
             && !browser_db_get_main_menu_row((int)i - tagnavi_start, NULL))
-            continue;
-        if (menu_table[i].item == &random_album_item)
             continue;
         root_menu__[out++] = (struct menu_item_ex *)menu_table[i].item;
     }

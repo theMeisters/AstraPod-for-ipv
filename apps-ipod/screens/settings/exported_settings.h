@@ -45,9 +45,7 @@ extern const struct menu_item_ex
         , system_menu               /* general_settings.c */
         , appearance_menu           /* theme_settings.c   */
         , theme_menu                /* theme_settings.c   */
-        , viewers_menu              /* general_settings.c -- listed under both
-                                       Appearance and Library */
-        , peak_meter_menu           /* display_settings.c -- under Appearance */
+        , peak_meter_menu           /* display_settings.c -- under Recording */
         , backlight_menu            /* display_settings.c -- under Battery &
                                        Power */
         , brightness_item           /* display_settings.c -- listed under both

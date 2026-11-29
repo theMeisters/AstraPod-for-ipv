@@ -724,9 +724,11 @@ static const char *checklist_name(int item, void *data, char *buf, size_t len)
     struct checklist *list = data;
     if (item >= list->count)
         return str(LANG_FRUIT_RESET_MENU);
+    const char *label = list->rows[item].lang == LANG_RANDOM_ALBUM
+        ? "Shuffle Albums" : (const char *)str(list->rows[item].lang);
     if (!list->rows[item].indent)
-        return str(list->rows[item].lang);
-    snprintf(buf, len, "  %s", str(list->rows[item].lang));
+        return label;
+    snprintf(buf, len, "  %s", label);
     return buf;
 }
 
@@ -977,7 +979,8 @@ ROW(home_genres, LANG_FRUIT_GENRES, genres, home_callback);
 ROW(home_composers, LANG_FRUIT_COMPOSERS, composers, home_callback);
 ROW(home_sleep, LANG_FRUIT_SLEEP, sleep_timer, home_callback);
 ROW(home_playback_report, LANG_SPUN, playback_report, home_callback);
-ROW(home_shuffle_albums, LANG_RANDOM_ALBUM, shuffle_albums, home_callback);
+MENUITEM_FUNCTION(home_shuffle_albums, 0, (unsigned char *)"Shuffle Albums",
+                  shuffle_albums, home_callback, Icon_NOICON);
 ROW(home_now_playing, LANG_NOW_PLAYING, now_playing, home_callback);
 
 static const struct row_bit home_bits[] = {
@@ -1009,11 +1012,11 @@ static int home_callback(int action, const struct menu_item_ex *this_item,
 
 /* The main menu in the order it shows its rows */
 static const struct menu_item_ex *const home_rows[] = {
-    &music_menu_fruit, &home_cover_flow, &home_playlists, &home_artists,
+    &home_now_playing, &home_cover_flow,
+    &music_menu_fruit, &home_playlists, &home_artists,
     &home_albums, &home_compilations, &home_songs, &home_genres,
-    &home_composers,
-    &settings_menu, &home_playback_report, &home_shuffle_albums,
-    &home_now_playing, &home_sleep,
+    &home_composers, &home_playback_report,
+    &home_shuffle_albums, &settings_menu, &home_sleep,
 };
 
 MENU(home_menu, LANG_ROCKBOX_TITLE, NULL, home_rows);

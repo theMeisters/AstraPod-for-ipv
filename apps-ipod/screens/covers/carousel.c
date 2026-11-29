@@ -663,7 +663,8 @@ static unsigned pf_motion_scale = UI_THEME_MOTION_ONE;
 
 static unsigned motion_frames(unsigned frames)
 {
-    return MAX(1u, (frames * pf_motion_scale + UI_THEME_MOTION_ONE / 2) /
+    unsigned scale = pf_motion_scale ? pf_motion_scale : UI_THEME_MOTION_ONE;
+    return MAX(1u, (frames * scale + UI_THEME_MOTION_ONE / 2) /
                     UI_THEME_MOTION_ONE);
 }
 /* Flat's flip speed is a step per this many authored frames, see
@@ -3475,11 +3476,6 @@ void carousel_reload(int (*compare)(const void *, const void *))
  */
 static void start_animation(void)
 {
-    if (!pf_motion_scale)
-    {
-        set_current_slide(target);
-        return;
-    }
     step = (target < center_slide.slide_index) ? -1 : 1;
     pf_state = pf_scrolling;
     anim_clock = ui_clock_start();

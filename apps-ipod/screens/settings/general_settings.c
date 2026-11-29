@@ -1153,10 +1153,6 @@ MAKE_MENU(music_menu, ID2P(LANG_MUSIC_BROWSER), 0, Icon_NOICON,
 /* Reached from the root menu, and gathered into System below. */
 extern const struct menu_item_ex timedate_item, manage_settings;
 
-/* One family, not two: the lyrics viewer and Playback Report. */
-MAKE_MENU(viewers_menu, ID2P(LANG_VIEWERS), 0, Icon_NOICON,
-          &lyric_viewer_menu, &spun_menu);
-
 static struct browse_folder_info langs = { LANG_DIR, SHOW_LNG };
 
 MENUITEM_FUNCTION_W_PARAM(browse_langs, 0, ID2P(LANG_LANGUAGE),
@@ -1174,7 +1170,8 @@ MAKE_MENU(language_menu, ID2P(LANG_LANGUAGE_AND_TEXT), 0, Icon_Language,
    from these browsers. */
 MAKE_MENU(library_menu, ID2P(LANG_LIBRARY), 0, Icon_Playlist,
           &art_cache_menu,
-          &viewers_menu,
+          &lyric_viewer_menu,
+          &spun_menu,
           &maintenance_menu);
 
 /* See the note where usb_menu is defined: this is built last because it

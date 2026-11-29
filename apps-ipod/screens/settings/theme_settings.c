@@ -196,5 +196,5 @@ MAKE_MENU(theme_menu, ID2P(LANG_THEME_SETTINGS_MENU), NULL, Icon_NOICON,
 MAKE_MENU(appearance_menu, ID2P(LANG_APPEARANCE),
             NULL, Icon_Wps,
             &browse_fonts,
-            &viewers_menu,
-            &peak_meter_menu);
+            &lyric_viewer_menu,
+            &spun_menu);
