@@ -1557,10 +1557,10 @@ static void root_menu_apply_canonical_order(void)
 #ifdef HAVE_USB_PODLINK
         &cider_item,
 #endif
-        &album_covers_item,
-        &random_album_item,
     };
     static const struct menu_item_ex * const after_tagnavi[] = {
+        &random_album_item, &db_search_item,
+        &album_covers_item,
         &current_playlist, &playlists, &spun_item,
         &file_browser, &documents_item,
         &shortcut_menu,
@@ -1762,6 +1762,100 @@ static void root_menu_place_unlisted(void)
         root_menu_place(idx, -1);
 }
 
+/* True for items that live under Music: tagnavi rows, Random Album, Search. */
+static bool is_music_subitem(const struct menu_item_ex *item)
+{
+    return tagnavi_slot_of_item(item) >= 0 ||
+           item == &random_album_item ||
+           item == &db_search_item;
+}
+
+/* Keep Music sub-items directly underneath Music, and always pin Sleep at the
+ * very bottom of the Home screen. Updates root_menu_off anchors consistently. */
+static void root_menu_enforce_order(void)
+{
+    unsigned count = MENU_GET_COUNT(root_menu_.flags);
+    struct menu_item_ex *ordered[MAX_MENU_ITEMS];
+    struct menu_item_ex *music_subs[MAX_MENU_ITEMS];
+    struct menu_item_ex *others[MAX_MENU_ITEMS];
+    unsigned n_sub = 0, n_other = 0, out = 0;
+    bool has_sleep = false;
+    bool has_music = false;
+
+    for (unsigned i = 0; i < count; i++)
+    {
+        struct menu_item_ex *item = root_menu__[i];
+        if (item == &sleep_item)
+            has_sleep = true;
+        else if (is_music_subitem(item))
+            music_subs[n_sub++] = item;
+        else
+        {
+            if (item == &db_browser)
+                has_music = true;
+            others[n_other++] = item;
+        }
+    }
+
+    if (has_music)
+    {
+        for (unsigned i = 0; i < n_other; i++)
+        {
+            ordered[out++] = others[i];
+            if (others[i] == &db_browser)
+            {
+                for (unsigned j = 0; j < n_sub; j++)
+                    ordered[out++] = music_subs[j];
+            }
+        }
+    }
+    else
+    {
+        bool placed = false;
+        for (unsigned i = 0; i < n_other; i++)
+        {
+            if (!placed && others[i] != &wps_item)
+            {
+                for (unsigned j = 0; j < n_sub; j++)
+                    ordered[out++] = music_subs[j];
+                placed = true;
+            }
+            ordered[out++] = others[i];
+        }
+        if (!placed)
+            for (unsigned j = 0; j < n_sub; j++)
+                ordered[out++] = music_subs[j];
+    }
+
+    if (has_sleep)
+        ordered[out++] = (struct menu_item_ex *)&sleep_item;
+
+    memcpy(root_menu__, ordered, out * sizeof(root_menu__[0]));
+    if (out != count)
+        root_menu_set_count(out);
+
+    unsigned music_end = 0;
+    unsigned music_idx = root_menu_find(&db_browser, out);
+    if (music_idx < out)
+        music_end = music_idx + 1 + n_sub;
+    else
+    {
+        unsigned wps_idx = root_menu_find(&wps_item, out);
+        music_end = (wps_idx < out ? wps_idx + 1 : 0) + n_sub;
+    }
+
+    for (unsigned k = 0; k < root_menu_off_count; k++)
+    {
+        const struct menu_item_ex *off_item = menu_table[root_menu_off[k].idx].item;
+        if (off_item == &sleep_item)
+            root_menu_off[k].after = out;
+        else if (is_music_subitem(off_item))
+            root_menu_off[k].after = music_end;
+        else if (has_sleep && root_menu_off[k].after >= out)
+            root_menu_off[k].after = out - 1;
+    }
+}
+
 /* settings_load() reads the saved order before browser_db_init() has parsed
  * tagnavi.config, so root_menu_load_from_cfg() cannot tell which tagnavi
  * slots are backed by a row and keeps every one the order names, in place.
@@ -1786,6 +1880,7 @@ static void root_menu_fixup_tagnavi_slots(void)
 
     if (out != count)
         root_menu_set_count(out);
+    root_menu_enforce_order();
 }
 
 /* Segregate Audiobooks owns the Audiobooks row: one setting, one feature.
@@ -2097,6 +2192,7 @@ void root_menu_load_from_cfg(void* setting, char *value)
     }
     root_menu_.flags |= MENU_ITEM_COUNT(menu_item_count);
     root_menu_place_unlisted();
+    root_menu_enforce_order();
     /* A .cfg loaded once tagnavi.config is parsed gets no first entry to
      * drop the slots it names that have no row. */
     if (browser_db_ready())
@@ -2276,6 +2372,7 @@ void root_menu_set_default(void* setting, void* defaultval)
     root_menu_.flags |= MENU_ITEM_COUNT(out);
     root_menu_apply_canonical_order();
     root_menu_place_unlisted();
+    root_menu_enforce_order();
     audiobooks_row(global_settings.segregate_audiobooks, false);
     podcasts_row(global_settings.segregate_podcasts, false);
     *(bool*)setting = false;

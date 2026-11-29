@@ -336,6 +336,7 @@ void ui_theme_builtin(struct ui_theme *theme, enum ui_theme_builtin_id id)
     theme->motion_scale = UI_THEME_MOTION_ONE;
     for (size_t i = 0; i < UI_MOTION_COUNT; i++)
         theme->motion[i] = UI_MOTION_DEFAULT;
+    theme->style[UI_STYLE_LIST_ICONS] = UI_LIST_ICONS_OFF;
     bool fruit = id == UI_THEME_FRUIT_COMPANY ||
                  id == UI_THEME_FRUIT_COMPANY_ULTRA;
     if (id == UI_THEME_CLASSIC || fruit)

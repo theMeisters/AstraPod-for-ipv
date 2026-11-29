@@ -17,7 +17,6 @@
 #include "screens/covers/album_covers.h"
 #include "metadata/art_cache.h"
 #include "screens/system/art_health.h"
-#include "screens/system/art_check.h"
 #include "root_menu.h"          /* MENU_ATTACHED_USB */
 #include "widgets/color_picker.h"
 
@@ -138,9 +137,6 @@ MENUITEM_SETTING(album_covers_statusbar, &global_settings.album_covers_statusbar
  * from now on -- rebuild the cache to apply it to what is already there. */
 MENUITEM_SETTING(art_cache_fast_build, &global_settings.art_cache_fast_build,
                  NULL);
-MENUITEM_SETTING(art_cache_album_source,
-                 &global_settings.art_cache_album_source, NULL);
-
 
 /* What the last completed pass could find no artwork for. The counts have
  * always been in Background Tasks; these are the folders behind them. */
@@ -152,18 +148,9 @@ MENUITEM_FUNCTION(art_health_albums_item, MENU_FUNC_CHECK_RETVAL,
                   ID2P(LANG_ART_HEALTH_ALBUMS),
                   art_health_albums, NULL, Icon_NOICON);
 
-static int art_check(void)
-{
-    return art_check_screen() ? MENU_ATTACHED_USB : 0;
-}
-MENUITEM_FUNCTION(art_check_item, MENU_FUNC_CHECK_RETVAL,
-                  ID2P(LANG_ART_CHECK), art_check, NULL, Icon_NOICON);
-
 MAKE_MENU(art_cache_menu, ID2P(LANG_ART_CACHE_MENU), NULL, Icon_NOICON,
-            &art_cache_album_source,
             &art_cache_fast_build,
-            &art_health_albums_item,
-            &art_check_item);
+            &art_health_albums_item);
 
 /* The chain the slides are drawn through, one slot at a time in the order
  * listed. Cover Flow's own rather than shared with the browser rows: it is not

@@ -990,6 +990,8 @@ void settings_apply(bool read_disk)
     global_settings.battery_display = 0;
     global_settings.volume_type = 0;
     global_settings.scrollbar = 0;
+    global_settings.show_icons = false;
+    global_settings.art_cache_album_source = ART_SOURCE_EMBEDDED;
     global_settings.settings_mode = SETTINGS_MODE_EVERYTHING;
     global_settings.segregate_audiobooks = false;
     global_settings.segregate_podcasts = false;

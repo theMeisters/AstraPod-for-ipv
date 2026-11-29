@@ -895,8 +895,8 @@ static const struct menu_item_ex *const home_rows[] = {
     &music_menu_fruit, &home_cover_flow, &home_playlists, &home_artists,
     &home_albums, &home_compilations, &home_songs, &home_genres,
     &home_composers,
-    &settings_menu, &home_sleep, &home_playback_report,
-    &home_now_playing,
+    &settings_menu, &home_playback_report,
+    &home_now_playing, &home_sleep,
 };
 
 MENU(home_menu, LANG_ROCKBOX_TITLE, NULL, home_rows);

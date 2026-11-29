@@ -948,7 +948,7 @@ const struct settings_list settings[] = {
         ID2P(LANG_24_HOUR_CLOCK), ID2P(LANG_12_HOUR_CLOCK)),
     OFFON_SETTING(0, time_in_title, LANG_FRUIT_TIME_IN_TITLE, false,
                   "time in title", NULL),
-    OFFON_SETTING(0,show_icons, LANG_SHOW_ICONS ,true,"show icons", NULL),
+    OFFON_SETTING(0,show_icons, LANG_SHOW_ICONS ,false,"show icons", NULL),
     OFFON_SETTING(0,show_debug_menu, LANG_SHOW_DEBUG_MENU, false,
                   "show debug menu", NULL),
     /* How much of the settings tree is shown. F_BANFROMQS because the
@@ -2189,7 +2189,7 @@ const struct settings_list settings[] = {
                   "art cache fast build", NULL),
     CHOICE_SETTING(F_CB_ON_SELECT_ONLY|F_CB_ONLY_IF_CHANGED,
                    art_cache_album_source, LANG_ART_CACHE_ALBUM_SOURCE,
-                   ART_SOURCE_FILES_FIRST, "art cache album source",
+                   ART_SOURCE_EMBEDDED, "art cache album source",
                    "files,files then embedded,embedded then files,embedded",
                    art_cache_album_source_callback, 4,
                    ID2P(LANG_ART_SOURCE_FILES),

@@ -105,7 +105,6 @@ MENUITEM_FUNCTION_W_PARAM(browse_fonts, 0, ID2P(LANG_CUSTOM_FONT),
                           browse_folder, (void*)&fonts, NULL, Icon_Font,
                   .settings = {.variable = &global_settings.font_file});
 
-MENUITEM_SETTING(show_icons, &global_settings.show_icons, NULL);
 MENUITEM_SETTING(sep_menu, &global_settings.list_separator_height, NULL);
 
 /* Art rows use thumbnails from the shared library cache. */
@@ -126,7 +125,6 @@ MAKE_MENU(scrollbar_menu, ID2P(LANG_SCROLL_BAR), NULL, Icon_NOICON,
 
 MAKE_MENU(elements_menu, ID2P(LANG_ELEMENTS), NULL, Icon_Display_menu,
             &art_rows_menu,
-            &show_icons,
             &sep_menu);
 
 extern const struct menu_item_ex main_menu_config_item;   /* main_menu.c */
@@ -172,7 +170,7 @@ static char *theme_row_name(int selected_item, void *data, char *buf, size_t len
     (void)selected_item;
     enum ui_theme_builtin_id id = (enum ui_theme_builtin_id)(intptr_t)data;
     const char *label = (id == UI_THEME_SCRIM) ? "Scrim" : "Fruit Company";
-    snprintf(buf, len, "%s%s", label, ui_theme_is_builtin(id) ? " \xe2\x9c\x93" : "");
+    snprintf(buf, len, "%s", label);
     return buf;
 }
 
@@ -181,18 +179,18 @@ MENUITEM_FUNCTION_DYNTEXT_W_PARAM(theme_scrim_item, MENU_FUNC_CHECK_RETVAL,
                                   (void *)(intptr_t)UI_THEME_SCRIM,
                                   theme_row_name, NULL,
                                   (void *)(intptr_t)UI_THEME_SCRIM,
-                                  NULL, Icon_Display_menu,
+                                  NULL, Icon_NOICON,
                                   .settings = {.variable = &global_settings.native_theme});
 MENUITEM_FUNCTION_DYNTEXT_W_PARAM(theme_fruit_item, MENU_FUNC_CHECK_RETVAL,
                                   select_theme_builtin,
                                   (void *)(intptr_t)UI_THEME_FRUIT_COMPANY,
                                   theme_row_name, NULL,
                                   (void *)(intptr_t)UI_THEME_FRUIT_COMPANY,
-                                  NULL, Icon_Display_menu,
+                                  NULL, Icon_NOICON,
                                   .settings = {.variable = &global_settings.native_theme});
 MENUITEM_SETTING(ui_animations, &global_settings.animations, NULL);
 
-MAKE_MENU(theme_menu, ID2P(LANG_THEME_SETTINGS_MENU), NULL, Icon_Display_menu,
+MAKE_MENU(theme_menu, ID2P(LANG_THEME_SETTINGS_MENU), NULL, Icon_NOICON,
             &theme_scrim_item,
             &theme_fruit_item,
             &ui_animations);
