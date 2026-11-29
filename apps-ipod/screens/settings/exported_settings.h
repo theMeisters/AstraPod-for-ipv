@@ -43,7 +43,7 @@ extern const struct menu_item_ex
         , library_menu              /* general_settings.c */
         , power_menu                /* general_settings.c */
         , system_menu               /* general_settings.c */
-        , appearance_menu           /* theme_settings.c   */
+        , browse_fonts              /* theme_settings.c   */
         , theme_menu                /* theme_settings.c   */
         , peak_meter_menu           /* display_settings.c -- under Recording */
         , backlight_menu            /* display_settings.c -- under Battery &

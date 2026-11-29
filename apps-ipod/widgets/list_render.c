@@ -1398,6 +1398,7 @@ static void paint_row(struct native_list *render, struct ui_rect clip,
 
     /* Edit Main Menu shows each home row as home draws it, wherever it runs */
     bool menu_config = equals_lang(list->title, LANG_MAIN_MENU_SETTINGS) ||
+                       equals_lang(list->title, LANG_MAIN_MENU) ||
                        equals_lang(list->title, LANG_MUSIC_MENU_SETTINGS);
     bool files = file_rows(activity) && !menu_config;
     bool main_settings = activity == ACTIVITY_SETTINGS && equals_lang(list->title, LANG_SETTINGS);

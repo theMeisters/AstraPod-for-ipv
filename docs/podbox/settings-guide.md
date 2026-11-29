@@ -466,7 +466,7 @@ Separator set above zero.
 | Show Icons | Draws an icon beside each row in lists and menus. Turning them off gives the text more room. | Yes |  |
 | Status Bar | Whether the clock and battery strip is drawn, and at which edge. | Top |  |
 | Status Bar Cover Tint | Uses colours from the playing track’s cover in the status bar. | On |  |
-| Animations | Enables animated transitions between screens and pages. | On |  |
+| Animations | Controls animated transitions: Off disables all animations, Cover Flow animates only Cover Flow scrolling, and On enables all UI animations. | Off |  |
 | Scroll Bar ▸ Scroll Bar | Whether a scroll bar is drawn beside lists, and on which side. | Left |  |
 | Scroll Bar ▸ Scroll Bar Width | How wide the scroll bar beside lists is, in pixels. | 6 px | **Adv** |
 | Battery Display | Whether the status bar shows the battery as an icon or as a percentage. | Graphic |  |

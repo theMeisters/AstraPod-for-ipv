@@ -289,7 +289,7 @@ static void gui_list_put_selection_on_screen(struct gui_synclist * gui_list,
     {
         new_start_item = gui_list->selected_item + scroll_limit_down - nb_lines;
     }
-    if (page_scroll && global_settings.animations &&
+    if (page_scroll && global_settings.animations == UI_ANIMATIONS_ON &&
         scroll_limit_up > 0)
         new_start_item = MIN(MAX(new_start_item,
                            gui_list->selected_item + scroll_limit_down - nb_lines),

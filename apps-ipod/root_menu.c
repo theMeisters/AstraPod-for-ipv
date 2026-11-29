@@ -2175,10 +2175,13 @@ void root_menu_load_from_cfg(void* setting, char *value)
     }
     if (!main_menu_added)
         root_menu__[menu_item_count++] = (struct menu_item_ex *)&menu_;
-    /* An item listed both on and off is off, but for Settings */
+    if (root_menu_find(&sleep_item, menu_item_count) >= menu_item_count &&
+        menu_item_count < MAX_MENU_ITEMS)
+        root_menu__[menu_item_count++] = (struct menu_item_ex *)&sleep_item;
+    /* An item listed both on and off is off, except Settings and Sleep */
     for (unsigned i = menu_item_count; i-- > 0; )
     {
-        if (root_menu__[i] == &menu_
+        if (root_menu__[i] == &menu_ || root_menu__[i] == &sleep_item
             || root_menu_off_find(root_menu__[i]) < 0)
             continue;
         memmove(&root_menu__[i], &root_menu__[i + 1],
@@ -2902,7 +2905,7 @@ void root_menu(void)
 
                 if (presented != GO_TO_MAINMENU || !menu_scene.capturing)
                     root_scene_enter(&route_scene, presented, GO_TO_ROOT, false);
-                if (global_settings.animations)
+                if (global_settings.animations == UI_ANIMATIONS_ON)
                     menu_link_scene(&menu_scene, &root_menu_, &main_menu_);
                 next_screen = do_menu(&root_menu_, &selected, NULL, false);
                 if (route_scene.capturing)
@@ -2973,7 +2976,7 @@ void root_menu(void)
         } /* switch() */
         continue;
 load_next_screen: /* load_screen is inlined */
-        if (global_settings.animations && next_screen == GO_TO_MAINMENU &&
+        if (global_settings.animations == UI_ANIMATIONS_ON && next_screen == GO_TO_MAINMENU &&
             presented == GO_TO_ROOT && !ui_scene_automatic())
             menu_link_scene(&menu_scene, &main_menu_, &root_menu_);
         else

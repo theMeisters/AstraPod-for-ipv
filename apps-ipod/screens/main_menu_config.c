@@ -277,11 +277,13 @@ static void move_item(int from, int to)
     }
 }
 
-/* Pin Resume Playback (#1), Cover Flow (#2), Playlists (#3) at the top, and
- * Sleep at the very bottom, preserving the relative order of all middle rows. */
+/* Pin Resume/Now Playing (#1) and Cover Flow (#2) at the top, and
+ * Shuffle Albums (3rd from bottom), Settings (2nd from bottom), Sleep (last)
+ * at the bottom; Settings and Sleep are always enabled. */
 static void enforce_menu_order(int count)
 {
-    static const char *const top_keys[] = { "wps", "pictureflow", "playlists" };
+    static const char *const top_keys[] = { "wps", "pictureflow" };
+    static const char *const bottom_keys[] = { "random", "settings", "sleep" };
 
     if (count <= 1)
         return;
@@ -301,23 +303,30 @@ static void enforce_menu_order(int count)
         }
     }
 
-    for (int i = 0; i < count; i++)
+    int next_bottom = count - 1;
+    for (int k = (int)ARRAYLEN(bottom_keys) - 1; k >= 0; k--)
     {
-        if (strcmp(menu_items[i].string, "sleep") == 0)
+        for (int i = next_bottom; i >= next_top; i--)
         {
-            if (i != count - 1)
-                move_item(i, count - 1);
-            break;
+            if (strcmp(menu_items[i].string, bottom_keys[k]) == 0)
+            {
+                if (i != next_bottom)
+                    move_item(i, next_bottom);
+                if (strcmp(bottom_keys[k], "settings") == 0 ||
+                    strcmp(bottom_keys[k], "sleep") == 0)
+                    menu_items[next_bottom].enabled = true;
+                next_bottom--;
+                break;
+            }
         }
     }
 }
 
-/* Settings cannot be turned off: it is the only way back into this screen.
- * The WPS item can, even while playing -- the Play button still reaches the
- * WPS. */
+/* Settings and Sleep are always shown and cannot be toggled off or moved. */
 static bool item_is_locked(int n)
 {
-    return strcmp(menu_items[n].string, "settings") == 0;
+    return strcmp(menu_items[n].string, "settings") == 0 ||
+           strcmp(menu_items[n].string, "sleep") == 0;
 }
 
 static int menu_speak_item(int selected_item, void *data)
@@ -394,6 +403,8 @@ static int config_screen(const struct menu_item_ex *carry)
     menu_table = root_menu_get_options(&menu_item_count);
     load_from_cfg();
     moving_item = moving_from = carry ? find_item(carry) : -1;
+    if (moving_item >= 0 && item_is_locked(moving_item))
+        moving_item = moving_from = -1;
 
     /* This screen builds its own gui_synclist directly instead of going
      * through do_menu() (it needs custom OK-to-toggle and a move mode, which
@@ -411,7 +422,7 @@ static int config_screen(const struct menu_item_ex *carry)
     gui_synclist_set_nb_items(&list, menu_item_count);
     if (moving_item >= 0)
         gui_synclist_select_item(&list, moving_item);
-    gui_synclist_set_title(&list, str(LANG_MAIN_MENU_SETTINGS), Icon_Menu_setting);
+    gui_synclist_set_title(&list, str(LANG_MAIN_MENU), Icon_Menu_setting);
     gui_synclist_draw_settled(&list);
     gui_synclist_speak_item(&list);
 
@@ -457,10 +468,7 @@ static int config_screen(const struct menu_item_ex *carry)
                     break;
                 }
                 if (item_is_locked(cur_sel))
-                {
-                    splash(HZ, ID2P(LANG_FAILED));
                     break;
-                }
                 menu_items[cur_sel].enabled = !menu_items[cur_sel].enabled;
                 if (global_settings.talk_menu)
                     talk_id(menu_items[cur_sel].enabled ? LANG_ON : LANG_OFF,
@@ -469,10 +477,10 @@ static int config_screen(const struct menu_item_ex *carry)
                 break;
             case ACTION_STD_CONTEXT:
             {
-                if (moving_item >= 0) /* OK drops, CANCEL puts back */
+                if (moving_item >= 0 || item_is_locked(cur_sel))
                     break;
 
-                MENUITEM_STRINGLIST(menu, ID2P(LANG_MAIN_MENU_SETTINGS), NULL,
+                MENUITEM_STRINGLIST(menu, ID2P(LANG_MAIN_MENU), NULL,
                                     ID2P(LANG_MOVE),
                                     ID2P(LANG_LOAD_DEFAULT_CONFIGURATION));
                 switch (do_menu(&menu, NULL, NULL, false))
@@ -491,7 +499,7 @@ static int config_screen(const struct menu_item_ex *carry)
                     default:
                         gui_synclist_speak_item(&list);
                 }
-                gui_synclist_set_title(&list, str(LANG_MAIN_MENU_SETTINGS), Icon_Menu_setting);
+                gui_synclist_set_title(&list, str(LANG_MAIN_MENU), Icon_Menu_setting);
                 break;
             }
             case ACTION_STD_CANCEL:

@@ -429,7 +429,7 @@ void gui_usb_confirm_run(uint32_t epoch)
 done:
 #endif
 #if defined(IPOD_6G) || defined(IPOD_VIDEO)
-    if (global_settings.animations)
+    if (global_settings.animations == UI_ANIMATIONS_ON)
         action_wait_for_release_preserve_queue();
     else
 #endif

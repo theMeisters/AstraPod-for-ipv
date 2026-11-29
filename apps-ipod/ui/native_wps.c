@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "config.h"
+#include "file.h"
 #include "plugins/rock_compat.h"
 #include "core_alloc.h"
 #include "font.h"
@@ -24,6 +25,7 @@
 #include "audio/spectrum_meter.h"
 #include "metadata/album_palette.h"
 #include "metadata/album_blur.h"
+#include "metadata/art_cache.h"
 #include "metadata/tag_trim.h"
 #include "playlist/playlist.h"
 #include "screens/playback/cider.h"
@@ -153,10 +155,21 @@ struct native_wps {
     struct ultra_wps ultra;
     void (*landing)(const struct ui_rect *clip);
     unsigned reveal_base;
+    unsigned fast_art_key;
     char cover_remote_key[65];
 };
 
-static int wps_handle, blur_handle;
+#define FAST_ART_SLOTS 4
+#define FAST_ART_EDGE  128
+#define FAST_ART_PIXELS (FAST_ART_EDGE * FAST_ART_EDGE)
+
+static int wps_handle, blur_handle, fast_art_handle;
+static struct {
+    unsigned key, stamp;
+    int side;
+    bool has_art;
+} fast_art_slots[FAST_ART_SLOTS];
+static unsigned fast_art_clock, fast_art_gen;
 static struct {
     int art;
     unsigned generation, blur_generation, foreground;
@@ -167,10 +180,127 @@ static struct native_wps *wps;
 static volatile bool active, repaint;
 static bool painted_art;
 
+static const fb_data *fast_art_acquire(unsigned key, int *side_out,
+                                       fb_data **pinned_base)
+{
+    *pinned_base = NULL;
+    if (!key || fast_art_handle <= 0)
+        return NULL;
+
+    unsigned gen = art_cache_generation();
+    if (gen != fast_art_gen)
+    {
+        memset(fast_art_slots, 0, sizeof(fast_art_slots));
+        fast_art_gen = gen;
+    }
+
+    int slot = -1;
+    for (int i = 0; i < FAST_ART_SLOTS; i++)
+    {
+        if (fast_art_slots[i].key == key)
+        {
+            fast_art_slots[i].stamp = ++fast_art_clock;
+            if (!fast_art_slots[i].has_art)
+                return NULL;
+            fb_data *base = core_get_data_pinned(fast_art_handle);
+            *pinned_base = base;
+            *side_out = fast_art_slots[i].side;
+            return base + (size_t)i * FAST_ART_PIXELS;
+        }
+    }
+
+    slot = 0;
+    for (int i = 0; i < FAST_ART_SLOTS; i++)
+    {
+        if (fast_art_slots[i].key == 0)
+        {
+            slot = i;
+            break;
+        }
+        if (fast_art_clock - fast_art_slots[i].stamp >
+            fast_art_clock - fast_art_slots[slot].stamp)
+            slot = i;
+    }
+
+    int cf_idx = art_cache_size_index("coverflow");
+    char path[MAX_PATH];
+    bool is_fallback = false;
+    bool loaded = false;
+    int loaded_side = 0;
+
+    if (cf_idx >= 0 &&
+        art_cache_lookup_hash(key, cf_idx, path, sizeof(path), &is_fallback) &&
+        !is_fallback)
+    {
+        int fd = open(path, O_RDONLY);
+        if (fd >= 0)
+        {
+            struct art_cache_header hdr;
+            if (read(fd, &hdr, sizeof(hdr)) == (ssize_t)sizeof(hdr) &&
+                hdr.magic == ART_CACHE_MAGIC &&
+                hdr.version == ART_CACHE_FORMAT_VERSION &&
+                hdr.width > 0 && hdr.height > 0 &&
+                hdr.width <= FAST_ART_EDGE && hdr.height <= FAST_ART_EDGE)
+            {
+                fb_data *base = core_get_data_pinned(fast_art_handle);
+                fb_data *dst = base + (size_t)slot * FAST_ART_PIXELS;
+                size_t bytes = (size_t)hdr.width * hdr.height * sizeof(fb_data);
+                if (read(fd, dst, bytes) == (ssize_t)bytes)
+                {
+                    if (hdr.layout == AA_COLUMNS && hdr.width == hdr.height)
+                    {
+                        int n = hdr.width;
+                        for (int y = 0; y < n; y++)
+                            for (int x = y + 1; x < n; x++)
+                            {
+                                fb_data t = dst[y * n + x];
+                                dst[y * n + x] = dst[x * n + y];
+                                dst[x * n + y] = t;
+                            }
+                        loaded = true;
+                        loaded_side = n;
+                    }
+                    else if (hdr.layout == AA_ROWS)
+                    {
+                        /* Centre-crop into a square if non-square */
+                        int side = MIN(hdr.width, hdr.height);
+                        if (hdr.width != side || hdr.height != side)
+                        {
+                            int ox = (hdr.width - side) / 2;
+                            int oy = (hdr.height - side) / 2;
+                            for (int y = 0; y < side; y++)
+                                memmove(dst + y * side,
+                                        dst + (oy + y) * hdr.width + ox,
+                                        (size_t)side * sizeof(fb_data));
+                        }
+                        loaded = true;
+                        loaded_side = side;
+                    }
+                }
+                if (loaded)
+                {
+                    *pinned_base = base;
+                    *side_out = loaded_side;
+                }
+                else
+                    core_put_data_pinned(base);
+            }
+            close(fd);
+        }
+    }
+
+    fast_art_slots[slot].key = key;
+    fast_art_slots[slot].stamp = ++fast_art_clock;
+    fast_art_slots[slot].side = loaded_side;
+    fast_art_slots[slot].has_art = loaded;
+    return loaded ? (*pinned_base + (size_t)slot * FAST_ART_PIXELS) : NULL;
+}
+
 void native_wps_alloc(void)
 {
     wps_handle = core_alloc_free_space(sizeof(*wps));
     blur_handle = core_alloc_free_space(FRAMEBUFFER_SIZE);
+    fast_art_handle = core_alloc_free_space(FAST_ART_SLOTS * FAST_ART_PIXELS * sizeof(fb_data));
     struct dim cover = { .width = COVER_EDGE, .height = COVER_EDGE };
     art_slot = playback_claim_aa_slot(&cover);
     cider_wps_alloc();
@@ -579,7 +709,10 @@ static bool paint_turned(const struct ui_view_frame *frame, fb_data under,
                                   UI_COLOR_HANDOFF_COVER_PLACEHOLDER, NULL);
     src.paper = LCD_RGBPACK(rgb >> 16, (rgb >> 8) & 255, rgb & 255);
     struct bitmap *art = NULL;
-    bool pinned = wps->art_handle >= 0 && wps_art_pin(wps->art_handle, true);
+    fb_data *fast_base = NULL;
+    bool use_buffered = wps->art_handle >= 0 &&
+                        (cider_active() || playback_track_aa_hid(art_slot) >= 0);
+    bool pinned = use_buffered && wps_art_pin(wps->art_handle, true);
     if (pinned && wps_art_bitmap(wps->art_handle, &art) && art->data &&
         art->width > 0 && art->height > 0)
     {
@@ -590,15 +723,30 @@ static bool paint_turned(const struct ui_view_frame *frame, fb_data under,
             (art->height - src.side) / 2 * art->width +
             (art->width - src.side) / 2;
     }
-    else if (wps->landing)
+    else
     {
         if (pinned)
+        {
             wps_art_pin(wps->art_handle, false);
-        lcd_set_foreground(under);
-        lcd_fillrect(0, 0, viewport.width, viewport.height);
-        lcd_set_viewport(previous);
-        wps->landing(&frame->clip);
-        return false;
+            pinned = false;
+        }
+        int fast_side = 0;
+        const fb_data *fast_px = !cider_active() ?
+            fast_art_acquire(wps->fast_art_key, &fast_side, &fast_base) : NULL;
+        if (fast_px && fast_side > 0)
+        {
+            src.side = fast_side;
+            src.stride = fast_side;
+            src.pixels = fast_px;
+        }
+        else if (wps->landing)
+        {
+            lcd_set_foreground(under);
+            lcd_fillrect(0, 0, viewport.width, viewport.height);
+            lcd_set_viewport(previous);
+            wps->landing(&frame->clip);
+            return false;
+        }
     }
 
     int first = MAX(0, frame->clip.x - frame->bounds.x);
@@ -637,6 +785,8 @@ static bool paint_turned(const struct ui_view_frame *frame, fb_data under,
     }
     if (pinned)
         wps_art_pin(wps->art_handle, false);
+    if (fast_base)
+        core_put_data_pinned(fast_base);
     lcd_set_viewport(previous);
     return src.pixels != NULL;
 }
@@ -1681,6 +1831,25 @@ void native_wps_render(const struct wps_state *state, bool submit)
             wps->current_art_only = wps->cover_backdrop = wps->wait_for_blur = false;
             wps->background = -1;
             wps->blur_generation = (unsigned)-1;
+        }
+    }
+    if (wps->classic && !remote)
+    {
+        const char *track_path = (state->id3 && *state->id3->path) ?
+                                 state->id3->path : NULL;
+        struct playlist_track_info ti;
+        if (!track_path && playlist_amount() > 0)
+        {
+            int idx = playlist_get_display_index() - 1;
+            if (idx >= 0 && playlist_get_track_info(NULL, idx, &ti) >= 0 &&
+                *ti.filename)
+                track_path = ti.filename;
+        }
+        unsigned new_key = track_path ? art_cache_track_key(track_path) : 0;
+        if (new_key != wps->fast_art_key)
+        {
+            wps->fast_art_key = new_key;
+            ui_page_invalidate(&wps->page, view_bounds(WPS_COVER));
         }
     }
     if (wps->ultra.on)

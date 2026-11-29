@@ -163,7 +163,7 @@ unsigned ui_theme_rgb565(enum ui_color_role role)
 
 unsigned ui_theme_duration(unsigned frames)
 {
-    return global_settings.animations ? frames : 0;
+    return global_settings.animations == UI_ANIMATIONS_ON ? frames : 0;
 }
 
 unsigned ui_theme_motion(enum ui_motion_role role, unsigned frames,

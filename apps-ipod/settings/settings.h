@@ -1103,9 +1103,15 @@ struct user_settings
        track. */
     int spike_caption;  /* 0 off, 1 title, 2 title and artist */
     bool spike_caption_scroll;  /* ...and whether it travels or is cropped */
-    bool animations;
+    int animations;     /* 0 off, 1 cover flow only, 2 on */
     char native_theme[32];
     int shuffle_mode; /* SHUFFLE_* */
+};
+
+enum ui_animations_mode {
+    UI_ANIMATIONS_OFF = 0,
+    UI_ANIMATIONS_COVERFLOW = 1,
+    UI_ANIMATIONS_ON = 2,
 };
 
 /* global settings */

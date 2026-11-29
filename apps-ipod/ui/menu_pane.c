@@ -925,7 +925,7 @@ struct ui_rect menu_pane_step(void)
             show_request();
         /* A cover leaves to the right, or arrives from there. */
         if (from_art != to_art && show.state == SHOW_READY &&
-            global_settings.animations)
+            global_settings.animations == UI_ANIMATIONS_ON)
         {
             slide_dir = from_art ? 1 : -1;
             slide_started = now;

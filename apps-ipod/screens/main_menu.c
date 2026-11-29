@@ -496,7 +496,7 @@ MAKE_MENU(info_menu, ID2P(LANG_SYSTEM), 0, Icon_System_menu,
 #endif
           &debug_menu_item);
 
-MENUITEM_FUNCTION(main_menu_config_item, 0, ID2P(LANG_MAIN_MENU_SETTINGS),
+MENUITEM_FUNCTION(main_menu_config_item, 0, ID2P(LANG_MAIN_MENU),
                   main_menu_config, NULL, Icon_NOICON,
                   .settings = {.variable = &global_settings.root_menu_customized});
 
@@ -511,7 +511,7 @@ MAKE_MENU(main_menu_, ID2P(LANG_SETTINGS), NULL,
 #endif
         &library_menu,
         &theme_menu,
-        &appearance_menu,
+        &browse_fonts,
         &main_menu_config_item,
         &power_menu,
         &system_menu,

@@ -535,25 +535,18 @@ static void set_initial_slide(const char* selected_file)
         set_current_slide(id3_get_index(&id3));
         return;
     }
-    int saved = global_status.cover_local_index;
-    int index = MAX(0, MIN(saved < 0 ? pf_cfg.last_album : saved, album_count() - 1));
-    if (saved >= 0)
+
+    if (audio_status())
     {
-        uint32_t album, artist;
-        album_identity(index, &album, &artist);
-        if (album != global_status.cover_album_hash || artist != global_status.cover_artist_hash)
-            for (int i = 0; i < album_count(); i++)
-            {
-                album_identity(i, &album, &artist);
-                if (album == global_status.cover_album_hash &&
-                    artist == global_status.cover_artist_hash)
-                {
-                    index = i;
-                    break;
-                }
-            }
+        struct mp3entry *playing = audio_current_track();
+        if (playing)
+        {
+            set_current_slide(id3_get_index(playing));
+            return;
+        }
     }
-    set_current_slide(index);
+
+    set_current_slide(0);
 }
 
 static void reselect(long album_seek, long artist_seek)

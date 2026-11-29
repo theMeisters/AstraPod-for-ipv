@@ -3504,6 +3504,11 @@ void carousel_reload(int (*compare)(const void *, const void *))
  */
 static void start_animation(void)
 {
+    if (global_settings.animations == UI_ANIMATIONS_OFF)
+    {
+        set_current_slide(target);
+        return;
+    }
     step = (target < center_slide.slide_index) ? -1 : 1;
     pf_state = pf_scrolling;
     anim_clock = ui_clock_start();

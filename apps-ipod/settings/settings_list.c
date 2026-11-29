@@ -2341,7 +2341,9 @@ const struct settings_list settings[] = {
                    ID2P(LANG_SPIKE_CAPTION_BOTH)),
     OFFON_SETTING(0, spike_caption_scroll, LANG_SPIKE_CAPTION_SCROLL, false,
                   "spike caption scroll", NULL),
-    OFFON_SETTING(0, animations, LANG_UI_ANIMATIONS, false, "animations", NULL),
+    CHOICE_SETTING(0, animations, LANG_UI_ANIMATIONS, UI_ANIMATIONS_OFF,
+                   "animations", "off,cover flow,on", NULL, 3,
+                   ID2P(LANG_OFF), ID2P(LANG_COVER_FLOW_TITLE), ID2P(LANG_ON)),
     TEXT_SETTING(0, native_theme, "native theme", "fruit-company", NULL, NULL),
 };
 

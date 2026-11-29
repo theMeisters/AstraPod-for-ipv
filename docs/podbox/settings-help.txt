@@ -2156,7 +2156,7 @@ Opens the clock: the time and date themselves, and how they are shown.
 The clock is what timestamps play counts and what the status bar reads from.
 
 [animations]
-Enables animated transitions between screens and pages.
+Controls animated transitions: Off disables all animations, Cover Flow animates only Cover Flow scrolling, and On enables all UI animations.
 
 [status bar cover tint]
 Uses colours from the playing track’s cover in the status bar.

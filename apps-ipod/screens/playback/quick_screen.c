@@ -437,7 +437,7 @@ static int gui_syncquickscreen_run(struct gui_quickscreen * qs, int button_enter
     qs->view = view;
     *view = (struct quickscreen_page){ .paint_target = &lcd_framebuffer_default };
     ui_scene_interrupt();
-    if (global_settings.animations && lcd_active())
+    if (global_settings.animations == UI_ANIMATIONS_ON && lcd_active())
         view->sheet_handle = core_alloc_free_space(2 * FRAMEBUFFER_SIZE);
     if (view->sheet_handle > 0)
     {

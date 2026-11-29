@@ -3546,7 +3546,7 @@ static int retrieve_entries(struct browser_context *c, int offset, bool init)
     }
     bool hide_extra_rows =
         (level == 0 && (tag == tag_album || is_artist_tag(tag))) ||
-        (fruit_menu_active() && under_artist);
+        under_artist;
 
     if (tag != tag_title && tag != tag_filename
         && (loading_hidden

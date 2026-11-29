@@ -192,9 +192,3 @@ MAKE_MENU(theme_menu, ID2P(LANG_THEME_SETTINGS_MENU), NULL, Icon_NOICON,
             &theme_scrim_item,
             &theme_fruit_item,
             &ui_animations);
-
-MAKE_MENU(appearance_menu, ID2P(LANG_APPEARANCE),
-            NULL, Icon_Wps,
-            &browse_fonts,
-            &lyric_viewer_menu,
-            &spun_menu);
