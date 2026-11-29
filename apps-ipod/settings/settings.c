@@ -1000,6 +1000,8 @@ void settings_apply(bool read_disk)
         global_settings.keyclick = 1;
     global_settings.keyclick_repeats = false;
     global_settings.volume_adjust_mode = VOLUME_ADJUST_DIRECT;
+    global_settings.volume_limit = sound_max(SOUND_VOLUME);
+    global_settings.timeformat = 0;
     global_settings.settings_mode = SETTINGS_MODE_EVERYTHING;
     global_settings.segregate_audiobooks = false;
     global_settings.segregate_podcasts = false;

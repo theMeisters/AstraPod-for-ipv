@@ -1663,7 +1663,7 @@ static bool create_pf_thread(void)
                            sizeof(workspace->loader_stack),
                             0,
                            "Picture load thread"
-                               IF_PRIO(, PRIORITY_BUFFERING)
+                               IF_PRIO(, PRIORITY_USER_INTERFACE)
                                IF_COP(, CPU)
                                       )
         ) == 0) {
@@ -2276,7 +2276,6 @@ static inline bool load_and_prepare_surface(const int slide_index,
     if ((unsigned)cache_index >= SLIDE_CACHE_SIZE || slide_index < 0)
         return false;
     unsigned int generation = slide_cache_generation;
-    int center = center_index;
     unsigned int version = 0;
     unsigned int hash = model->read_art ? 0 : model->art_key(slide_index);
 
@@ -2315,7 +2314,8 @@ static inline bool load_and_prepare_surface(const int slide_index,
     }
 
     buf_ctx_lock();
-    bool current = generation == slide_cache_generation && center == center_index;
+    bool current = generation == slide_cache_generation &&
+                   abs(slide_index - center_index) <= ALBUM_COVERS_NUM_SLIDES + 4;
     int hid = empty_slide_hid;
     char *block = NULL;
     if (current && allocation)
@@ -2343,8 +2343,10 @@ static inline bool load_and_prepare_surface(const int slide_index,
         }
         if (bm)
         {
-            img_filter_apply_banded((pix_t *)(bm + 1), bm->height,
-                                    bm->width, carousel_filter());
+            const struct img_filter *flt = carousel_filter();
+            if (flt)
+                img_filter_apply_banded((pix_t *)(bm + 1), bm->height,
+                                        bm->width, flt);
             make_reflection(bm);
         }
     }
@@ -4656,6 +4658,7 @@ static bool init(void)
 
     cpu_boost(true); /* revert in cleanup */
     pf_boosted = true;
+    storage_spin();
 
     wants_to_quit = false;
 

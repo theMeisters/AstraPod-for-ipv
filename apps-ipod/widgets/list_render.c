@@ -1593,7 +1593,7 @@ static void paint_row(struct native_list *render, struct ui_rect clip,
         text_right = value_x - m[UI_METRIC_LIST_AUX_PADDING];
         draw_text(render, clip, row_cell(row, value_x, value_y, value_width,
                   text_height, rtl), value_font,
-                  lit ? fg : render->colors[UI_COLOR_ACCENT], value, false, 0,
+                  lit ? fg : render->colors[UI_COLOR_MUTED], value, false, 0,
                   false);
     }
     bool scroll = selected || list->scroll_all;
@@ -1616,9 +1616,13 @@ static void paint_row(struct native_list *render, struct ui_rect clip,
                        intersection(clip, cell));
         aux = NULL;
     }
-    if (render->icon_font >= 0)
+    if (render->icon_font >= 0 && aux)
+    {
+        unsigned int aux_fg = !strcmp(aux, "ö") ?
+            render->colors[UI_COLOR_ACCENT] : fg;
         draw_text(render, clip, row_cell(row, arrow, icon_y, icon_size, icon_size, rtl),
-                  render->icon_font, fg, aux, false, 0, false);
+                  render->icon_font, aux_fg, aux, false, 0, false);
+    }
 }
 
 static int scrollbar_width(const struct gui_synclist *list, struct ui_rect bounds,

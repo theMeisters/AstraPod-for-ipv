@@ -17,7 +17,7 @@ static const struct {
 } colors[UI_COLOR_COUNT] = {
     [UI_COLOR_BACKGROUND]         = { "background",         0x000000, 0xf6f5f2, {0} },
     [UI_COLOR_FOREGROUND]         = { "foreground",         0xffffff, 0x181818, {0} },
-    [UI_COLOR_MUTED]              = { "muted",              0xbdbdbd, 0x505050, {UI_PALETTE_VIVID, 85, 100} },
+    [UI_COLOR_MUTED]              = { "muted",              0xbdbdbd, 0x505050, {0} },
     [UI_COLOR_ACCENT]             = { "accent",             0xffffff, 0x12588e, {UI_PALETTE_VIVID, 60, 100} },
     [UI_COLOR_SELECTION]          = { "selection",          0xffffff, 0x12588e, {UI_PALETTE_VIVID, 60, 100} },
     [UI_COLOR_SELECTED_SECONDARY] = { "selected_secondary", 0xd6d6d6, 0x505050, {0} },

@@ -69,13 +69,6 @@ static int run(int screen)
     return root_menu_run_screen(screen);
 }
 
-/* A stock row whose stock screen AstraPod has nothing behind */
-static int not_available(void)
-{
-    splash(HZ * 2, ID2P(LANG_FRUIT_NOT_AVAILABLE));
-    return 0;
-}
-
 /* A stock list AstraPod keeps nothing for: Select does nothing, as on an
  * empty stock list. */
 static int empty(void)
@@ -249,26 +242,32 @@ static int show_about(void)
     return ret == GO_TO_ROOT ? MENU_ATTACHED_USB : ret;
 }
 
-static int volume_limit(void)
-{
-    option_screen(volume_limit_setting(), NULL, false,
-                  ID2P(LANG_FRUIT_VOLUME_LIMIT));
-    setvol();
-    return 0;
-}
-
-/* Stock iPod Video 5.5G Backlight Timer presets */
+/* Backlight Timer presets matching Scrim's full timeout table */
 static const struct {
     int seconds;
     const char *label;
 } bl_presets[] = {
-    { -1, "Off" },
-    {  2, "2 Seconds" },
-    {  5, "5 Seconds" },
-    { 10, "10 Seconds" },
-    { 15, "15 Seconds" },
-    { 20, "20 Seconds" },
-    {  0, "Always On" },
+    {  -1, "Off" },
+    {   1, "1 Second" },
+    {   2, "2 Seconds" },
+    {   3, "3 Seconds" },
+    {   5, "5 Seconds" },
+    {  10, "10 Seconds" },
+    {  15, "15 Seconds" },
+    {  20, "20 Seconds" },
+    {  25, "25 Seconds" },
+    {  30, "30 Seconds" },
+    {  45, "45 Seconds" },
+    {  60, "1 Minute" },
+    {  90, "90 Seconds" },
+    { 120, "2 Minutes" },
+    { 180, "3 Minutes" },
+    { 240, "4 Minutes" },
+    { 300, "5 Minutes" },
+    { 600, "10 Minutes" },
+    { 900, "15 Minutes" },
+    {1200, "20 Minutes" },
+    {   0, "Always On" },
 };
 
 static const char *bl_preset_name(int item, void *data, char *buf, size_t len)
@@ -413,7 +412,9 @@ static void paint_stock_slider(int val, int min_v, int max_v, bool is_volume)
     int filled = (val - min_v) * bar_w / span;
     if (filled < 0) filled = 0;
     if (filled > bar_w) filled = bar_w;
-    int cy = bar_y + bar_h / 2;
+    /* Stock progress bar bitmap is 28px tall: visible bar sits in top 15px,
+     * lower 13px is the glossy reflection. Align icons to the visible bar. */
+    int cy = stock ? bar_y + 7 : bar_y + bar_h / 2;
 
     if (stock)
     {
@@ -505,6 +506,7 @@ int fruit_brightness_screen(void)
     if (val < min_v) val = min_v;
     if (val > max_v) val = max_v;
 
+    menu_pane_page(false);
     char prev_title[MAX_PATH];
     enum themable_icons prev_icon = Icon_NOICON;
     bool had_title = sb_get_persistent_title(SCREEN_MAIN, prev_title,
@@ -582,12 +584,13 @@ int fruit_brightness_screen(void)
 int fruit_volume_screen(void)
 {
     int min_v = sound_min(SOUND_VOLUME);
-    int max_v = MIN(global_settings.volume_limit, sound_max(SOUND_VOLUME));
+    int max_v = sound_max(SOUND_VOLUME);
     int step = MAX(1, sound_steps(SOUND_VOLUME));
     int val = global_status.volume;
     if (val < min_v) val = min_v;
     if (val > max_v) val = max_v;
 
+    menu_pane_page(false);
     char prev_title[MAX_PATH];
     enum themable_icons prev_icon = Icon_NOICON;
     bool had_title = sb_get_persistent_title(SCREEN_MAIN, prev_title,
@@ -805,17 +808,14 @@ static const struct menu_item_ex *const clicker_rows[] = {
     &clicker_speaker_row, &clicker_headphone_row,
 };
 MENU(clicker_menu, LANG_FRUIT_CLICKER, NULL, clicker_rows);
-MENUITEM_SETTING_W_LABEL(clock_24_row, &global_settings.timeformat,
-                         ID2P(LANG_FRUIT_24_HOUR_CLOCK), NULL);
 MENUITEM_SETTING_W_LABEL(time_in_title_row, &global_settings.time_in_title,
                          ID2P(LANG_FRUIT_TIME_IN_TITLE), NULL);
 
 ROW(date_row, LANG_FRUIT_DATE, set_date_time, NULL);
 ROW(time_row, LANG_FRUIT_TIME, set_date_time, NULL);
-ROW(time_zone_row, LANG_FRUIT_TIME_ZONE, not_available, NULL);
 
 static const struct menu_item_ex *const date_time_rows[] = {
-    &date_row, &time_row, &time_zone_row, &clock_24_row, &time_in_title_row,
+    &date_row, &time_row, &time_in_title_row,
 };
 
 MENU(date_time_menu, LANG_FRUIT_DATE_TIME, NULL, date_time_rows);
@@ -823,7 +823,6 @@ MENU(date_time_menu, LANG_FRUIT_DATE_TIME, NULL, date_time_rows);
 ROW(about_row, LANG_ABOUT, show_about, NULL);
 ROW(main_menu_row, LANG_MAIN_MENU, main_menu_rows, NULL);
 ROW(music_menu_row, LANG_FRUIT_MUSIC_MENU, music_menu_rows, NULL);
-ROW(volume_limit_row, LANG_FRUIT_VOLUME_LIMIT, volume_limit, NULL);
 ROW(backlight_row, LANG_BACKLIGHT, backlight, NULL);
 ROW(brightness_row, LANG_BRIGHTNESS, brightness, NULL);
 ROW(language_row, LANG_LANGUAGE, language, NULL);
@@ -834,7 +833,7 @@ ROW(advanced_row, LANG_FRUIT_ADVANCED_SETTINGS, advanced_settings, NULL);
 
 static const struct menu_item_ex *const settings_rows[] = {
     &about_row, &shuffle_row, &repeat_row, &main_menu_row, &music_menu_row,
-    &volume_limit_row, &backlight_row, &brightness_row,
+    &backlight_row, &brightness_row,
     &clicker_menu, &date_time_menu,
     &language_row, &legal_row, &reset_row,
     &info_menu, &advanced_row,
@@ -909,13 +908,6 @@ static int in_place(const struct menu_item_ex *item, bool step)
         if (step)
             set_value(&g->keyclick, g->keyclick ? 0 : 2);
         return g->keyclick ? LANG_ON : LANG_OFF;
-    }
-    if (item == &clock_24_row)
-    {
-        /* timeformat 0 is the 24-hour clock */
-        if (step)
-            set_value(&g->timeformat, !g->timeformat);
-        return g->timeformat == 0 ? LANG_ON : LANG_OFF;
     }
     if (item == &time_in_title_row)
     {
@@ -1049,11 +1041,8 @@ enum list_pane_kind fruit_menu_item_pane(const struct menu_item_ex *menu,
                                          int *art)
 {
     (void)menu;
+    (void)item;
     *art = STOCK_ART_NO_CONTENT_MUSIC_PREVIEW;
-    if (item == &settings_menu)
-        return LIST_PANE_DEVICE;
-    if (item == &home_now_playing)
-        return LIST_PANE_PLAYING;
-    /* Keep the album cover preview for Music, Playlists, Sleep, etc. */
+    /* Keep the album cover animation on every Home menu row. */
     return LIST_PANE_ART;
 }
