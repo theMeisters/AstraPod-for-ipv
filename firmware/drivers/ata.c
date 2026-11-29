@@ -170,7 +170,7 @@ static ICODE_ATTR int wait_for_bsy(void)
         if (!(ATA_IN8(ATA_STATUS) & STATUS_BSY))
             return 1;
         keep_ata_active();
-        if (ata_state == ATA_SPINUP || TIME_AFTER(current_tick, start))
+        if (ata_state == ATA_SPINUP || TIME_AFTER(current_tick, start + 3))
             sleep(1);
         else
             yield();
@@ -194,7 +194,7 @@ static ICODE_ATTR int wait_for_rdy(void)
         if (ATA_IN8(ATA_ALT_STATUS) & STATUS_RDY)
             return 1;
         keep_ata_active();
-        if (ata_state == ATA_SPINUP || TIME_AFTER(current_tick, start))
+        if (ata_state == ATA_SPINUP || TIME_AFTER(current_tick, start + 3))
             sleep(1);
         else
             yield();

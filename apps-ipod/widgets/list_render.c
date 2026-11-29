@@ -1294,26 +1294,29 @@ static void marker(struct native_list *render, struct ui_rect clip, struct ui_re
     lcd_set_viewport(prior);
 }
 
-/* Compact pill toggle switch proportioned to match the left-side text font. */
+/* Pill toggle switch (26x16, r=8) matched to list font height, using identical
+ * anti-aliased pill geometry for both ON and OFF states. */
 static void draw_toggle_pill(struct ui_rect clip, struct ui_rect cell,
                              bool on, unsigned int accent,
                              unsigned int muted, unsigned int bg)
 {
     static bool masks_ready;
-    static unsigned char pill_mask[12 * 12];
-    static unsigned char knob_on_mask[8 * 8];
-    static unsigned char knob_off_mask[6 * 6];
+    static unsigned char outer_mask[2 * 8 * 8];
+    static unsigned char inner_mask[2 * 7 * 7];
+    static unsigned char knob_on_mask[2 * 6 * 6];
+    static unsigned char knob_off_mask[2 * 5 * 5];
     if (!masks_ready)
     {
-        round_rect_build_mask(pill_mask, 6, LCD_BLEND_OPAQUE);
-        round_rect_build_mask(knob_on_mask, 4, LCD_BLEND_OPAQUE);
-        round_rect_build_mask(knob_off_mask, 3, LCD_BLEND_OPAQUE);
+        round_rect_build_mask(outer_mask, 8, LCD_BLEND_OPAQUE);
+        round_rect_build_mask(inner_mask, 7, LCD_BLEND_OPAQUE);
+        round_rect_build_mask(knob_on_mask, 6, LCD_BLEND_OPAQUE);
+        round_rect_build_mask(knob_off_mask, 5, LCD_BLEND_OPAQUE);
         masks_ready = true;
     }
 
-    const int w = 22;
-    const int h = 12;
-    int px = cell.x + (cell.width - w) / 2;
+    const int w = 26;
+    const int h = 16;
+    int px = cell.x + cell.width - w;
     int py = cell.y + (cell.height - h) / 2;
     struct ui_rect box = { px, py, w, h };
     struct viewport vp;
@@ -1322,18 +1325,21 @@ static void draw_toggle_pill(struct ui_rect clip, struct ui_rect cell,
     struct viewport *prior = lcd_set_viewport(&vp);
     int rx = px - vp.x;
     int ry = py - vp.y;
+    fill_round_rect_aa(&screens[SCREEN_MAIN], rx, ry, w, h, 8,
+                       outer_mask, LCD_BLEND_OPAQUE);
     if (on)
     {
-        fill_round_rect_aa(&screens[SCREEN_MAIN], rx, ry, w, h, 6,
-                           pill_mask, LCD_BLEND_OPAQUE);
         lcd_set_foreground(bg);
-        fill_round_rect_aa(&screens[SCREEN_MAIN], rx + w - 10, ry + 2, 8, 8, 4,
+        fill_round_rect_aa(&screens[SCREEN_MAIN], rx + w - 14, ry + 2, 12, 12, 6,
                            knob_on_mask, LCD_BLEND_OPAQUE);
     }
     else
     {
-        draw_round_rect(&screens[SCREEN_MAIN], rx, ry, w, h, 6, 1);
-        fill_round_rect_aa(&screens[SCREEN_MAIN], rx + 3, ry + 3, 6, 6, 3,
+        lcd_set_foreground(bg);
+        fill_round_rect_aa(&screens[SCREEN_MAIN], rx + 1, ry + 1, w - 2, h - 2, 7,
+                           inner_mask, LCD_BLEND_OPAQUE);
+        lcd_set_foreground(muted);
+        fill_round_rect_aa(&screens[SCREEN_MAIN], rx + 3, ry + 3, 10, 10, 5,
                            knob_off_mask, LCD_BLEND_OPAQUE);
     }
     lcd_set_viewport(prior);
@@ -1608,9 +1614,12 @@ static void paint_row(struct native_list *render, struct ui_rect clip,
     const struct stock_art *glyph = &stock_art[STOCK_ART_SYSTEM_SUBMENU];
     int chevron_x = right + render->row_inset - 6 - glyph->width;
     bool art_chevron = aux == chevron && !rtl && ui_theme_art(&render->theme);
+    bool is_toggle_pill = aux && (!strcmp(aux, "ö") || !strcmp(aux, "÷"));
     int text_right = right;
     if (aux == chevron && chevron_selected)
         text_right = chevron_x - m[UI_METRIC_LIST_ACCESSORY_GAP];
+    else if (is_toggle_pill)
+        text_right = right - MAX(icon_size, 26) - m[UI_METRIC_LIST_ACCESSORY_GAP];
     else if (aux)
         text_right = arrow - m[UI_METRIC_LIST_ACCESSORY_GAP];
     else if (chevron_selected)

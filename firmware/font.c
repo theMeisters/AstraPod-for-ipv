@@ -476,6 +476,23 @@ static int font_load_internal(const char *path, size_t buf_size, int glyphs, boo
     if ( path_len >= MAX_PATH )
         return -1;
 
+#ifdef HAVE_PODBOX_FONT
+    /* PBF font cache size is fixed on load; check RAM before touching the disk
+     * so warm screen opens (Cover Flow, sheets, etc.) do zero HDD I/O. */
+    if (!private_cache && path_len > 4 &&
+        !strcasecmp(path + path_len - 4, ".pbf"))
+    {
+        int existing = find_font_index(path);
+        if (existing > FONT_SYSFIXED)
+        {
+            struct buflib_alloc_data *pd =
+                core_get_data(buflib_allocations[existing]);
+            pd->refcount++;
+            return existing;
+        }
+    }
+#endif
+
     //printf("\nfont_load_ex(%s, %d, %d)\n", path, buf_size, glyphs);
     int fd = open(path, O_RDONLY|O_BINARY);
     if ( fd < 0 )

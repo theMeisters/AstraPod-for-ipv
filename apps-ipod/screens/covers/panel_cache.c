@@ -35,7 +35,11 @@
 #define PANEL_DIR ROCKBOX_DIR "/podbox/cache/panel"
 #define PANEL_MAGIC 0x324c4e50u /* PNL2 */
 #define REMOTE_MAGIC 0x31525450u /* PTR1 */
+#ifdef IPOD_VIDEO
+#define PANEL_SLOTS 2
+#else
 #define PANEL_SLOTS 8
+#endif
 #define PANEL_BYTES (96 * 1024)
 #define PANEL_DISC_MARKS 256
 #define PANEL_PACK_ROWS (2 * ALBUM_BLUR_ROWS + 1)

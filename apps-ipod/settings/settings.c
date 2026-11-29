@@ -1029,6 +1029,12 @@ void settings_apply(bool read_disk)
         global_settings.fruit_music_menu &= 0x01ff;
 
     sound_settings_apply();
+#ifdef HAVE_ACCESSORY_SUPPLY
+    accessory_supply_set(global_settings.accessory_supply);
+#endif
+#ifdef HAVE_LINEOUT_POWEROFF
+    lineout_set(global_settings.lineout_active);
+#endif
 
     audio_set_buffer_margin(global_settings.buffer_margin);
 

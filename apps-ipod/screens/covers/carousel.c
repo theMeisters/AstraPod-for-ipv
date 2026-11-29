@@ -828,11 +828,18 @@ static size_t owned_bytes;
 static const struct carousel_model *resume_model;
 static struct db_summary_t resume_index;
 static bool resume_stock;
+static bool warm_valid;
+static unsigned int warm_buf_gen, warm_art_gen;
+static const struct carousel_model *warm_model;
+static const struct img_filter *warm_filter;
+static bool warm_stock;
+static bool pf_cfg_loaded;
 void carousel_forget_resume(void)
 {
     if (resume_handle > 0) core_free(resume_handle);
     resume_handle = 0;
     resume_model = NULL;
+    warm_valid = false;
 }
 static bool carousel_save_resume(void)
 {
@@ -2129,6 +2136,27 @@ static int read_pfraw(char* filename, int prio)
     }
 
     close( fh );
+    make_reflection(bm);
+    return hid;
+}
+
+static int alloc_empty_slide(void)
+{
+    size_t pix = (size_t)DISPLAY_WIDTH * DISPLAY_WIDTH;
+    size_t size = sizeof(int) + sizeof(struct dim) +
+                  sizeof(pix_t) * pix + reflection_bytes(pix);
+    int hid = buflib_alloc(&buf_ctx, size);
+    if (hid <= 0)
+        return -1;
+
+    char *block = buflib_get_data(&buf_ctx, hid);
+    *(int *)block = sizeof(int);
+    struct dim *bm = (struct dim *)(block + sizeof(int));
+    bm->width = DISPLAY_WIDTH;
+    bm->height = DISPLAY_WIDTH;
+    pix_t *px = (pix_t *)(bm + 1);
+    for (size_t i = 0; i < pix; i++)
+        px[i] = EMPTY_SLIDE_COLOR;
     make_reflection(bm);
     return hid;
 }
@@ -3460,7 +3488,7 @@ void carousel_reload(int (*compare)(const void *, const void *))
      * for every slide that has no cover yet. Zero is the honest answer when it
      * cannot be had: those slides then draw nothing until the screen is
      * reopened, which is where create_empty_slide() writes the file again. */
-    empty_slide_hid = read_pfraw(EMPTY_SLIDE, 0);
+    empty_slide_hid = alloc_empty_slide();
     if (empty_slide_hid < 0)
     {
         empty_slide_hid = 0;
@@ -4654,15 +4682,18 @@ static bool init(void)
 
     cpu_boost(true); /* revert in cleanup */
     pf_boosted = true;
-    storage_spin();
 
     wants_to_quit = false;
 
     /* must appear before config load */
     pf_placeholder_buf = NULL;
 
-    config_set_defaults(&pf_cfg); /* must appear before pf_config_load */
-    pf_config_load();
+    if (!pf_cfg_loaded)
+    {
+        config_set_defaults(&pf_cfg); /* must appear before pf_config_load */
+        pf_config_load();
+        pf_cfg_loaded = true;
+    }
 
     pf_stock = ui_theme_style(UI_STYLE_WPS_LAYOUT) == UI_WPS_LAYOUT_CLASSIC;
     ultra_flow_sync();
@@ -4746,8 +4777,19 @@ static bool init(void)
      * stops playback -- and with it the dynamic colours, which need a
      * current track. */
     buf = app_claim_buffer(&buf_size, "album covers");
+    /* Fast in-place warm resume when no other screen touched pluginbuf. */
+    bool warm_hit = warm_valid && !model->external &&
+                    warm_buf_gen == app_buffer_generation() &&
+                    warm_art_gen == art_cache_generation() &&
+                    warm_model == model && warm_stock == pf_stock &&
+                    warm_filter == carousel_filter() &&
+                    owned_buffer == buf && owned_bytes == buf_size &&
+                    empty_slide_hid > 0 &&
+                    db_summary_current(&carousel_idx) &&
+                    number_of_slides == model->count() &&
+                    number_of_slides > 0;
     /* restore checks the previous base/size before recording this claim */
-    bool restored = carousel_restore_resume(buf, buf_size);
+    bool restored = warm_hit || carousel_restore_resume(buf, buf_size);
     owned_buffer = buf; owned_bytes = buf_size;
     if (restored)
     {
@@ -4757,8 +4799,15 @@ static bool init(void)
         pf_state = pf_idle; step = 0; target = center_index;
         reset_slides();
         lcd_set_drawmode(DRMODE_FG);
+        warm_valid = !model->external;
+        warm_buf_gen = app_buffer_generation();
+        warm_art_gen = art_cache_generation();
+        warm_model = model;
+        warm_stock = pf_stock;
+        warm_filter = carousel_filter();
         return true;
     }
+    warm_valid = false;
 
     /* No failure to check for: the region is a static array, so the call either
      * returns it or panics because someone else is holding it. */
@@ -4850,24 +4899,10 @@ static bool init(void)
     buflib_init(&buf_ctx, (void *)carousel_idx.buf, carousel_idx.buf_sz);
     initialize_slide_cache();
 
-    if (!create_empty_slide(model->owns_cache_version &&
-                            pf_cfg.cache_version != CACHE_VERSION))
-    {
-        if (model->owns_cache_version)
-        {
-            pf_cfg.cache_version = CACHE_REBUILD;
-            pf_config_save();
-        }
-        error_wait(str(LANG_CAROUSEL_NO_PLACEHOLDER));
-        return false;
-    }
-
-    /* Model-specific one-off setup after the slide cache is up (album covers
-     * generates its pfraw fallback thumbnails here; artist portraits has none). */
     if (model->prepare)
         model->prepare();
 
-    if ((empty_slide_hid = read_pfraw(EMPTY_SLIDE, 0)) < 0)
+    if ((empty_slide_hid = alloc_empty_slide()) < 0)
     {
         error_wait(str(LANG_CAROUSEL_NO_PLACEHOLDER));
         return false;
@@ -4896,12 +4931,20 @@ static bool init(void)
 
     lcd_set_drawmode(DRMODE_FG);
 
+    warm_valid = !model->external;
+    warm_buf_gen = app_buffer_generation();
+    warm_art_gen = art_cache_generation();
+    warm_model = model;
+    warm_stock = pf_stock;
+    warm_filter = carousel_filter();
+
     return true;
 }
 
 /* carousel_reinit: full teardown + rebuild of the engine. */
 bool carousel_reinit(void)
 {
+    warm_valid = false;
     pf_random_count = 0;
     int index = center_index;
     cleanup();
@@ -8424,8 +8467,10 @@ static int album_covers_loop(unsigned *trace, bool restored_pixels,
     long speak_due = 0;         /* when the slide at rest is said; 0 none */
     long provider_at = current_tick;
     int remembered_index = -1;
+#ifndef IPOD_VIDEO
     int blur_index = -1;
     unsigned blur_slide_revision = 0, blur_art_revision = 0, blur_theme_revision = 0;
+#endif
     bool first_frame = true, panel_waiting = false, panel_settled = false;
     bool reopening = false;
     long request_panel_at = current_tick;
@@ -8680,8 +8725,16 @@ static int album_covers_loop(unsigned *trace, bool restored_pixels,
                               (bar_drop_waiting() || caption_waits);
         if (model->panel_request && !defer_prefetch)
         {
+#ifdef IPOD_VIDEO
+            /* Only load track-list panel when the user actually flips a cover,
+             * avoiding a 3-font + tagcache HDD burst on every scroll stop. */
+            if (panel.live && pf_state == pf_idle &&
+                (requested_center != center_index || !panel_settled ||
+                 !TIME_BEFORE(current_tick, request_panel_at)))
+#else
             if (pf_state == pf_idle && (requested_center != center_index ||
                 !panel_settled || !TIME_BEFORE(current_tick, request_panel_at)))
+#endif
             {
                 panel_request_window();
                 requested_center = center_index;
@@ -8692,12 +8745,15 @@ static int album_covers_loop(unsigned *trace, bool restored_pixels,
             {
                 panel_cache_window(NULL, 0);
                 album_blur_request_window(NULL, 0);
+#ifndef IPOD_VIDEO
                 blur_index = -1;
+#endif
                 panel_settled = false;
             }
             panel_waiting = panel_cache_pump();
         }
 
+#ifndef IPOD_VIDEO
         if (model->panel_request && !pf_stock && !defer_prefetch && pf_state == pf_idle &&
             (blur_index != center_index || blur_slide_revision != pf_slides_loaded ||
              blur_art_revision != art_cache_generation() ||
@@ -8718,6 +8774,7 @@ static int album_covers_loop(unsigned *trace, bool restored_pixels,
             if (panel.live)
                 panel.blur_source = sources[0];
         }
+#endif
 
         /* Merge status damage with the next cover/caption submission. */
         {
@@ -9860,7 +9917,7 @@ static int carousel_body(const struct carousel_model *m, const char *selected_fi
         font_prefetch_begin();
         prefetch_caption(center_index);
         font_prefetch_end();
-        long until = current_tick + 2 * HZ;
+        long until = current_tick + HZ / 5;
         while (lcd_active() && TIME_BEFORE(current_tick, until) &&
                (!restored_covers_ready() || font_prefetch_busy()))
             sleep(1);
@@ -9886,8 +9943,6 @@ static int carousel_body(const struct carousel_model *m, const char *selected_fi
 
     remember_current_cover();
     pf_left_key_valid = model->album_key && model->album_key(center_index, &pf_left_key);
-    if (cover_resume_dirty)
-        status_save(true);
     cleanup();
     ui_perf_end(trace);
     ui_perf_flow_path(flow_path.enter, flow_path.enter_why,

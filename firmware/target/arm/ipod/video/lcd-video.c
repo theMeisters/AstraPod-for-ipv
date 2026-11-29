@@ -1255,6 +1255,8 @@ bool lcd_active(void)
 #ifdef HAVE_LCD_SHUTDOWN
 void lcd_shutdown(void)
 {
+    _backlight_hw_enable(false);
+    sleep(HZ/50);
     lcd_sleep();
 }
 #endif /* HAVE_LCD_SHUTDOWN */

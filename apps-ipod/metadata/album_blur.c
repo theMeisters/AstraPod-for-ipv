@@ -36,7 +36,11 @@
 
 #define BLUR_DIR ROCKBOX_DIR "/podbox/cache/blur"
 #define BLUR_MAGIC 0x344c4250u
+#ifdef IPOD_VIDEO
+#define BLUR_SLOTS 2
+#else
 #define BLUR_SLOTS 8
+#endif
 #define BLUR_EDGE 240
 #define BLUR_W ((LCD_WIDTH + 3) / 4)
 #define BLUR_H ((LCD_HEIGHT + 3) / 4)

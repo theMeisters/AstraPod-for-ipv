@@ -2612,6 +2612,7 @@ static long level_artist(int level)
 /* The id of the book a track list is under -- its album, by the album artist
  * chosen above it or else the one whose book it is -- or NULL where this is
  * not one. */
+#ifndef IPOD_VIDEO
 static const char *level_book(struct browser_context *c, int level, int tag)
 {
     static char id[BOOK_ID_MAX];
@@ -2628,6 +2629,7 @@ static const char *level_book(struct browser_context *c, int level, int tag)
                              level_artist(level - 1), id, sizeof(id))
            ? id : NULL;
 }
+#endif
 
 /* Whether this level opens with a Resume row. */
 /* A book whose saved chapter played to its end is resumed from the chapter
@@ -2635,6 +2637,10 @@ static const char *level_book(struct browser_context *c, int level, int tag)
  * and there is nothing to resume. Nor is there in a book marked by hand. */
 static bool book_resume_row(struct browser_context *c, int level, int tag)
 {
+#ifdef IPOD_VIDEO
+    (void)c; (void)level; (void)tag;
+    return false;
+#else
     const char *book = level_book(c, level, tag);
 
     if (book == NULL || !book_resume_find(book, &resume_pos))
@@ -2649,6 +2655,7 @@ static bool book_resume_row(struct browser_context *c, int level, int tag)
         default:
             return false;
     }
+#endif
 }
 
 /* The album-table row of the album at 'seek' on 'level', or -1: placed by the

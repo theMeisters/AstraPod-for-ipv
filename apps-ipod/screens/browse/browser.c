@@ -378,9 +378,11 @@ static struct buflib_callbacks browser_aa_ops = {
 };
 
 static struct {
-    int item;                 /* -1 when empty */
+    unsigned int hash;        /* 0 when empty */
+    unsigned int stamp;       /* LRU recency clock */
     int w, h;                 /* a book cover can be narrower than its slot */
 } browser_aa_slot[TREE_AA_SLOTS];
+static unsigned int browser_aa_clock;
 
 /* Items that resolved to no art hash, which stays true until the list
  * reloads: finding that out costs a filtered search and a disk read, which a
@@ -389,14 +391,23 @@ static struct {
 static int browser_aa_no_hash[TREE_AA_NO_HASH];
 static int browser_aa_no_hash_next;
 
-static void browser_aa_reset(void)
+static void browser_aa_reset_no_hash(void)
 {
-    for (int i = 0; i < TREE_AA_SLOTS; i++)
-        browser_aa_slot[i].item = -1;
-    browser_aa_victim = 0;
     for (int i = 0; i < TREE_AA_NO_HASH; i++)
         browser_aa_no_hash[i] = -1;
     browser_aa_no_hash_next = 0;
+}
+
+static void browser_aa_reset(void)
+{
+    for (int i = 0; i < TREE_AA_SLOTS; i++)
+    {
+        browser_aa_slot[i].hash = 0;
+        browser_aa_slot[i].stamp = 0;
+    }
+    browser_aa_clock = 0;
+    browser_aa_victim = 0;
+    browser_aa_reset_no_hash();
 }
 
 void browser_albumart_invalidate(void)
@@ -527,10 +538,6 @@ const struct bitmap *browser_art_row(int selected_item, void *data,
     if (!browser_aa_ready(want))
         return NULL;
 
-    for (slot = 0; slot < TREE_AA_SLOTS; slot++)
-        if (browser_aa_slot[slot].item == selected_item)
-            goto hit;
-
     for (slot = 0; slot < TREE_AA_NO_HASH; slot++)
         if (browser_aa_no_hash[slot] == selected_item)
             return NULL;
@@ -549,18 +556,36 @@ const struct bitmap *browser_art_row(int selected_item, void *data,
         return NULL;
     }
 
+    for (slot = 0; slot < TREE_AA_SLOTS; slot++)
+        if (browser_aa_slot[slot].hash == hash)
+        {
+            browser_aa_slot[slot].stamp = ++browser_aa_clock;
+            goto hit;
+        }
+
     /* Both kinds of row want the placeholder returned transparently, so a row
      * with no art still fills its viewport; album and artist rows share one. */
     if (!art_cache_lookup_hash(hash, browser_aa_size_idx, aat, sizeof(aat), NULL))
         return NULL;    /* no art and no placeholder generated yet */
 
-    slot = browser_aa_victim;
-    browser_aa_victim = (browser_aa_victim + 1) % TREE_AA_SLOTS;
-    browser_aa_slot[slot].item = -1;    /* in case the load fails partway */
+    slot = 0;
+    for (int i = 0; i < TREE_AA_SLOTS; i++)
+    {
+        if (browser_aa_slot[i].hash == 0)
+        {
+            slot = i;
+            break;
+        }
+        if (browser_aa_clock - browser_aa_slot[i].stamp >
+            browser_aa_clock - browser_aa_slot[slot].stamp)
+            slot = i;
+    }
+    browser_aa_slot[slot].hash = 0;     /* in case the load fails partway */
 
     if (!browser_aa_load(aat, slot))
         return NULL;
-    browser_aa_slot[slot].item = selected_item;
+    browser_aa_slot[slot].hash = hash;
+    browser_aa_slot[slot].stamp = ++browser_aa_clock;
 
 hit:
     browser_aa_bm.width  = browser_aa_slot[slot].w;
@@ -866,10 +891,10 @@ static int update_dir(struct browser_album_panel *panel,
             changed = true;
         }
     }
-    /* the list's contents moved under us, so cached thumbnails (keyed by item
-     * index) no longer describe the rows they sit in */
+    /* Cached thumbnails are keyed by art hash and stay valid across list
+     * changes; only the per-list no-hash row indices need clearing. */
     if (changed)
-        browser_aa_reset();
+        browser_aa_reset_no_hash();
     /* if selected item is undefined */
     if (tc.selected_item == -1)
     {
@@ -1913,10 +1938,6 @@ static int browse_loop(struct browser_album_panel *panel, struct ui_scene *scene
         }
         if (start_wps)
             return exit_to_new_screen(GO_TO_WPS);
-        if (button && !IS_SYSEVENT(button))
-        {
-            storage_spin();
-        }
 
 
     check_rescan:

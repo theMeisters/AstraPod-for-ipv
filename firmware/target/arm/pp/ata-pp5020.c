@@ -154,7 +154,7 @@ static ICODE_ATTR int ata_wait_intrq(void)
         if (IDE0_CFG & IDE_CFG_INTRQ)
             return 1;
         ata_keep_active();
-        if (TIME_AFTER(current_tick, start))
+        if (TIME_AFTER(current_tick, start + 4))
             sleep(1);
         else
             yield();

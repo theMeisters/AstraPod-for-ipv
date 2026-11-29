@@ -3013,6 +3013,7 @@ static enum bg_result aa_run_pass(void)
     failed = !aborted && tcs.failed;
     tagcache_search_finish(&tcs);
 
+#ifndef IPOD_VIDEO
     /* Every book in the index, which the orphan sweep below then spares */
     if (!aborted)
     {
@@ -3021,6 +3022,7 @@ static enum bg_result aa_run_pass(void)
         book_index_each(aa_book_note, &books, &aa_book_text);
         book_index_each(aa_book_visit, &books, &aa_book_text);
     }
+#endif
     /* People and audiobook covers are found through the album rows, which
      * only the RAM copy has. Refused one, the pass keeps those still there. */
     if (!aborted && !failed)
@@ -3878,13 +3880,19 @@ static bool artist_build_tile(const struct artist_tile_job *job)
     unsigned hash = remote ? aa_hash(job->source.remote)
                            : ((unsigned)job->commit ^ 0xA7157002u);
 
+    /* Fast path: read the already pre-decoded 44x44 album .aat directly via
+     * RAM album table without failing a .tile open or writing a duplicate
+     * .tile copy back to the spinning HDD via slow non-DMA PIO writes. */
+    if (!remote && artist_ram_album_tile(job, dim))
+        return true;
+
     snprintf(file, sizeof(file), ARTIST_TILE_DIR "/%c%08x-%d.tile",
              remote ? 'r' : 'l', job->source.identity, dim);
-    /* Check the disk cache FIRST before any tagcache/HDD lookup. */
     if (artist_disk_read(file, hash, bytes))
         return true;
 
     bool ok = false;
+    bool from_aat = false;
     if (remote)
     {
 #ifdef HAVE_USB_PODLINK
@@ -3901,73 +3909,83 @@ static bool artist_build_tile(const struct artist_tile_job *job)
     }
     else
     {
-        /* Fast path: reuse an already pre-decoded 44x44 album .aat from RAM table. */
-        ok = artist_ram_album_tile(job, dim);
-        if (!ok)
+        bool portrait = artist_locate_first(job, &source, folder, first);
+        if (portrait)
+            ok = artist_decode(&source, dim);
+        if (!ok && *first)
         {
-            bool portrait = artist_locate_first(job, &source, folder, first);
-            if (portrait)
-                ok = artist_decode(&source, dim);
-            if (!ok && *first)
+            ok = artist_album_tile_by_key(art_cache_track_key(first), dim);
+            if (ok)
+                from_aat = true;
+            else
             {
-                ok = artist_album_tile_by_key(art_cache_track_key(first), dim);
-                if (!ok)
-                {
-                    source = (struct aa_src){ .path = first, .emb_pos = -1 };
-                    if (aa_find_file(first))
-                        source.path = aa_artpath;
-                    else
-                        aa_find_embedded(first, &source);
-                    ok = artist_decode(&source, dim);
-                }
+                source = (struct aa_src){ .path = first, .emb_pos = -1 };
+                if (aa_find_file(first))
+                    source.path = aa_artpath;
+                else
+                    aa_find_embedded(first, &source);
+                ok = artist_decode(&source, dim);
             }
         }
     }
-    if (ok)
+    if (ok && !from_aat)
         artist_disk_write(file, hash, bytes);
     return ok;
 }
 
 static void artist_tile_event(void)
 {
-    mutex_lock(&artist_mutex);
-    if (!artist_pending_count)
+    int built = 0;
+    for (int batch = 0; batch < 6; ++batch)
     {
-        mutex_unlock(&artist_mutex);
-        return;
-    }
-    struct artist_tile_job job = artist_pending[0];
-    mutex_unlock(&artist_mutex);
-
-    bool ready = artist_build_tile(&job);
-    mutex_lock(&artist_mutex);
-    struct artist_tile *slot = &artist_tiles[0];
-    for (int i = 0; i < ARTIST_TILE_SLOTS; ++i)
-    {
-        struct artist_tile *tile = &artist_tiles[i];
-        if (tile->dim == job.dim && tile->commit == job.commit &&
-            artist_same(&tile->source, &job.source))
+        mutex_lock(&artist_mutex);
+        if (!artist_pending_count)
         {
-            slot = tile;
+            mutex_unlock(&artist_mutex);
             break;
         }
-        if (artist_clock - tile->stamp > artist_clock - slot->stamp)
-            slot = tile;
+        struct artist_tile_job job = artist_pending[0];
+        mutex_unlock(&artist_mutex);
+
+        bool ready = artist_build_tile(&job);
+        mutex_lock(&artist_mutex);
+        struct artist_tile *slot = &artist_tiles[0];
+        for (int i = 0; i < ARTIST_TILE_SLOTS; ++i)
+        {
+            struct artist_tile *tile = &artist_tiles[i];
+            if (tile->dim == job.dim && tile->commit == job.commit &&
+                artist_same(&tile->source, &job.source))
+            {
+                slot = tile;
+                break;
+            }
+            if (artist_clock - tile->stamp > artist_clock - slot->stamp)
+                slot = tile;
+        }
+        slot->source = job.source;
+        slot->commit = job.commit;
+        slot->dim = job.dim;
+        slot->ready = ready;
+        slot->stamp = ++artist_clock;
+        slot->retry = current_tick + (job.source.remote[0] ? HZ : 10 * HZ);
+        if (ready)
+        {
+            memcpy(slot->pixels, artist_work,
+                   (size_t)job.dim * job.dim * sizeof(fb_data));
+            built++;
+        }
+        --artist_pending_count;
+        memmove(artist_pending, artist_pending + 1,
+                artist_pending_count * sizeof(*artist_pending));
+        bool more = artist_pending_count != 0;
+        mutex_unlock(&artist_mutex);
+
+        if (!more || bg_task_should_stop(&art_cache_task))
+            break;
     }
-    slot->source = job.source;
-    slot->commit = job.commit;
-    slot->dim = job.dim;
-    slot->ready = ready;
-    slot->stamp = ++artist_clock;
-    slot->retry = current_tick + (job.source.remote[0] ? HZ : 10 * HZ);
-    if (ready)
-    {
-        memcpy(slot->pixels, artist_work,
-               (size_t)job.dim * job.dim * sizeof(fb_data));
+    if (built)
         ++artist_generation;
-    }
-    --artist_pending_count;
-    memmove(artist_pending, artist_pending + 1, artist_pending_count * sizeof(*artist_pending));
+    mutex_lock(&artist_mutex);
     if (artist_pending_count)
         bg_task_post(&art_cache_task, AA_EVENT_ARTIST);
     mutex_unlock(&artist_mutex);

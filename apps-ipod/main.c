@@ -559,9 +559,13 @@ static void init_tagcache(void)
     boot_progress(BOOT_TAGCACHE, 0, 0, LANG_WAIT);
 
     tagcache_init();
+#ifndef IPOD_VIDEO
     file_index_init();
+#endif
     art_cache_init();
+#ifndef IPOD_VIDEO
     book_resume_idle_init();
+#endif
     bg_task_start();
 
     while (!tagcache_is_initialized())
@@ -908,10 +912,12 @@ static void init(void)
     browser_mem_init();
     filetype_init();
     tag_trim_init();
+#ifndef IPOD_VIDEO
     book_resume_init();
     listen_stats_init();
     book_marks_init();
     spoken_speed_init();
+#endif
 
     shortcuts_init();
 
@@ -944,7 +950,8 @@ static void init(void)
     output_pause_init();
     iap_setup(global_settings.serial_bitrate);
 #ifdef HAVE_USBSTACK
-    usb_log_file_init();
+    if (global_settings.debug_log_usb)
+        usb_log_file_init();
 #endif
     battery_log_init();
     accessory_supply_set(global_settings.accessory_supply);

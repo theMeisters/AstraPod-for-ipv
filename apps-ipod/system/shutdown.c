@@ -93,7 +93,7 @@ static bool clean_shutdown(enum shutdown_type sd_type,
     status_save(true);
 
 #if CONFIG_CHARGING && !defined(HAVE_POWEROFF_WHILE_CHARGING)
-    if(!charger_inserted())
+    if(sd_type == SHUTDOWN_REBOOT || !charger_inserted())
 #endif
     {
         bool batt_safe = battery_level_safe();

@@ -212,8 +212,12 @@ static bool filter_first_remote_keypress_enabled(int button, int data)
 
 static void button_tick(void)
 {
-#ifdef HAVE_WHEEL_WPS_CHORD
+#if defined(HAVE_WHEEL_WPS_CHORD) || (defined(IPOD_VIDEO) && !defined(BOOTLOADER))
     static unsigned int chord_wait;
+#endif
+#if defined(IPOD_VIDEO) && !defined(BOOTLOADER)
+    static unsigned int reboot_hold_ticks;
+    static bool reboot_triggered;
 #endif
     static int count = 0;
     static int repeat_speed = REPEAT_INTERVAL_START;
@@ -235,6 +239,30 @@ static void button_tick(void)
     button_remote_post();
 
     btn = button_read(&data);
+#if defined(IPOD_VIDEO) && !defined(BOOTLOADER)
+    if ((btn & (BUTTON_MENU | BUTTON_SELECT)) == (BUTTON_MENU | BUTTON_SELECT))
+    {
+        /* Holding MENU+SELECT on iPod Video triggers an abrupt clickwheel
+         * hardware reset after ~6 s while BCM2722 is still active, leaving a
+         * garbled frame before blackout. Suppress UI leakage and trigger an
+         * orderly software reboot after 2 s so backlight, LCD and HDD shut
+         * down cleanly first. */
+        chord_wait = 0;
+        post = false;
+        repeat = false;
+        skip_release = true;
+        if (!reboot_triggered && ++reboot_hold_ticks >= 2 * HZ)
+        {
+            reboot_triggered = true;
+            sys_reboot();
+        }
+        lastbtn = btn;
+        lastdata = data;
+        return;
+    }
+    reboot_hold_ticks = 0;
+    reboot_triggered = false;
+#endif
 #ifdef HAVE_SW_POWEROFF
     bool chord_blocks_poweroff = button_chord_blocks_poweroff(btn);
 #endif
@@ -245,7 +273,7 @@ static void button_tick(void)
     diff = btn ^ lastbtn;
     if(diff && (btn & diff) == 0)
     {
-#ifdef HAVE_WHEEL_WPS_CHORD
+#if defined(HAVE_WHEEL_WPS_CHORD) || (defined(IPOD_VIDEO) && !defined(BOOTLOADER))
         /* A tap shorter than the chord window still needs its down event. */
         if (chord_wait)
         {
@@ -285,11 +313,18 @@ static void button_tick(void)
             /* normal keypress */
             if ( btn != lastbtn )
             {
-#ifdef HAVE_WHEEL_WPS_CHORD
+#if defined(HAVE_WHEEL_WPS_CHORD) || (defined(IPOD_VIDEO) && !defined(BOOTLOADER))
                 /* Give the other key 60 ms from the debounced first down.
                  * A chord can otherwise commit an action on its first key. */
                 chord_wait = lastbtn == BUTTON_NONE &&
-                    (btn == BUTTON_SELECT || btn == BUTTON_PLAY) ? 1 + 6 * HZ / 100 : 0;
+                    (btn == BUTTON_SELECT
+#ifdef HAVE_WHEEL_WPS_CHORD
+                     || btn == BUTTON_PLAY
+#endif
+#if defined(IPOD_VIDEO) && !defined(BOOTLOADER)
+                     || btn == BUTTON_MENU
+#endif
+                    ) ? 1 + 6 * HZ / 100 : 0;
 #endif
                 post = true;
                 repeat = false;
@@ -395,7 +430,7 @@ static void button_tick(void)
                     }
                 }
             }
-#ifdef HAVE_WHEEL_WPS_CHORD
+#if defined(HAVE_WHEEL_WPS_CHORD) || (defined(IPOD_VIDEO) && !defined(BOOTLOADER))
             if (chord_wait) --chord_wait;
             if (!chord_wait)
 #endif

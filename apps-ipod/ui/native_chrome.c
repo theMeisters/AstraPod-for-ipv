@@ -38,9 +38,7 @@ static const char *const indicator_icons[CHROME_GLYPH_COUNT] = {
     "1", "2", "3", "4", "5", "6", "7",
     "·", "¸", "¹", "º",
 };
-static const char *const busy_icons[] = {
-    "á", "â", "ã", "ä", "å", "æ", "ç", "è",
-};
+#define BUSY_FRAMES 8
 
 void native_chrome_indicators(const struct native_chrome_state *state,
                              struct native_chrome_indicators *out)
@@ -75,7 +73,7 @@ static unsigned int busy_state(void)
     if (!busy)
         return BUSY_HIDDEN;
     unsigned frame = ui_clock_frame(USEC_TIMER) % BUSY_TURN;
-    return frame * ARRAYLEN(busy_icons) / BUSY_TURN;
+    return frame * BUSY_FRAMES / BUSY_TURN;
 }
 
 bool native_chrome_poll(struct native_chrome *chrome)
@@ -231,15 +229,10 @@ static struct status_layout art_layout(const struct native_chrome *chrome,
                  icon_size;
     if (play_shown)
         edge = play_left + ART_PLAY_INK_LEFT;
-    /* Where draw_icon puts the glyph in its slot, then the ink in that. */
-    int busy_width, busy_height;
-    font_getstringsize((const unsigned char *)busy_icons[0], &busy_width,
-                       &busy_height, chrome->icon_font);
-    int busy_ink = (busy_width - ART_BUSY_INK) / 2;
-    if (busy_width > icon_size || busy_height > icon_size)
-        busy_ink += (icon_size - busy_width) / 2;
+    /* Center the circular busy spinner inside its slot with ART_BUSY_INK spacing. */
+    int busy_ink = MAX(0, (icon_size - ART_BUSY_INK) / 2);
     out.busy_x = edge - ART_INK_GAP - ART_BUSY_INK - busy_ink;
-    if (chrome->state.busy < ARRAYLEN(busy_icons))
+    if (chrome->state.busy < BUSY_FRAMES)
         edge = out.busy_x + busy_ink;
 
 #ifdef ASTRAPOD_ROCK_COMPAT
@@ -707,6 +700,31 @@ static void draw_tray(const struct native_chrome *chrome,
 }
 #endif
 
+static void draw_busy_spinner(struct viewport *damage, int cx, int cy,
+                              unsigned int frame, unsigned background,
+                              unsigned foreground)
+{
+    /* Eight 2x2 dots arranged on a circle (r ≈ 4 px) with a clockwise fade. */
+    static const int8_t dot_xy[BUSY_FRAMES][2] = {
+        { -1, -5 }, {  2, -4 }, {  3, -1 }, {  2,  2 },
+        { -1,  3 }, { -4,  2 }, { -5, -1 }, { -4, -4 },
+    };
+    static const uint8_t alpha[BUSY_FRAMES] = {
+        255, 215, 175, 135, 100, 68, 42, 22,
+    };
+    int rx = cx - damage->x;
+    int ry = cy - damage->y;
+    for (unsigned int i = 0; i < BUSY_FRAMES; ++i)
+    {
+        unsigned int age = (frame + BUSY_FRAMES - i) % BUSY_FRAMES;
+        unsigned int a = alpha[age];
+        damage->fg_pattern = a == 255 ? foreground :
+                             color_blend(background, foreground, a);
+        lcd_fillrect(rx + dot_xy[i][0], ry + dot_xy[i][1], 2, 2);
+    }
+    damage->fg_pattern = foreground;
+}
+
 static void draw_indicators(const struct native_chrome *chrome, struct viewport *damage,
                             const struct native_chrome_indicators *icons,
                             struct status_layout layout, int x, int y, int size,
@@ -729,9 +747,9 @@ static void draw_indicators(const struct native_chrome *chrome, struct viewport 
                   x + cell, y + slide, size, battery);
     }
     damage->fg_pattern = foreground;
-    if (chrome->state.busy < ARRAYLEN(busy_icons))
-        draw_icon(damage, busy_icons[chrome->state.busy], chrome->icon_font,
-                  x + layout.busy_x, y, size, false);
+    if (chrome->state.busy < BUSY_FRAMES)
+        draw_busy_spinner(damage, x + layout.busy_x + size / 2, y + size / 2,
+                          chrome->state.busy, background, foreground);
 }
 
 void native_chrome_draw(const struct native_chrome *chrome, const char *left,

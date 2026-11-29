@@ -29,7 +29,19 @@ extern unsigned char pluginbuf[];
 
 /* Which long-lived screen holds the buffer, or NULL if none does. */
 static const char *buffer_owner;
+static const char *buffer_last_user;
+static unsigned int buffer_gen = 1;
 int app_buffer_is_claimed(void) { return buffer_owner != NULL; }
+unsigned int app_buffer_generation(void) { return buffer_gen; }
+
+static void note_user(const char *owner)
+{
+    if (!buffer_last_user || !owner || strcmp(buffer_last_user, owner) != 0)
+    {
+        buffer_gen++;
+        buffer_last_user = owner;
+    }
+}
 
 /* Transient use: finished before returning to the UI loop, so no release. */
 void* app_get_buffer(size_t *buffer_size, const char *owner)
@@ -37,6 +49,7 @@ void* app_get_buffer(size_t *buffer_size, const char *owner)
     if (buffer_owner)
         panicf("app_buffer: %s wants it, %s holds it", owner, buffer_owner);
 
+    note_user(owner);
     *buffer_size = PLUGIN_BUFFER_SIZE;
     return pluginbuf;
 }
@@ -47,6 +60,7 @@ void* app_claim_buffer(size_t *buffer_size, const char *owner)
     if (buffer_owner)
         panicf("app_buffer: %s wants it, %s holds it", owner, buffer_owner);
 
+    note_user(owner);
     buffer_owner = owner;
     *buffer_size = PLUGIN_BUFFER_SIZE;
     return pluginbuf;
