@@ -15,7 +15,7 @@ static const struct {
     uint32_t scrim, light;
     struct ui_theme_dynamic palette;
 } colors[UI_COLOR_COUNT] = {
-    [UI_COLOR_BACKGROUND]         = { "background",         0x000000, 0xf6f5f2, {UI_PALETTE_DOMINANT, 0, 15} },
+    [UI_COLOR_BACKGROUND]         = { "background",         0x000000, 0xf6f5f2, {0} },
     [UI_COLOR_FOREGROUND]         = { "foreground",         0xffffff, 0x181818, {0} },
     [UI_COLOR_MUTED]              = { "muted",              0xbdbdbd, 0x505050, {UI_PALETTE_VIVID, 85, 100} },
     [UI_COLOR_ACCENT]             = { "accent",             0xffffff, 0x12588e, {UI_PALETTE_VIVID, 60, 100} },
@@ -38,7 +38,7 @@ static const struct {
     [UI_COLOR_WPS_ACCENT]         = { "wps_accent",         0xffffff, 0x12588e, {UI_PALETTE_VIVID, 60, 100} },
     [UI_COLOR_WPS_METER]          = { "wps_meter",          0xffffff, 0x181818, {0} },
     [UI_COLOR_WPS_PANEL]          = { "wps_panel",          0x000000, 0xdddcd7, {UI_PALETTE_DOMINANT, 0, 30} },
-    [UI_COLOR_LIST_TINT]          = { "list_tint",          0x000000, 0xdddcd7, {UI_PALETTE_DOMINANT, 0, 40} },
+    [UI_COLOR_LIST_TINT]          = { "list_tint",          0x000000, 0xdddcd7, {0} },
     [UI_COLOR_HANDOFF_BG]          = { "handoff_bg",         0x000000, 0xf6f5f2, {0} },
     [UI_COLOR_HANDOFF_FG]          = { "handoff_fg",         0xffffff, 0x181818, {0} },
     [UI_COLOR_HANDOFF_MUTED]       = { "handoff_muted",      0x999999, 0x505050, {0} },
@@ -168,9 +168,9 @@ static const struct {
     const char *key;
     enum ui_bg_kind scrim;
 } backgrounds[] = {
-    [UI_BG_LIST]   = { "list",   UI_BG_BLURRED_COVER },
+    [UI_BG_LIST]   = { "list",   UI_BG_SOLID },
     [UI_BG_WPS]    = { "wps",    UI_BG_COVER_SCRIM },
-    [UI_BG_LYRICS] = { "lyrics", UI_BG_BLURRED_COVER },
+    [UI_BG_LYRICS] = { "lyrics", UI_BG_SOLID },
     [UI_BG_HANDOFF] = { "handoff", UI_BG_COVER_SCRIM },
 };
 

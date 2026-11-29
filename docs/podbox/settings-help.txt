@@ -2308,7 +2308,7 @@ Opens the recorder on iPod Classic. Press Select to start or split a
 recording. Press Play to pause or resume, Menu to stop or leave, and hold
 Select for Recording Settings.
 
-[action: Encoder Settings]
+[action: Encoder]
 Opens the bitrate setting when you select MP3. PCM Wave, AIFF and WavPack
 use their standard lossless encoding settings.
 

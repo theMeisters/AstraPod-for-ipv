@@ -30,9 +30,9 @@ enum list_pane_kind fruit_menu_item_pane(const struct menu_item_ex *menu,
 bool fruit_menu_describe(const struct menu_item_ex *item,
                          enum list_row_kind *kind, const char **value);
 bool fruit_menu_step(const struct menu_item_ex *item);
-/* Theme-aware horizontal Brightness slider (white stock on Fruit Company,
- * theme-colored gradient on Scrim). */
+/* Theme-aware horizontal Brightness and Volume sliders. */
 int fruit_brightness_screen(void);
+int fruit_volume_screen(void);
 /* Immediate stock-iPod-style Sleep (no sub-menu). */
 int fruit_sleep_now(void);
 

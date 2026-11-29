@@ -504,7 +504,7 @@ MENUITEM_FUNCTION(main_menu_config_item, 0, ID2P(LANG_MAIN_MENU_SETTINGS),
 
 MAKE_MENU(main_menu_, ID2P(LANG_SETTINGS), NULL,
         Icon_Submenu_Entered,
-        &sound_settings,
+        &volume_item,
         &playback_settings,
 #ifdef HAVE_RECORDING
         &recording_settings_menu,

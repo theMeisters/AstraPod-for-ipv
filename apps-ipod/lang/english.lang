@@ -668,13 +668,13 @@
   desc: in the main menu
   user: core
   <source>
-    *: "Sound Settings"
+    *: "Sound"
   </source>
   <dest>
-    *: "Sound Settings"
+    *: "Sound"
   </dest>
   <voice>
-    *: "Sound Settings"
+    *: "Sound"
   </voice>
 </phrase>
 <phrase>
@@ -1259,13 +1259,13 @@
   desc: in settings_menu()
   user: core
   <source>
-    *: "Playback Settings"
+    *: "Playback"
   </source>
   <dest>
-    *: "Playback Settings"
+    *: "Playback"
   </dest>
   <voice>
-    *: "Playback Settings"
+    *: "Playback"
   </voice>
 </phrase>
 <phrase>
@@ -4653,15 +4653,15 @@
   user: core
   <source>
     *: none
-    recording: "Recording Settings"
+    recording: "Recording"
   </source>
   <dest>
     *: none
-    recording: "Recording Settings"
+    recording: "Recording"
   </dest>
   <voice>
     *: none
-    recording: "Recording Settings"
+    recording: "Recording"
   </voice>
 </phrase>
 <phrase>
@@ -5177,15 +5177,15 @@
   user: core
   <source>
     *: none
-    recording: "Encoder Settings"
+    recording: "Encoder"
   </source>
   <dest>
     *: none
-    recording: "Encoder Settings"
+    recording: "Encoder"
   </dest>
   <voice>
     *: none
-    recording: "Encoder Settings"
+    recording: "Encoder"
   </voice>
 </phrase>
 <phrase>
@@ -19330,13 +19330,13 @@
   desc: in UI Settings, the group holding the parts a theme is built from
   user: core
   <source>
-    *: "Theme Settings"
+    *: "Theme"
   </source>
   <dest>
-    *: "Theme Settings"
+    *: "Theme"
   </dest>
   <voice>
-    *: "Theme Settings"
+    *: "Theme"
   </voice>
 </phrase>
 <phrase>

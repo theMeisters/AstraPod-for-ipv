@@ -62,33 +62,9 @@ const struct settings_list *volume_limit_setting(void)
     return &setting;
 }
 
-static int volume_limit_callback(int action,
-                                 const struct menu_item_ex *this_item,
-                                 struct gui_synclist *this_list)
-{
-    (void)this_item;
-    (void)this_list;
-
-    switch (action)
-    {
-        case ACTION_ENTER_MENUITEM:
-            option_screen(volume_limit_setting(), NULL, false,
-                          ID2P(LANG_VOLUME_LIMIT));
-            /* Fallthrough */
-        case ACTION_EXIT_MENUITEM: /* on exit */
-            setvol();
-            break;
-    }
-    return action;
-}
-
 /** Sound menu **/
-MENUITEM_SETTING(volume, &global_status.volume, NULL);
-MENUITEM_SETTING(volume_limit, &global_settings.volume_limit, volume_limit_callback);
-MENUITEM_SETTING(balance, &global_settings.balance, NULL);
+MENUITEM_SETTING_EXPORTED(volume_item, &global_status.volume, NULL);
 
 MAKE_MENU(sound_settings, ID2P(LANG_SOUND_SETTINGS), NULL, Icon_Audio,
-          &volume,
-          &volume_limit,
-          &balance
+          &volume_item
          );

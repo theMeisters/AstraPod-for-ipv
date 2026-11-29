@@ -22,6 +22,7 @@
 #include "lang.h"
 #include "kernel.h"
 #include "audio.h"
+#include "sound.h"
 #include "playlist/playlist.h"
 #include "settings/settings.h"
 #include "input/action.h"
@@ -372,9 +373,29 @@ static unsigned rgb24_to_565(uint32_t rgb)
     return LCD_RGBPACK((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255);
 }
 
-/* Full-screen horizontal Brightness slider: stock white iPod Video 5.5G style
- * in Fruit Company, and theme-colored vertical gradient in Scrim. */
-static void paint_stock_brightness(int val, int min_v, int max_v)
+static void draw_speaker_glyph_col(int cx, int cy, bool loud, unsigned col)
+{
+    lcd_set_foreground(col);
+    /* Speaker body + cone */
+    lcd_fillrect(cx - 5, cy - 2, 3, 5);
+    lcd_vline(cx - 2, cy - 3, cy + 3);
+    lcd_vline(cx - 1, cy - 4, cy + 4);
+    lcd_vline(cx,     cy - 5, cy + 5);
+    if (loud)
+    {
+        /* Two sound waves */
+        lcd_vline(cx + 3, cy - 2, cy + 2);
+        lcd_drawpixel(cx + 2, cy - 3);
+        lcd_drawpixel(cx + 2, cy + 3);
+        lcd_vline(cx + 6, cy - 4, cy + 4);
+        lcd_drawpixel(cx + 5, cy - 5);
+        lcd_drawpixel(cx + 5, cy + 5);
+    }
+}
+
+/* Full-screen horizontal Brightness / Volume slider: stock white iPod style
+ * in Fruit Company, fixed solid dark gray with adaptive accent fill in Scrim. */
+static void paint_stock_slider(int val, int min_v, int max_v, bool is_volume)
 {
     struct viewport vp;
     viewport_set_defaults(&vp, SCREEN_MAIN);
@@ -407,8 +428,16 @@ static void paint_stock_brightness(int val, int min_v, int max_v)
             ui_art_tile(STOCK_ART_NOWPLAYING_PROGRESSBAR_ACTIVE_BACKGROUND,
                         bar_x + filled, bar_y, bar_w - filled, true, clip);
 
-        draw_sun_glyph_col(bar_x - 20, cy, false, LCD_RGBPACK(150, 156, 164));
-        draw_sun_glyph_col(bar_x + bar_w + 20, cy, true, LCD_RGBPACK(58, 62, 68));
+        if (is_volume)
+        {
+            draw_speaker_glyph_col(bar_x - 20, cy, false, LCD_RGBPACK(150, 156, 164));
+            draw_speaker_glyph_col(bar_x + bar_w + 20, cy, true, LCD_RGBPACK(58, 62, 68));
+        }
+        else
+        {
+            draw_sun_glyph_col(bar_x - 20, cy, false, LCD_RGBPACK(150, 156, 164));
+            draw_sun_glyph_col(bar_x + bar_w + 20, cy, true, LCD_RGBPACK(58, 62, 68));
+        }
     }
     else
     {
@@ -418,24 +447,17 @@ static void paint_stock_brightness(int val, int min_v, int max_v)
         album_palette_snapshot(&palette);
 
         unsigned bg = rgb24_to_565(ui_theme_color(&theme, UI_COLOR_BACKGROUND, &palette));
-        unsigned tint = rgb24_to_565(ui_theme_color(&theme, UI_COLOR_LIST_TINT, &palette));
         unsigned accent = rgb24_to_565(ui_theme_color(&theme, UI_COLOR_ACCENT, &palette));
         unsigned fg = rgb24_to_565(ui_theme_color(&theme, UI_COLOR_FOREGROUND, &palette));
         unsigned muted = rgb24_to_565(ui_theme_color(&theme, UI_COLOR_MUTED, &palette));
 
-        unsigned grad_top = color_blend(tint != bg ? tint : bg, accent, 58);
-        unsigned grad_bot = color_blend(bg, LCD_BLACK, 85);
-        for (int y = 0; y < body_h; y++)
-        {
-            unsigned alpha = (unsigned)(y * 255 / MAX(1, body_h - 1));
-            lcd_set_foreground(color_blend(grad_top, grad_bot, alpha));
-            lcd_hline(0, LCD_WIDTH - 1, top_y + y);
-        }
+        lcd_set_foreground(bg);
+        lcd_fillrect(0, top_y, LCD_WIDTH, body_h);
 
         /* Scrim themed horizontal bar */
         int track_h = 18;
         int track_y = cy - track_h / 2;
-        unsigned border = color_blend(grad_top, fg, 95);
+        unsigned border = color_blend(bg, fg, 95);
         unsigned track_top = color_blend(bg, LCD_BLACK, 110);
         unsigned track_bot = color_blend(bg, fg, 35);
         lcd_set_foreground(border);
@@ -457,8 +479,16 @@ static void paint_stock_brightness(int val, int min_v, int max_v)
                 lcd_hline(bar_x, bar_x + filled - 1, track_y + row);
             }
         }
-        draw_sun_glyph_col(bar_x - 20, cy, false, muted);
-        draw_sun_glyph_col(bar_x + bar_w + 20, cy, true, fg);
+        if (is_volume)
+        {
+            draw_speaker_glyph_col(bar_x - 20, cy, false, muted);
+            draw_speaker_glyph_col(bar_x + bar_w + 20, cy, true, fg);
+        }
+        else
+        {
+            draw_sun_glyph_col(bar_x - 20, cy, false, muted);
+            draw_sun_glyph_col(bar_x + bar_w + 20, cy, true, fg);
+        }
     }
 
     lcd_set_viewport(prev);
@@ -484,7 +514,7 @@ int fruit_brightness_screen(void)
     bool prev_menu_back = action_set_menu_back(true);
     struct ui_scene scene = {0};
     ui_scene_open_page(&scene, "stock-brightness-push");
-    paint_stock_brightness(val, min_v, max_v);
+    paint_stock_slider(val, min_v, max_v, false);
 
     int ret = 0;
     bool done = false;
@@ -503,7 +533,7 @@ int fruit_brightness_screen(void)
                     val++;
                     global_settings.brightness = val;
                     backlight_set_brightness(val);
-                    paint_stock_brightness(val, min_v, max_v);
+                    paint_stock_slider(val, min_v, max_v, false);
                 }
                 break;
             case ACTION_SETTINGS_DEC:
@@ -516,7 +546,7 @@ int fruit_brightness_screen(void)
                     val--;
                     global_settings.brightness = val;
                     backlight_set_brightness(val);
-                    paint_stock_brightness(val, min_v, max_v);
+                    paint_stock_slider(val, min_v, max_v, false);
                 }
                 break;
             case ACTION_STD_OK:
@@ -526,7 +556,7 @@ int fruit_brightness_screen(void)
                 done = true;
                 break;
             case ACTION_REDRAW:
-                paint_stock_brightness(val, min_v, max_v);
+                paint_stock_slider(val, min_v, max_v, false);
                 break;
             case ACTION_NONE:
                 sb_update(SCREEN_MAIN, false);
@@ -545,6 +575,92 @@ int fruit_brightness_screen(void)
 
     sb_set_persistent_title(had_title ? prev_title : NULL, prev_icon, SCREEN_MAIN);
     ui_scene_close_modal(&scene, ret != MENU_ATTACHED_USB, "stock-brightness-pop");
+    action_set_menu_back(prev_menu_back);
+    return ret;
+}
+
+int fruit_volume_screen(void)
+{
+    int min_v = sound_min(SOUND_VOLUME);
+    int max_v = MIN(global_settings.volume_limit, sound_max(SOUND_VOLUME));
+    int step = MAX(1, sound_steps(SOUND_VOLUME));
+    int val = global_status.volume;
+    if (val < min_v) val = min_v;
+    if (val > max_v) val = max_v;
+
+    char prev_title[MAX_PATH];
+    enum themable_icons prev_icon = Icon_NOICON;
+    bool had_title = sb_get_persistent_title(SCREEN_MAIN, prev_title,
+                                             sizeof(prev_title), &prev_icon);
+    sb_set_persistent_title(str(LANG_VOLUME), Icon_NOICON, SCREEN_MAIN);
+
+    bool prev_menu_back = action_set_menu_back(true);
+    struct ui_scene scene = {0};
+    ui_scene_open_page(&scene, "stock-volume-push");
+    paint_stock_slider(val, min_v, max_v, true);
+
+    int ret = 0;
+    bool done = false;
+    while (!done)
+    {
+        int action = get_action(CONTEXT_SETTINGS, HZ);
+        switch (action)
+        {
+            case ACTION_SETTINGS_INC:
+            case ACTION_SETTINGS_INCREPEAT:
+            case ACTION_SETTINGS_INCBIGSTEP:
+            case ACTION_STD_NEXT:
+            case ACTION_STD_NEXTREPEAT:
+                if (val < max_v)
+                {
+                    val = MIN(max_v, val + step);
+                    global_status.volume = val;
+                    sound_set_volume(val);
+                    paint_stock_slider(val, min_v, max_v, true);
+                }
+                break;
+            case ACTION_SETTINGS_DEC:
+            case ACTION_SETTINGS_DECREPEAT:
+            case ACTION_SETTINGS_DECBIGSTEP:
+            case ACTION_STD_PREV:
+            case ACTION_STD_PREVREPEAT:
+                if (val > min_v)
+                {
+                    val = MAX(min_v, val - step);
+                    global_status.volume = val;
+                    sound_set_volume(val);
+                    paint_stock_slider(val, min_v, max_v, true);
+                }
+                break;
+            case ACTION_STD_OK:
+            case ACTION_STD_CANCEL:
+            case ACTION_STD_MENU:
+                global_status.last_volume_change = 0;
+                status_save(true);
+                done = true;
+                break;
+            case ACTION_REDRAW:
+                paint_stock_slider(val, min_v, max_v, true);
+                break;
+            case ACTION_NONE:
+                sb_update(SCREEN_MAIN, false);
+                ui_flush_dirty();
+                break;
+            default:
+                if (default_event_handler(action) == SYS_USB_CONNECTED)
+                {
+                    global_status.last_volume_change = 0;
+                    status_save(true);
+                    ret = MENU_ATTACHED_USB;
+                    done = true;
+                }
+                break;
+        }
+    }
+
+    global_status.last_volume_change = 0;
+    sb_set_persistent_title(had_title ? prev_title : NULL, prev_icon, SCREEN_MAIN);
+    ui_scene_close_modal(&scene, ret != MENU_ATTACHED_USB, "stock-volume-pop");
     action_set_menu_back(prev_menu_back);
     return ret;
 }

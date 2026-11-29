@@ -697,9 +697,6 @@ bool option_screen(const struct settings_list *setting,
             if (!cb_on_changed || (*variable != oldvalue))
             {
                 function(*variable);
-                /* Notify the Now Playing volume display. */
-                if (function == sound_get_fn(SOUND_VOLUME))
-                    volume_mark_changed();
             }
         }
 

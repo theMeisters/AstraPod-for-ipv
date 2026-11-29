@@ -1522,8 +1522,9 @@ static void paint_row(struct native_list *render, struct ui_rect clip,
                 const char *at = strchr(agent_icons, value[1]);
                 glyph = at ? glyphs[at - agent_icons] : NULL;
             }
-            unsigned int icon_fg = (checkbox_checked && !lit) ?
-                render->colors[UI_COLOR_ACCENT] : fg;
+            unsigned int icon_fg = checkbox_glyph ?
+                (checkbox_checked ? render->colors[UI_COLOR_ACCENT]
+                                  : render->colors[UI_COLOR_MUTED]) : fg;
             draw_text(render, clip, icon_cell, render->icon_font, icon_fg,
                       glyph, false, 0, false);
         }

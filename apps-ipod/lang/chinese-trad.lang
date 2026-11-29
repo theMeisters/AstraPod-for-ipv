@@ -438,10 +438,10 @@
   desc: in settings_menu()
   user: core
   <source>
-    *: "Playback Settings"
+    *: "Playback"
   </source>
   <dest>
-    *: "播放設定"
+    *: "播放"
   </dest>
   <voice>
     *: "Playback"
@@ -7366,10 +7366,10 @@
   desc: title for the playlist viewer settings menus
   user: core
   <source>
-    *: "Playlist Viewer Settings"
+    *: "Playlist Viewer"
   </source>
   <dest>
-    *: "播放清單設置"
+    *: "播放清單檢視器"
   </dest>
   <voice>
     *: "播放清單設置"
