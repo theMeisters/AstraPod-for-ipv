@@ -19,7 +19,7 @@
 
 extern const struct menu_item_ex main_menu_, info_menu, album_covers_menu,
     lib_menu, moods_menu, journeys_menu, spike_menu, viewer_settings_menu,
-    spun_menu, text_viewer_menu, playlist_options, tagcache_menu, file_menu,
+    text_viewer_menu, playlist_options, tagcache_menu, file_menu,
     music_menu;
 const struct menu_item_ex *fruit_menu_root(void);
 
@@ -98,7 +98,7 @@ __attribute__((constructor)) static void menu_dump(void)
         { "album_covers", &album_covers_menu }, { "sound_library", &lib_menu },
         { "moods", &moods_menu }, { "journeys", &journeys_menu },
         { "spike", &spike_menu }, { "playlist_viewer", &viewer_settings_menu },
-        { "spun", &spun_menu }, { "text_viewer", &text_viewer_menu },
+        { "text_viewer", &text_viewer_menu },
         { "playlist_options", &playlist_options },
         { "database", &tagcache_menu }, { "files", &file_menu },
         { "music", &music_menu },
