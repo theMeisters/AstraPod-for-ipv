@@ -1312,8 +1312,6 @@ static int shortcut_menu_callback(int action,
 MENUITEM_RETURNVALUE(shortcut_menu, ID2P(LANG_SHORTCUTS), GO_TO_SHORTCUTMENU,
                         shortcut_menu_callback, Icon_Bookmark);
 
-MENUITEM_RETURNVALUE(file_browser, ID2P(LANG_DIR_BROWSER), GO_TO_FILEBROWSER,
-                        NULL, Icon_file_view_menu);
 MENUITEM_RETURNVALUE(db_browser, ID2P(LANG_MUSIC_BROWSER), GO_TO_DBBROWSER,
                         NULL, Icon_Audio);
 MENUITEM_RETURNVALUE(album_covers_item, ID2P(LANG_ALBUM_COVERS),
@@ -1456,7 +1454,6 @@ static struct menu_table menu_table[] = {
 #ifdef HAVE_USB_PODLINK
     { "cider", &cider_item },
 #endif
-    { "files", &file_browser },
     { "wps", &wps_item },
     { "random", &random_album_item },
     { "playlists", &playlists },
@@ -1527,7 +1524,6 @@ static void root_menu_apply_canonical_order(void)
 #endif
     };
     static const struct menu_item_ex * const after_tagnavi[] = {
-        &file_browser,
         &system_menu_,
         &random_album_item,
         &sleep_item,
