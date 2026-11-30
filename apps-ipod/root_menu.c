@@ -1102,18 +1102,11 @@ extern struct menu_item_ex
         info_menu;
 
 /* One tree. Settings Mode decides how much of it is shown rather than which of
- * two menus opens -- see the enum in settings.h.
- *
- * Opens on Sound Settings, with Search scrolled off the top rather than merely
- * unselected. Search is a way *into* the tree rather than a part of it, and a
- * settings screen whose first row is a search box reads as though that is
- * where the settings start. Same treatment the album lists give [Random] and
- * <All tracks>: one flick of the wheel brings it back. */
+ * two menus opens -- see the enum in settings.h. */
 static int settings_scrn(void * param)
 {
     (void)param;
-    int selected = 1;
-    menu_set_pending_top_item(1);
+    int selected = 0;
     return menu_result(do_menu(&main_menu_, &selected, NULL, false));
 }
 
