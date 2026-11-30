@@ -111,7 +111,7 @@ Set metrics with `metric.<name>=<unsigned decimal integer>`. Coordinates, offset
 | --- | --- |
 | List viewport | `list_x=10`, `list_y=46`, `list_bottom=10`, `row_height=30` |
 | List row | `list_icon_size=24`, `list_icon_margin=2`, `list_icon_gap=10`, `list_text_padding=12`, `list_text_height=20`, `list_right_padding=4`, `list_selection_width=3`, `list_selection_alpha=14`, `list_accessory_gap=9`, `list_tint_alpha=15` |
-| List art and detail | `list_art_size=44`, `list_art_row_height=48`, `list_art_top_gap=5`, `list_art_bottom_gap=3`, `list_header_height=68`, `list_header_bottom_gap=4`, `list_notes_height=62`, `list_aux_padding=3` |
+| List art and detail | `list_art_size=44`, `list_art_row_height=48`, `list_art_top_gap=6`, `list_art_bottom_gap=6`, `list_header_height=68`, `list_header_bottom_gap=8`, `list_notes_height=62`, `list_aux_padding=3` |
 | Status bar | `status_height=35`, `status_pad_left=10`, `status_pad_right=7`, `status_icon_size=24`, `status_icon_gap=2`, `status_group_gap=9`, `status_clock_width=70`, `status_clock_numeric_width=118`, `status_link_gap=10`, `status_text_y=8`, `status_title_height=20`, `status_icon_y=5` |
 | Modal panel | `modal_padding=10`, `modal_edge_margin=12`, `modal_border_width=2`, `modal_button_gap=18`, `modal_button_pad_x=12`, `modal_button_pad_y=5` |
 | Cover | `cover_size=240` |

@@ -159,7 +159,7 @@ static const struct {
     [UI_METRIC_LIST_ART_TOP_GAP]              = { "list_art_top_gap",              6,  0, 20 },
     [UI_METRIC_LIST_ART_BOTTOM_GAP]           = { "list_art_bottom_gap",           6,  0, 20 },
     [UI_METRIC_LIST_HEADER_HEIGHT]            = { "list_header_height",          68,  0, 120 },
-    [UI_METRIC_LIST_HEADER_BOTTOM_GAP]        = { "list_header_bottom_gap",        4,  0, 20 },
+    [UI_METRIC_LIST_HEADER_BOTTOM_GAP]        = { "list_header_bottom_gap",        8,  0, 20 },
     [UI_METRIC_LIST_NOTES_HEIGHT]             = { "list_notes_height",           62,  0, 120 },
     [UI_METRIC_LIST_AUX_PADDING]              = { "list_aux_padding",             3,  0, 20 },
 };
@@ -253,6 +253,7 @@ static void classic(struct ui_theme *theme)
         { UI_METRIC_MODAL_BORDER_WIDTH, 1 },
         { UI_METRIC_LIST_ART_SIZE, 55 }, { UI_METRIC_LIST_ART_ROW_HEIGHT, 55 },
         { UI_METRIC_LIST_ART_TOP_GAP, 0 }, { UI_METRIC_LIST_ART_BOTTOM_GAP, 0 },
+        { UI_METRIC_LIST_HEADER_BOTTOM_GAP, 4 },
     };
     for (size_t i = 0; i < ARRAY_COUNT(color_set); i++)
         theme->color[color_set[i].role] = color_set[i].rgb;
