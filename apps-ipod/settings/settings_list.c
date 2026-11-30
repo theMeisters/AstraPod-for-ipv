@@ -677,6 +677,11 @@ static void iap_enabled_set(bool enable)
 #endif
 }
 
+static void lineout_mode_set(int mode)
+{
+    iap_lineout_apply(mode);
+}
+
 static void albumart_callback(int mode)
 {
     set_albumart_mode(mode);
@@ -1047,8 +1052,9 @@ const struct settings_list settings[] = {
            ID2P(LANG_SERIAL_BITRATE_38400),ID2P(LANG_SERIAL_BITRATE_57600)),
     OFFON_SETTING(0, accessory_supply, LANG_ACCESSORY_SUPPLY,
                   false, "accessory power supply", accessory_supply_set),
-    OFFON_SETTING(0, lineout_active, LANG_LINEOUT,
-                  false, "lineout", lineout_set),
+    CHOICE_SETTING(0, lineout_active, LANG_LINEOUT, 2, "lineout",
+                   "off,on,auto", lineout_mode_set, 3,
+                   ID2P(LANG_OFF), ID2P(LANG_ON), ID2P(LANG_AUTO)),
 #ifdef HAVE_COMPOSITE_VIDEO_OUT
     /* Each change restarts the TV picture, so only a selected value does. */
     CHOICE_SETTING(F_CB_ON_SELECT_ONLY|F_CB_ONLY_IF_CHANGED, tv_out_size,

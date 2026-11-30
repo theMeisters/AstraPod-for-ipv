@@ -1013,7 +1013,7 @@ struct user_settings
     int iap_identity;    /* USB_IDENTITY_*: the model accessories are told */
     int serial_bitrate; /* 0=auto 1=9600 2=19200 3=38400 4=57600 */
     bool accessory_supply; /* 0=off 1=on, accessory power supply for iPod */
-    bool lineout_active;
+    int lineout_active; /* 0=off 1=on 2=auto */
 #ifdef HAVE_COMPOSITE_VIDEO_OUT
     int tv_out_size;      /* 0 the LCD pixel for pixel, 1 doubled */
 #ifdef HAVE_VIDEOOUT_STANDARD

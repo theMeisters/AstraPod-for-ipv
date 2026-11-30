@@ -790,6 +790,20 @@ bool iap_accessory_present(void)
            TIME_BEFORE(current_tick, last_frame_tick + 5*HZ);
 }
 
+void iap_lineout_apply(int mode)
+{
+    bool enable;
+    if (mode == 2)
+        enable =
+#ifdef HAVE_IAP_ACCESSORY_POLL
+            iap_accessory_plugged() ||
+#endif
+            iap_accessory_present();
+    else
+        enable = (mode == 1);
+    lineout_set(enable);
+}
+
 /* Off, the serial line is ignored and an attached accessory forgotten, with
  * whatever it left in the buffer and any seek it held */
 void iap_enable(bool enable)
@@ -1417,6 +1431,26 @@ void iap_periodic(void)
 #ifdef HAVE_IAP_ACCESSORY_POLL
     iap_accessory_poll();
 #endif
+    {
+        static int prev_auto_lineout = -1;
+        if (global_settings.lineout_active == 2)
+        {
+            bool want =
+#ifdef HAVE_IAP_ACCESSORY_POLL
+                iap_accessory_plugged() ||
+#endif
+                iap_accessory_present();
+            if (want != prev_auto_lineout)
+            {
+                lineout_set(want);
+                prev_auto_lineout = want;
+            }
+        }
+        else
+        {
+            prev_auto_lineout = -1;
+        }
+    }
     if (departure_deadline && TIME_AFTER(current_tick, departure_deadline))
     {
         departure_deadline = 0;

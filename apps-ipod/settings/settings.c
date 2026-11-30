@@ -1046,7 +1046,7 @@ void settings_apply(bool read_disk)
     accessory_supply_set(global_settings.accessory_supply);
 #endif
 #ifdef HAVE_LINEOUT_POWEROFF
-    lineout_set(global_settings.lineout_active);
+    iap_lineout_apply(global_settings.lineout_active);
 #endif
 
     audio_set_buffer_margin(global_settings.buffer_margin);

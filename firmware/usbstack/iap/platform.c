@@ -487,7 +487,7 @@ IAPBool iap_platform_get_hold_switch_state(struct IAPContext* iap_ctx, IAPBool* 
 
 IAPBool iap_platform_get_lineout_usage(struct IAPContext* iap_ctx, IAPBool* used) {
     (void)iap_ctx;
-    *used = global_settings.lineout_active ? iap_true : iap_false;
+    *used = global_settings.lineout_active != 0 ? iap_true : iap_false;
     return iap_true;
 }
 
