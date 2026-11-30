@@ -902,6 +902,7 @@ static void init(void)
     /* Warm UI resources while startup already has the disk active. */
     ui_scene_warm_workspace();
     list_render_warm();
+    sb_warm();
     struct ui_theme theme;
     ui_theme_snapshot(&theme);
     if (ui_theme_art(&theme))

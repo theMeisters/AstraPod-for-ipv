@@ -138,6 +138,13 @@ bool native_chrome_open(struct native_chrome *chrome, const struct ui_theme *the
         native_chrome_close(chrome);
         return false;
     }
+    static const char status_chars[] = "0123456789: AMPM%?";
+    static const char title_ascii[] =
+        " !\"#$%&'()*+,-./0123456789:;<=>?@"
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`"
+        "abcdefghijklmnopqrstuvwxyz{|}~";
+    font_prefetch_text(chrome->status_font, status_chars);
+    font_prefetch_text(chrome->title_font, title_ascii);
     native_chrome_poll(chrome);
     return true;
 }

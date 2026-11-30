@@ -9,6 +9,7 @@
 #include "draw/screen_access.h"
 
 void sb_init(void) INIT_ATTR;
+void sb_warm(void);
 void sb_update(enum screen_type screen, bool force);
 void sb_settle(enum screen_type screen);
 void sb_invalidate(void);

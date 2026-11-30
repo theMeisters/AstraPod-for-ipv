@@ -14,6 +14,7 @@
 #include "draw/color.h"
 #include "draw/viewport.h"
 #include "files/file_index.h"
+#include "font.h"
 #include "frame.h"
 #include "input/action.h"
 #include "kernel.h"
@@ -75,6 +76,7 @@ static int update_delay = -1;
 static bool invalidated;
 static int drawn_width;
 static volatile bool indicators_moving;
+static volatile bool glyphs_pending;
 static uint32_t motion_start;
 static unsigned motion_duration;
 static unsigned motion_trace, final_flush_count;
@@ -395,6 +397,20 @@ void sb_update(enum screen_type screen, bool force)
         /* The store is movable between pins. */
         bar->chrome.theme = &bar->theme;
         bar->chrome.title_until = title_until(title);
+        bool waiting = false;
+        if (font_prefetch_active())
+        {
+            const char *display_title = native_chrome_title(title->text);
+            if (display_title[0] &&
+                !font_prefetch_text(bar->chrome.title_font, display_title))
+                waiting = true;
+            if (!font_prefetch_text(bar->chrome.status_font, "0123456789: AMPM%?"))
+                waiting = true;
+        }
+        bool was_pending = glyphs_pending;
+        glyphs_pending = waiting;
+        if (was_pending && !waiting)
+            force = true;
         bool changed = poll && native_chrome_poll(&bar->chrome);
         struct native_chrome_indicators target;
         native_chrome_indicators(&bar->chrome.state, &target);
@@ -490,7 +506,8 @@ static void wake_statusbar(void)
     if (!native_wps_active() && viewportmanager_theme_enabled(SCREEN_MAIN) &&
         lcd_active() && button_queue_empty())
     {
-        bool active = indicators_moving || native_chrome_volume_visible() || sb_show_disk_activity() ||
+        bool active = indicators_moving || glyphs_pending ||
+                      native_chrome_volume_visible() || sb_show_disk_activity() ||
                       sb_show_background_tasks() || sb_show_working();
         unsigned frames = active || was_active ? BUSY_REDRAW_FRAMES : IDLE_REDRAW_FRAMES;
         next_check = current_tick + redraw_ticks(frames);
@@ -499,6 +516,20 @@ static void wake_statusbar(void)
     }
     else
         next_check = current_tick + redraw_ticks(BUSY_REDRAW_FRAMES);
+}
+
+void sb_warm(void)
+{
+    if (status_handle <= 0)
+        return;
+    struct statusbar *bar = core_get_data_pinned(status_handle);
+    refresh_theme(bar);
+    if (!bar->fonts_tried)
+    {
+        bar->fonts_ready = native_chrome_open(&bar->chrome, &bar->theme);
+        bar->fonts_tried = true;
+    }
+    core_put_data_pinned(bar);
 }
 
 void sb_init(void)
