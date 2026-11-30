@@ -70,6 +70,8 @@ struct quickscreen_page {
     char saved_title[MAX_PATH];
     enum themable_icons saved_icon;
     bool has_saved_title;
+    uint32_t scroll_at;
+    bool has_overflow;
 };
 
 struct gui_quickscreen
@@ -149,6 +151,23 @@ static void quickscreen_paint_arrow(enum quickscreen_item item, int x, int y, in
     lcd_drawline(x - dy, y - dx, x + dx, y + dy);
 }
 
+static int quickscreen_marquee_offset(const struct quickscreen_page *view,
+                                      int width, int avail_w, int *period_out)
+{
+    *period_out = 0;
+    if (width <= avail_w)
+        return 0;
+    int period = width + 24;
+    int scroll_ticks = (period * HZ + 49) / 50;
+    int pause_ticks = HZ / 2;
+    int cycle = pause_ticks + scroll_ticks;
+    int phase = (int)((uint32_t)(current_tick - view->scroll_at) % (uint32_t)cycle);
+    *period_out = period;
+    if (phase < pause_ticks)
+        return 0;
+    return ((phase - pause_ticks) * 50) / HZ;
+}
+
 static void quickscreen_paint_card(const struct ui_view *node,
                                     const struct ui_view_frame *frame)
 {
@@ -177,21 +196,42 @@ static void quickscreen_paint_card(const struct ui_view *node,
     lcd_set_viewport(previous);
 
     struct ui_rect text = frame->clip;
-    int end = MIN(text.x + text.width, box->x + box->width - arrow_space);
-    text.x = MAX(text.x, box->x + padding);
+    int text_end = box->x + box->width - arrow_space;
+    int text_start = box->x + padding;
+    int avail_w = MAX(1, text_end - text_start);
+    int end = MIN(text.x + text.width, text_end);
+    text.x = MAX(text.x, text_start);
     text.width = end - text.x;
     if (text.width <= 0)
         return;
 
     vp = quickscreen_viewport(view, &text, title_font);
     previous = lcd_set_viewport(&vp);
-    int tx = box->x + padding - vp.x;
+    int tx = text_start - vp.x;
     int ty = box->y + text_top - vp.y;
+    const unsigned char *title = (const unsigned char *)quickscreen_title(card->qs, card->item);
+    int title_w = font_getstringsize(title, NULL, NULL, title_font);
+    int title_period = 0;
+    int title_off = quickscreen_marquee_offset(view, title_w, avail_w, &title_period);
+    if (title_period)
+        view->has_overflow = true;
     lcd_set_foreground(quickscreen_color(view, UI_COLOR_MODAL_FG));
-    lcd_putsxy(tx, ty, quickscreen_title(card->qs, card->item));
+    lcd_putsxy(tx - title_off, ty, title);
+    if (title_period && title_off)
+        lcd_putsxy(tx - title_off + title_period, ty, title);
+
     lcd_setfont(body_font);
+    const unsigned char *val = (const unsigned char *)quickscreen_value(
+        card->qs, card->item, buffer, sizeof(buffer));
+    int val_w = font_getstringsize(val, NULL, NULL, body_font);
+    int val_period = 0;
+    int val_off = quickscreen_marquee_offset(view, val_w, avail_w, &val_period);
+    if (val_period)
+        view->has_overflow = true;
     lcd_set_foreground(quickscreen_color(view, UI_COLOR_MUTED));
-    lcd_putsxy(tx, ty + title_height, quickscreen_value(card->qs, card->item, buffer, sizeof(buffer)));
+    lcd_putsxy(tx - val_off, ty + title_height, val);
+    if (val_period && val_off)
+        lcd_putsxy(tx - val_off + val_period, ty + title_height, val);
     lcd_set_viewport(previous);
 }
 
@@ -486,6 +526,7 @@ static int gui_syncquickscreen_run(struct gui_quickscreen * qs, int button_enter
     if (qs->items[QUICKSCREEN_LEFT] != qs->items[QUICKSCREEN_RIGHT])
         talk_qs_option(qs, QUICKSCREEN_RIGHT, true);
 
+    view->scroll_at = current_tick;
     while (true) {
         if (qs->poll)
             qs->poll();
@@ -493,7 +534,8 @@ static int gui_syncquickscreen_run(struct gui_quickscreen * qs, int button_enter
         bool was_inhibited = ui_flush_inhibited();
         if (view->sheet.active)
             ui_inhibit_flush(true);
-        button = get_action(CONTEXT_QUICKSCREEN, ui_sheet_timeout(&view->sheet, HZ/5));
+        int base_tmo = (view->has_overflow && !view->sheet.active) ? MAX(1, HZ / 20) : HZ / 5;
+        button = get_action(CONTEXT_QUICKSCREEN, ui_sheet_timeout(&view->sheet, base_tmo));
         ui_inhibit_flush(was_inhibited);
         /* The USB screen runs inside the handler, so the quickscreen has to
          * take itself down first -- otherwise it is still the current
@@ -543,9 +585,11 @@ static int gui_syncquickscreen_run(struct gui_quickscreen * qs, int button_enter
 
         if (view->sheet.active && ui_take_dirty(SCREEN_MAIN))
             quickscreen_chrome(view);
-        if (button == ACTION_REDRAW || album_palette_needs_repaint())
+        if (button == ACTION_REDRAW || album_palette_needs_repaint() ||
+            (button == ACTION_NONE && view->has_overflow && !view->sheet.active))
         {
-            quickscreen_chrome(view);
+            if (button == ACTION_REDRAW || album_palette_needs_repaint())
+                quickscreen_chrome(view);
             quickscreen_update(qs, QUICKSCREEN_ITEM_COUNT);
         }
         if (view->sheet.active)
