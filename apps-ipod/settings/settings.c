@@ -1211,6 +1211,7 @@ void settings_apply(bool read_disk)
     usb_charging_enable(global_settings.usb_charging);
 
 
+    global_settings.usb_mode = USB_MODE_MASS_STORAGE;
     usb_set_mode(global_settings.usb_mode);
     /* Keep USB HID permanently disabled (HID mode removed). */
     usb_set_hid(false);

@@ -15,8 +15,6 @@
 #include "widgets/splash.h"
 #include "draw/icon_bitmaps.h"
 #include "screens/covers/album_covers.h"
-#include "metadata/art_cache.h"
-#include "screens/system/art_health.h"
 #include "root_menu.h"          /* MENU_ATTACHED_USB */
 #include "widgets/color_picker.h"
 
@@ -125,25 +123,6 @@ MENUITEM_FUNCTION(album_covers_custom_color_item, MENU_FUNC_CHECK_RETVAL,
                   custom_colour_callback, Icon_NOICON,
                   .settings = {.variable = &global_settings.album_covers_custom_color});
 MENUITEM_SETTING(album_covers_statusbar, &global_settings.album_covers_statusbar, NULL);
-
-/* Rebuilding and updating the cache are not here any more: they sit with every
- * other rebuild and update under Library > Maintenance, where the difference
- * between them can be read off the screen rather than remembered. This screen
- * keeps what is genuinely about the artwork cache -- how it builds, and what it
- * could not find. */
-
-/* What the last completed pass could find no artwork for. The counts have
- * always been in Background Tasks; these are the folders behind them. */
-static int art_health_albums(void)
-{
-    return art_health_screen(false) ? MENU_ATTACHED_USB : 0;
-}
-MENUITEM_FUNCTION(art_health_albums_item, MENU_FUNC_CHECK_RETVAL,
-                  ID2P(LANG_ART_HEALTH_ALBUMS),
-                  art_health_albums, NULL, Icon_NOICON);
-
-MAKE_MENU(art_cache_menu, ID2P(LANG_ART_CACHE_MENU), NULL, Icon_NOICON,
-            &art_health_albums_item);
 
 /* The chain the slides are drawn through, one slot at a time in the order
  * listed. Cover Flow's own rather than shared with the browser rows: it is not

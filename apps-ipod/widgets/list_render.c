@@ -1484,7 +1484,7 @@ static void paint_row(struct native_list *render, struct ui_rect clip,
                                                       sizeof(render->scratch.row.home)) : label;
     bool chevron_selected =
         render->theme.style[UI_STYLE_ACCESSORY] == UI_ACCESSORY_SELECTED;
-    const char *aux = checkbox_glyph ? own_glyph :
+    const char *aux = checkbox_glyph ? (checkbox_checked ? "ö" : "÷") :
                       menu_config ||
                       (activity == ACTIVITY_MAINMENU && !chevron_selected) ? NULL :
                       row_accessory(list, item, kind, label, value);
@@ -1506,10 +1506,8 @@ static void paint_row(struct native_list *render, struct ui_rect clip,
     if (value_text)
         aux = NULL;
 
-    bool row_tint = render->theme.style[UI_STYLE_SELECTION] != UI_SELECTION_BAR &&
-                    render->colors[UI_COLOR_LIST_TINT] != render->colors[UI_COLOR_BACKGROUND];
     unsigned int fg = render->colors[lit ? UI_COLOR_SELECTED_TEXT : UI_COLOR_MUTED];
-    unsigned int bg = render->colors[(lit && row_tint) ? UI_COLOR_LIST_TINT : UI_COLOR_BACKGROUND];
+    unsigned int bg = render->colors[UI_COLOR_BACKGROUND];
     if (list->callback_get_item_color)
     {
         int row_color = list->callback_get_item_color(item, list->data);
@@ -1686,11 +1684,8 @@ static void paint_row(struct native_list *render, struct ui_rect clip,
         }
         else if (render->icon_font >= 0)
         {
-            unsigned int aux_fg = checkbox_glyph ?
-                (checkbox_checked ? render->colors[UI_COLOR_ACCENT]
-                                  : render->colors[UI_COLOR_MUTED]) : fg;
             draw_text(render, clip, aux_cell,
-                      render->icon_font, aux_fg, aux, false, 0, false);
+                      render->icon_font, fg, aux, false, 0, false);
         }
     }
 }
@@ -1947,12 +1942,6 @@ static void paint_rows(const struct ui_view *view, const struct ui_view_frame *f
         bands[2] = (struct ui_rect){clip.x, bottom, clip.width,
                                     clip.y + clip.height - bottom};
         nbands = 3;
-    }
-    else if (!selection_bar && !list->selection_color && !list->callback_draw_item &&
-             !unlit && frame->selection >= 0 && frame->selection < list->nb_items &&
-             render->colors[UI_COLOR_LIST_TINT] != render->colors[UI_COLOR_BACKGROUND])
-    {
-        fill(clip, highlight, render->colors[UI_COLOR_LIST_TINT]);
     }
 
     for (int item = first; item < end; ++item)
@@ -2861,8 +2850,7 @@ static void batch_pose(const struct native_list *render,
     const struct list_shown *shown = &render->shown;
     struct ui_rect marker = { shown->marker.x, shown->cursor_y,
                               shown->marker.width, shown->cursor_height };
-    if (render->theme.style[UI_STYLE_SELECTION] == UI_SELECTION_BAR ||
-        render->colors[UI_COLOR_LIST_TINT] != render->colors[UI_COLOR_BACKGROUND])
+    if (render->theme.style[UI_STYLE_SELECTION] == UI_SELECTION_BAR)
     {
         marker.x = 0;
         marker.width = LCD_WIDTH;

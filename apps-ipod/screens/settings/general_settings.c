@@ -367,7 +367,6 @@ MAKE_MENU(file_menu, ID2P(LANG_DIR_BROWSER), NULL,
 MENUITEM_SETTING(battery_capacity, &global_settings.battery_capacity, NULL);
 #endif
 
-MENUITEM_SETTING(usb_mode, &global_settings.usb_mode, NULL);
 /* Storage: Auto / HDD / SSD / SD Card */
 MENUITEM_SETTING_W_LABEL(storage_mode_item, &global_settings.storage_mode,
                          ID2P(LANG_STORAGE), NULL);
@@ -380,11 +379,6 @@ MAKE_MENU(limits_menu, ID2P(LANG_LIMITS_MENU), 0, Icon_NOICON,
            &max_files_in_dir, &max_files_in_playlist
            ,&default_glyphs
            );
-
-/* What a long press of Select opens. A control decision rather than an
-   appearance one, which is why it is here and not under Appearance. */
-MENUITEM_SETTING(shortcuts_replaces_quickscreen,
-                 &global_settings.shortcuts_replaces_qs, NULL);
 
 /* Keyclick menu */
 MENUITEM_SETTING(keyclick, &global_settings.keyclick, NULL);
@@ -448,87 +442,6 @@ static int remote_track_skip_callback(int action,
 }
 MENUITEM_SETTING(remote_track_skip, &global_settings.remote_track_skip,
                  remote_track_skip_callback);
-#endif
-#ifdef HAVE_USB_HOST_AUDIO
-MENUITEM_SETTING(usb_dac_output, &global_settings.usb_dac_output, NULL);
-
-/* Turn On searches for up to about two seconds; the splash for a DAC found
- * comes from the broadcast that playback moved. */
-static int usb_dac_toggle(void)
-{
-    long end;
-
-    if (usb_dac_playing())
-    {
-        usb_set_dac_active(false);
-        return 0;
-    }
-    usb_set_dac_active(true);
-    splash(0, ID2P(LANG_WAIT));
-    end = current_tick + 5*HZ;
-    while (usb_dac_searching() && TIME_BEFORE(current_tick, end))
-        sleep(HZ/10);
-    if (!usb_dac_playing())
-        splash(HZ*2, ID2P(LANG_USB_DAC_NOT_FOUND));
-    return 0;
-}
-
-static char *usb_dac_toggle_name(int selected_item, void *data,
-                                 char *buffer, size_t buffer_len)
-{
-    (void)selected_item;
-    (void)data;
-    (void)buffer;
-    (void)buffer_len;
-    return (char *)str(usb_dac_playing() ? LANG_USB_DAC_TURN_OFF
-                                         : LANG_USB_DAC_TURN_ON);
-}
-
-/* Turn On is hidden while a computer, car or dock is using the port, or a
- * serial accessory is attached: the firmware refuses it then. Turn Off is
- * always offered. */
-static int usb_dac_toggle_callback(int action,
-                                   const struct menu_item_ex *this_item,
-                                   struct gui_synclist *this_list)
-{
-    (void)this_item;
-    (void)this_list;
-    if (action == ACTION_REQUEST_MENUITEM && !usb_dac_playing()
-        && (usb_host_is_present()
-#ifdef IPOD_ACCESSORY_PROTOCOL
-            || iap_accessory_present()
-#endif
-           ))
-        return ACTION_EXIT_MENUITEM;
-    return action;
-}
-
-MENUITEM_FUNCTION_DYNTEXT(usb_dac_toggle_item, 0, usb_dac_toggle,
-                          usb_dac_toggle_name, NULL, NULL,
-                          usb_dac_toggle_callback, ICON_GLYPH(0x00C2));
-MAKE_MENU(usb_dac_menu, ID2P(LANG_USB_DAC_OUTPUT), 0, Icon_NOICON,
-          &usb_dac_output, &usb_dac_toggle_item);
-#endif
-#ifdef USB_ENABLE_AUDIO
-/* The receive buffers are claimed at boot, from this setting -- the driver
- * cannot claim them itself, because doing that from the USB thread wedges the
- * player. So switching this on takes effect at the next start. */
-static int usb_audio_callback(int action,
-                              const struct menu_item_ex *this_item,
-                              struct gui_synclist *this_list)
-{
-    (void)this_item;
-    (void)this_list;
-    switch (action)
-    {
-        case ACTION_EXIT_MENUITEM: /* on exit */
-            if (global_settings.usb_audio != 0 && !usb_audio_buffers_ready())
-                splash(HZ*2, ID2P(LANG_PLEASE_REBOOT));
-            break;
-    }
-    return action;
-}
-MENUITEM_SETTING(usb_audio, &global_settings.usb_audio, usb_audio_callback);
 #endif
 
 MENUITEM_SETTING(show_debug_menu, &global_settings.show_debug_menu, NULL);
@@ -624,17 +537,6 @@ MAKE_MENU(debug_logs_menu, ID2P(LANG_DEBUG_LOG), debug_logs_menu_callback,
             &debug_log_left,
             &debug_log_files,
             &debug_log_all_off_func);
-
-/* What the player does when something is plugged into it. */
-MAKE_MENU(usb_menu, ID2P(LANG_USB), 0, Icon_NOICON,
-            &usb_mode,
-#ifdef USB_ENABLE_AUDIO
-            &usb_audio,
-#endif
-#ifdef HAVE_USB_HOST_AUDIO
-            &usb_dac_menu,
-#endif
-         );
 
 /* The dock connector's other pins, and USB accessory identity. */
 MAKE_MENU(accessories_menu, ID2P(LANG_ACCESSORIES), 0, Icon_NOICON,
@@ -1105,18 +1007,13 @@ MAKE_MENU(library_menu, (unsigned char *)"Database", 0, Icon_Playlist,
           &maint_update_sound,
           &maint_rebuild_db,
           &maint_rebuild_cache,
-          &maint_rebuild_sound,
-          &art_cache_menu);
+          &maint_rebuild_sound);
 
-/* See the note where usb_menu is defined: this is built last because it
-   gathers menus defined above it. */
 MAKE_MENU(system_menu, ID2P(LANG_SYSTEM),
           0, Icon_System_menu,
-            &usb_menu,
             &accessories_menu,
             &power_menu,
             &keyclick_menu,
-            &shortcuts_replaces_quickscreen,
             &timedate_item,
             &language_menu,
             &startup_shutdown_menu,

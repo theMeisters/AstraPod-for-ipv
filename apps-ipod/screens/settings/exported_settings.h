@@ -20,7 +20,6 @@ extern const struct menu_item_ex
         viewer_settings_menu,       /* playlist_menu.c  */
         equalizer_menu,             /* eq_menu.c        */
         album_covers_menu         /* album_covers_settings.c */
-        , art_cache_menu            /* album_covers_settings.c */
         , carousel_appearance_menu  /* album_covers_settings.c -- under
                                        Appearance */
         , text_viewer_menu          /* text_viewer_settings.c */
