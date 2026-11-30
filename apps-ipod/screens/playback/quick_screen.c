@@ -111,7 +111,13 @@ static const char *quickscreen_value(struct gui_quickscreen *qs,
         return cider_mode_label(cider_slot_mode(item),
                                 cider_mode_get(cider_slot_mode(item)));
     const struct settings_list *setting = qs->items[item];
-    return option_get_valuestring(setting, buffer, size, option_value_as_int(setting));
+    const char *val = option_get_valuestring(setting, buffer, size,
+                                             option_value_as_int(setting));
+    if (!strcmp(val, str(LANG_SET_BOOL_YES)))
+        return str(LANG_ON);
+    if (!strcmp(val, str(LANG_SET_BOOL_NO)))
+        return str(LANG_OFF);
+    return val;
 }
 
 static unsigned quickscreen_color(const struct quickscreen_page *view, enum ui_color_role role)

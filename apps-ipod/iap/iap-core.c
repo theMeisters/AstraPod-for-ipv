@@ -102,6 +102,7 @@
 #define IAP_EV_MALLOC       (3)     /* Allocate memory for the RX/TX buffers */
 #define IAP_EV_RESET        (4)     /* The accessory has gone, see iap_reset_state() */
 #define IAP_EV_ARTWORK      (5)     /* The next packet of album art */
+#define IAP_EV_POLL         (6)     /* Idle 1 Hz poll for auto lineout/dock */
 
 static bool iap_started = false;
 
@@ -522,6 +523,11 @@ static int iap_task(struct timeout *tmo)
     if (iap_tick_stop)
     {
         iap_tick_idle = true;
+        if (global_settings.lineout_active == 2 || global_settings.dock_mode == 2)
+        {
+            queue_post(&iap_queue, IAP_EV_POLL, 0);
+            return HZ;
+        }
         return 60 * HZ;
     }
     queue_post(&iap_queue, IAP_EV_TICK, 0);
@@ -679,7 +685,23 @@ static void iap_thread(void)
             case IAP_EV_RESET:
             {
                 if (reset_pending)
+                {
                     iap_do_reset();
+                    iap_lineout_apply(global_settings.lineout_active);
+                    iap_dock_mode_apply(global_settings.dock_mode);
+                }
+                break;
+            }
+
+            case IAP_EV_POLL:
+            {
+#ifdef HAVE_IAP_ACCESSORY_POLL
+                iap_accessory_poll();
+                if (iap_accessory_plugged())
+                    iap_tick_start();
+#endif
+                iap_lineout_apply(global_settings.lineout_active);
+                iap_dock_mode_apply(global_settings.dock_mode);
                 break;
             }
 
@@ -689,6 +711,13 @@ static void iap_thread(void)
             case IAP_EV_MALLOC:
             {
                 iap_malloc();
+                break;
+            }
+
+            case SYS_CHARGER_CONNECTED:
+            case SYS_CHARGER_DISCONNECTED:
+            {
+                iap_dock_mode_apply(global_settings.dock_mode);
                 break;
             }
 
@@ -790,18 +819,26 @@ bool iap_accessory_present(void)
            TIME_BEFORE(current_tick, last_frame_tick + 5*HZ);
 }
 
+static int prev_auto_lineout = -1;
+
 void iap_lineout_apply(int mode)
 {
-    bool enable;
     if (mode == 2)
-        enable =
+    {
+        bool enable =
 #ifdef HAVE_IAP_ACCESSORY_POLL
             iap_accessory_plugged() ||
 #endif
             iap_accessory_present();
-    else
-        enable = (mode == 1);
-    lineout_set(enable);
+        if (enable != prev_auto_lineout)
+        {
+            lineout_set(enable);
+            prev_auto_lineout = enable;
+        }
+        return;
+    }
+    prev_auto_lineout = -1;
+    lineout_set(mode == 1);
 }
 
 static bool dock_boost_active;
@@ -1456,26 +1493,7 @@ void iap_periodic(void)
 #ifdef HAVE_IAP_ACCESSORY_POLL
     iap_accessory_poll();
 #endif
-    {
-        static int prev_auto_lineout = -1;
-        if (global_settings.lineout_active == 2)
-        {
-            bool want =
-#ifdef HAVE_IAP_ACCESSORY_POLL
-                iap_accessory_plugged() ||
-#endif
-                iap_accessory_present();
-            if (want != prev_auto_lineout)
-            {
-                lineout_set(want);
-                prev_auto_lineout = want;
-            }
-        }
-        else
-        {
-            prev_auto_lineout = -1;
-        }
-    }
+    iap_lineout_apply(global_settings.lineout_active);
     iap_dock_mode_apply(global_settings.dock_mode);
     if (departure_deadline && TIME_AFTER(current_tick, departure_deadline))
     {

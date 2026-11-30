@@ -661,6 +661,11 @@ static int step;
 static int target;
 static unsigned pf_motion_scale = UI_THEME_MOTION_ONE;
 
+static unsigned pf_duration(unsigned frames)
+{
+    return global_settings.animations != UI_ANIMATIONS_OFF ? frames : 0;
+}
+
 static unsigned motion_frames(unsigned frames)
 {
     unsigned scale = pf_motion_scale ? pf_motion_scale : UI_THEME_MOTION_ONE;
@@ -3430,7 +3435,7 @@ void set_current_slide(const int slide_index)
     int old_center_index = center_index;
     pf_state = pf_idle;
     step = 0;
-    unsigned scale = ui_theme_duration(UI_THEME_MOTION_ONE);
+    unsigned scale = pf_duration(UI_THEME_MOTION_ONE);
     bool clock_changed = pf_motion_scale != scale;
     pf_motion_scale = scale;
     if (clock_changed || !flat_view())
@@ -5468,8 +5473,8 @@ static void flip_to(bool open)
     panel.via = MIN(MAX(FLIP_MID, MIN(panel.from, panel.to)), MAX(panel.from, panel.to));
     /* A reversal starts at the current pose and takes the remaining part of
      * each half. The closing path undoes the opening curves. */
-    unsigned first = ui_theme_duration(open ? ANIM_F(9) : ANIM_F(8));
-    unsigned second = ui_theme_duration(open ? ANIM_F(9) : ANIM_F(7));
+    unsigned first = pf_duration(open ? ANIM_F(9) : ANIM_F(8));
+    unsigned second = pf_duration(open ? ANIM_F(9) : ANIM_F(7));
     if (open && pf_motion_scale)
     {
         /* Even the fastest setting needs a pose between front and back. */
