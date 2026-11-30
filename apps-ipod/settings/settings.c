@@ -994,13 +994,19 @@ void settings_apply(bool read_disk)
     global_settings.art_cache_album_source = ART_SOURCE_EMBEDDED;
     global_settings.album_covers_show_year = ALBUM_YEAR_OFF;
     global_settings.album_covers_show_album_name = ALBUM_NAME_BOTTOM;
-    global_settings.storage_mode = 0;
+    if ((unsigned)global_settings.storage_mode > 3)
+        global_settings.storage_mode = 0;
     global_settings.usb_charging = USB_CHARGING_FORCE;
     if (global_settings.keyclick)
         global_settings.keyclick = 1;
     global_settings.keyclick_repeats = false;
     global_settings.volume_adjust_mode = VOLUME_ADJUST_DIRECT;
     global_settings.volume_limit = sound_max(SOUND_VOLUME);
+    if (global_status.volume > sound_max(SOUND_VOLUME))
+        global_status.volume = sound_max(SOUND_VOLUME);
+    global_settings.play_frequency = 0; /* Auto: native 44.1/48 kHz */
+    global_settings.dithering_enabled = DITHER_AUTO;
+    global_settings.backlight_timeout_plugged = global_settings.backlight_timeout;
     global_settings.timeformat = 0;
     global_settings.settings_mode = SETTINGS_MODE_EVERYTHING;
     global_settings.segregate_audiobooks = false;
@@ -1053,7 +1059,7 @@ void settings_apply(bool read_disk)
     backlight_set_fade_in(global_settings.backlight_fade_in);
     backlight_set_fade_out(global_settings.backlight_fade_out);
 #endif
-    storage_set_storage_mode(0);
+    storage_set_storage_mode(global_settings.storage_mode);
     global_settings.disk_spindown = 5;
     storage_spindown(global_settings.disk_spindown);
 #ifdef HAVE_USB_CHARGING_ENABLE

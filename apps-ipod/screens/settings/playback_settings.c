@@ -31,7 +31,6 @@
 MENUITEM_SETTING(shuffle_item, &global_settings.shuffle_mode, NULL);
 MENUITEM_SETTING(repeat_mode, &global_settings.repeat_mode, NULL);
 MENUITEM_SETTING(play_selected, &global_settings.play_selected, NULL);
-MENUITEM_SETTING(play_frequency, &global_settings.play_frequency, NULL);
 
 #if CONFIG_CPU == S5L8702 && !defined(SIMULATOR)
 #include "screens/settings/library_conversion.h"
@@ -42,7 +41,6 @@ MENUITEM_FUNCTION(convert_library, 0, ID2P(LANG_CONVERT_LIBRARY_48),
 MAKE_MENU(playback_settings,ID2P(LANG_PLAYBACK),0,
           Icon_Playback_menu,
           &shuffle_item, &repeat_mode, &play_selected
-          ,&play_frequency
 #if CONFIG_CPU == S5L8702 && !defined(SIMULATOR)
           ,&convert_library
 #endif

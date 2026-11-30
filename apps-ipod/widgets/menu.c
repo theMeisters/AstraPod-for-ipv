@@ -299,11 +299,6 @@ static const char* menu_get_value(int selected_item, void * data,
     const char *value;
     if (present_row(item, &kind, &value))
         return value;
-    if (item && (item->flags & MENU_TYPE_MASK) == MT_FUNCTION_CALL
-        && (item->flags & MENU_HAS_DESC)
-        && !(item->flags & MENU_DYNAMIC_DESC)
-        && P2ID(item->callback_and_desc->desc) == LANG_STORAGE)
-        return storage_get_ssd_mode() ? "SSD/SD" : "HDD";
     const struct settings_list *setting =
         menu_row_setting(selected_item, (const struct menu_item_ex *)data);
 

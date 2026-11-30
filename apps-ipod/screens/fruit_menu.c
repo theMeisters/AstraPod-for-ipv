@@ -297,7 +297,9 @@ static int bl_preset_action(int action, struct gui_synclist *lists)
         if ((unsigned)sel < ARRAYLEN(bl_presets))
         {
             global_settings.backlight_timeout = bl_presets[sel].seconds;
+            global_settings.backlight_timeout_plugged = global_settings.backlight_timeout;
             backlight_set_timeout(global_settings.backlight_timeout);
+            backlight_set_timeout_plugged(global_settings.backlight_timeout_plugged);
             settings_save();
         }
         return ACTION_STD_CANCEL;

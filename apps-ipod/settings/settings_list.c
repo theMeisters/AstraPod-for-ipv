@@ -1170,10 +1170,10 @@ const struct settings_list settings[] = {
     INT_SETTING(F_TIME_SETTING, disk_spindown, LANG_SPINDOWN, 5, "disk spindown",
                     UNIT_SEC, 3, 254, 1, NULL, NULL, STORAGE_FUNCTION(spindown)),
     CHOICE_SETTING(0, storage_mode, LANG_STORAGE_MODE, 0,
-                   "storage mode", "auto,hdd,ssd",
-                   STORAGE_FUNCTION(set_storage_mode), 3,
+                   "storage mode", "auto,hdd,ssd,sd card",
+                   STORAGE_FUNCTION(set_storage_mode), 4,
                    ID2P(LANG_AUTO), ID2P(LANG_STORAGE_HDD),
-                   ID2P(LANG_STORAGE_SSD)),
+                   ID2P(LANG_STORAGE_SSD), (unsigned char *)"SD Card"),
     /* browser */
     TEXT_SETTING(0, start_directory, "start directory", "/", NULL, NULL),
     CHOICE_SETTING(0, dirfilter, LANG_FILTER, SHOW_SUPPORTED, "show files",
@@ -1568,7 +1568,7 @@ const struct settings_list settings[] = {
 
     /* dithering */
     CHOICE_SETTING(F_SOUNDSETTING, dithering_enabled, LANG_DITHERING,
-                   DITHER_OFF, "dithering enabled", "off,on,auto",
+                   DITHER_AUTO, "dithering enabled", "off,on,auto",
                    dsp_dither_set_mode, 3, ID2P(LANG_OFF), ID2P(LANG_ALWAYS),
                    ID2P(LANG_AUTO)),
     /* surround */

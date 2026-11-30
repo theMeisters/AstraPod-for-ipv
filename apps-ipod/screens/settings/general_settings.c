@@ -378,13 +378,9 @@ MENUITEM_SETTING(battery_capacity, &global_settings.battery_capacity, NULL);
 #endif
 
 MENUITEM_SETTING(usb_mode, &global_settings.usb_mode, NULL);
-/* Storage: read-only status row displaying HDD or SSD/SD on the right. */
-static int storage_status_noop(void)
-{
-    return 0;
-}
-MENUITEM_FUNCTION(storage_status_item, 0, ID2P(LANG_STORAGE),
-                  storage_status_noop, NULL, Icon_NOICON);
+/* Storage: Auto / HDD / SSD / SD Card */
+MENUITEM_SETTING_W_LABEL(storage_mode_item, &global_settings.storage_mode,
+                         ID2P(LANG_STORAGE), NULL);
 
 /* Limits menu */
 MENUITEM_SETTING(max_files_in_dir, &global_settings.max_files_in_dir, NULL);
@@ -806,7 +802,7 @@ MAKE_MENU(power_menu, ID2P(LANG_BATTERY_POWER), 0, Icon_System_menu,
             &brightness_item,
             &backlight_timeout_item,
             &poweroff,
-            &storage_status_item
+            &storage_mode_item
 #if BATTERY_CAPACITY_INC > 0
             ,&battery_capacity
 #endif
@@ -1124,9 +1120,10 @@ MENUITEM_FUNCTION_W_PARAM(browse_langs, 0, ID2P(LANG_LANGUAGE),
                   .settings = {.variable = &global_settings.lang_file});
 
 /* Everything about what words the player uses and how it reads them: the
-   language it speaks and the character set it assumes for tags that do not say. */
-MAKE_MENU(language_menu, ID2P(LANG_LANGUAGE_AND_TEXT), 0, Icon_Language,
-          &browse_langs, &codepage_setting);
+   language it speaks, the font it renders with, and the character set it
+   assumes for tags that do not say. */
+MAKE_MENU(language_menu, (unsigned char *)"Language & Font", 0, Icon_Language,
+          &browse_langs, &browse_fonts, &codepage_setting);
 
 /* Library: everything about what music the player knows about and how it is
    presented -- as against Playback, which is about what happens when it is
@@ -1142,11 +1139,12 @@ MAKE_MENU(system_menu, ID2P(LANG_SYSTEM),
           0, Icon_System_menu,
             &usb_menu,
             &accessories_menu,
-            &shortcuts_replaces_quickscreen,
+            &power_menu,
             &keyclick_menu,
+            &shortcuts_replaces_quickscreen,
             &timedate_item,
-            &startup_shutdown_menu,
             &language_menu,
+            &startup_shutdown_menu,
             &manage_settings,
             &debug_logs_menu,
             &show_debug_menu,

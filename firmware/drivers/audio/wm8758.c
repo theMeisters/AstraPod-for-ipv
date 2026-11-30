@@ -129,8 +129,8 @@ void audiohw_preinit(void)
 void audiohw_postinit(void)
 {
     wmcodec_write(PWRMGMT1, PWRMGMT1_PLLEN | PWRMGMT1_BIASEN
-                          | PWRMGMT1_BUFIOEN | PWRMGMT1_VMIDSEL_500K);
-                          /* lower the VMID power consumption */
+                          | PWRMGMT1_BUFIOEN | PWRMGMT1_VMIDSEL_100K);
+                          /* normal-playback VMID (01) for cleaner analog reference & PSRR */
     wmcodec_write(BIASCTRL, 0);
     audiohw_mute(false);
 }

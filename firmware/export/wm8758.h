@@ -25,7 +25,7 @@
                       TREBLE_CUTOFF_CAP | LINEOUT_CAP | LIN_GAIN_CAP | \
                       MIC_GAIN_CAP)
 
-AUDIOHW_SETTING(VOLUME,      "dB", 0,  1, -90,   6, -25)
+AUDIOHW_SETTING(VOLUME,      "dB", 0,  1, -90,   0, -25)
 AUDIOHW_SETTING(BASS,        "dB", 0,  1, -12,  12,   0)
 AUDIOHW_SETTING(TREBLE,      "dB", 0,  1, -12,  12,   0)
 AUDIOHW_SETTING(BASS_CUTOFF,   "", 0,  1,   1,   4,   1)

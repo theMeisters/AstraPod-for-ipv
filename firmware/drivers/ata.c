@@ -696,8 +696,8 @@ void ata_spindown(int seconds)
 
 void ata_set_storage_mode(int mode)
 {
-    /* 0=auto, 1=HDD, 2=SSD */
-    if (mode == 2)
+    /* 0=auto, 1=HDD, 2=SSD, 3=SD Card */
+    if (mode == 2 || mode == 3)
         ata_ssd_mode = true;
     else if (mode == 1)
         ata_ssd_mode = false;

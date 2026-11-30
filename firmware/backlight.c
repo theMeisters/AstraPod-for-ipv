@@ -118,6 +118,7 @@ static unsigned int backlight_thread_id = 0;
 int backlight_brightness = DEFAULT_BRIGHTNESS_SETTING;
 #endif
 static int backlight_timer SHAREDBSS_ATTR;
+static long backlight_off_tick SHAREDBSS_ATTR;
 static int backlight_timeout_normal = 5*HZ;
 #if CONFIG_CHARGING
 static int backlight_timeout_plugged = 5*HZ;
@@ -542,6 +543,8 @@ static void backlight_update_state(void)
     else
     {
         backlight_timer = timeout;
+        if (timeout > 0)
+            backlight_off_tick = current_tick + timeout;
 
 #ifdef HAVE_LCD_SLEEP
         backlight_lcd_sleep_countdown(false); /* wake up lcd */
@@ -727,10 +730,14 @@ static void backlight_timeout_handler(void)
 {
     if(backlight_timer > 0)
     {
-        backlight_timer -= BACKLIGHT_THREAD_TIMEOUT;
-        if(backlight_timer <= 0)
+        long remaining = backlight_off_tick - current_tick;
+        if(remaining <= 0)
         {
             do_backlight_off();
+        }
+        else
+        {
+            backlight_timer = (int)remaining;
         }
     }
 #ifdef HAVE_LCD_SLEEP
@@ -903,6 +910,9 @@ int backlight_get_current_timeout(void)
 void backlight_set_timeout(int value)
 {
     backlight_timeout_normal = HZ * value;
+#if CONFIG_CHARGING
+    backlight_timeout_plugged = HZ * value;
+#endif
     queue_post(&backlight_queue, BACKLIGHT_TMO_CHANGED, 0);
 }
 
