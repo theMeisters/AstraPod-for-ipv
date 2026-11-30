@@ -404,7 +404,12 @@ static void button_tick(void)
                 else
                 {
                     ++count;
-                    if (count > REPEAT_START
+                    int repeat_start = REPEAT_START;
+#ifdef BUTTON_SELECT
+                    if (btn == BUTTON_SELECT)
+                        repeat_start = (60*HZ/100);
+#endif
+                    if (count > repeat_start
 #ifdef HAVE_TOUCHSCREEN
                         /* For touch events we want to repost quickly since
                          * the coordinates can change */

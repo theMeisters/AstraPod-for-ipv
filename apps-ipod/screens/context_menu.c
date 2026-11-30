@@ -114,6 +114,7 @@ static int context_menu_result = ONPLAY_OK;
 static bool ctx_go_to;
 
 /* Rows hidden from each kind of menu: see hiding_begin() */
+static int ctx_kind;
 static bool row_hidden(const struct menu_item_ex *row);
 static void hiding_begin(void);
 static void hiding_end(void);
@@ -1048,6 +1049,13 @@ static int treeplaylist_callback(int action,
 
     if ((param->flags & PL_REPLACE) == PL_REPLACE)
     {
+        bool album_or_artist = (ctx_kind == CONTEXT_KIND_ALBUM ||
+                                ctx_kind == CONTEXT_KIND_ARTIST);
+        if (album_or_artist && this_item == &replace_shuf_pl_item)
+            return (sel_is_container() && !ctx_in_order)
+                   ? action : ACTION_EXIT_MENUITEM;
+        if (album_or_artist && this_item == &replace_shuf_more_pl_item)
+            return ACTION_EXIT_MENUITEM;
         if (playing != (this_item == &replace_more_pl_item ||
                         this_item == &replace_shuf_more_pl_item))
             return ACTION_EXIT_MENUITEM;
@@ -2425,7 +2433,8 @@ static int select_callback(int action, const struct menu_item_ex *this_item,
     (void)this_item;
     (void)this_list;
     if (action == ACTION_REQUEST_MENUITEM
-        && (selected_file.context == CONTEXT_WPS || !browser_select_offered()))
+        && (selected_file.context == CONTEXT_WPS ||
+            ctx_kind == CONTEXT_KIND_TRACK || !browser_select_offered()))
         return ACTION_EXIT_MENUITEM;
     return action;
 }
@@ -2441,6 +2450,11 @@ static int submenu_callback(int action,
 {
     if (action != ACTION_REQUEST_MENUITEM)
         return action;
+
+    if ((ctx_kind == CONTEXT_KIND_ALBUM || ctx_kind == CONTEXT_KIND_ARTIST) &&
+        (this_item->flags & MENU_HAS_DESC) &&
+        P2ID(this_item->callback_and_desc->desc) == LANG_MORE)
+        return ACTION_EXIT_MENUITEM;
 
     for (unsigned i = 0; i < MENU_GET_COUNT(this_item->flags); i++)
     {
@@ -2529,8 +2543,9 @@ MAKE_ONPLAYMENU_TITLED( browser_context_menu,
            &rock_speedread_item,
            &encode_mp3_item, &encode_wavpack_item, &repair_vbr_item,
 #endif
-           &replace_pl_item, &replace_shuf_pl_item,
+           &replace_pl_item,
            &i_pl_item, &i_first_pl_item, &i_last_pl_item,
+           &replace_shuf_pl_item,
            &select_item,
            &cat_playlist_menu,
            &sound_mix_item, &winddown_item,
@@ -3216,8 +3231,9 @@ MAKE_ONPLAYMENU( item_more_menu, ID2P(LANG_MORE),
 
 MAKE_ONPLAYMENU_TITLED( item_menu,
            context_menu_callback, Icon_NOICON,
-           &replace_pl_item, &replace_shuf_pl_item,
+           &replace_pl_item,
            &i_pl_item, &i_first_pl_item, &i_last_pl_item,
+           &replace_shuf_pl_item,
            &item_row_0, &item_row_1, &item_row_2, &item_row_3,
            &item_row_4, &item_row_5, &item_row_6, &item_row_7,
            &cat_playlist_menu,
@@ -3252,7 +3268,7 @@ static const short track_rows[] = {
     LANG_GO_TO_ALBUM, LANG_GO_TO_ARTIST, LANG_GO_TO_PODCAST,
     LANG_GO_TO_AUDIOBOOK, LANG_GO_TO_AUTHOR, LANG_PASTE, LANG_QUEUE_MENU,
     LANG_SHOW_IN_FILES, LANG_ADD_TO_FAVES, LANG_RENAME, LANG_CUT, LANG_COPY,
-    LANG_DELETE, LANG_CREATE_DIR, LANG_SELECT_MANY,
+    LANG_DELETE, LANG_CREATE_DIR,
 };
 static const short album_rows[] = {
     LANG_ADD_TO_PL, LANG_SOUND_MIX, LANG_MENU_SET_ALBUM_RATING,

@@ -1147,6 +1147,8 @@ int do_menu(const struct menu_item_ex *start_menu, int *start_selected,
     get_menu_callback(menu, &menu_callback);
 
     gui_synclist_draw_settled(&lists);
+    if (!modal.capturing && !scene->capturing)
+        lcd_update();
     ui_scene_start(&modal);
     ui_scene_start(scene);
     gui_synclist_speak_item(&lists);
