@@ -804,6 +804,31 @@ void iap_lineout_apply(int mode)
     lineout_set(enable);
 }
 
+static bool dock_boost_active;
+
+static bool dock_mode_should_boost(int mode)
+{
+    if (mode == 1)
+        return true;
+    if (mode == 2)
+        return charger_inserted() ||
+#ifdef HAVE_IAP_ACCESSORY_POLL
+               iap_accessory_plugged() ||
+#endif
+               iap_accessory_present();
+    return false;
+}
+
+void iap_dock_mode_apply(int mode)
+{
+    bool want = dock_mode_should_boost(mode);
+    if (want != dock_boost_active)
+    {
+        cpu_boost(want);
+        dock_boost_active = want;
+    }
+}
+
 /* Off, the serial line is ignored and an attached accessory forgotten, with
  * whatever it left in the buffer and any seek it held */
 void iap_enable(bool enable)
@@ -1451,6 +1476,7 @@ void iap_periodic(void)
             prev_auto_lineout = -1;
         }
     }
+    iap_dock_mode_apply(global_settings.dock_mode);
     if (departure_deadline && TIME_AFTER(current_tick, departure_deadline))
     {
         departure_deadline = 0;

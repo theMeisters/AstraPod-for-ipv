@@ -119,6 +119,10 @@ is worth spinning down and how aggressively.
 Auto detects it. Set it by hand only if a replacement drive is being detected
 wrongly.
 
+[dock mode]
+Keeps the CPU at full speed (80 MHz) so scrolling and animations respond without
+ramp-up delay. Auto enables it while plugged into power or a 30-pin dock.
+
 [glyphs]
 How many characters of the font are kept in memory at once.
 

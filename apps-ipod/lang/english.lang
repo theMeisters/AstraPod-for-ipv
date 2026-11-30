@@ -33917,3 +33917,17 @@
     *: "No Name"
   </voice>
 </phrase>
+<phrase>
+  id: LANG_DOCK_MODE
+  desc: in Settings -> System -> Battery & Power
+  user: core
+  <source>
+    *: "Dock Mode"
+  </source>
+  <dest>
+    *: "Dock Mode"
+  </dest>
+  <voice>
+    *: "Dock Mode"
+  </voice>
+</phrase>

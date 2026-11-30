@@ -682,6 +682,11 @@ static void lineout_mode_set(int mode)
     iap_lineout_apply(mode);
 }
 
+static void dock_mode_set(int mode)
+{
+    iap_dock_mode_apply(mode);
+}
+
 static void albumart_callback(int mode)
 {
     set_albumart_mode(mode);
@@ -1054,6 +1059,9 @@ const struct settings_list settings[] = {
                   false, "accessory power supply", accessory_supply_set),
     CHOICE_SETTING(0, lineout_active, LANG_LINEOUT, 2, "lineout",
                    "off,on,auto", lineout_mode_set, 3,
+                   ID2P(LANG_OFF), ID2P(LANG_ON), ID2P(LANG_AUTO)),
+    CHOICE_SETTING(0, dock_mode, LANG_DOCK_MODE, 2, "dock mode",
+                   "off,on,auto", dock_mode_set, 3,
                    ID2P(LANG_OFF), ID2P(LANG_ON), ID2P(LANG_AUTO)),
 #ifdef HAVE_COMPOSITE_VIDEO_OUT
     /* Each change restarts the TV picture, so only a selected value does. */

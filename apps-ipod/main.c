@@ -955,6 +955,7 @@ static void init(void)
     battery_log_init();
     accessory_supply_set(global_settings.accessory_supply);
     iap_lineout_apply(global_settings.lineout_active);
+    iap_dock_mode_apply(global_settings.dock_mode);
     /* Paint the final caption before handing the panel to native chrome. */
     boot_progress(BOOT_SKINS, 0, 0, LANG_APPLYING_THEME);
     if (boot_caption_font != FONT_SYSFIXED)

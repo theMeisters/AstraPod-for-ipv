@@ -612,6 +612,7 @@ Shadow Colour only while there is a shadow to colour.
 | Backlight ▸ Screen Off After | Powers the panel down entirely a while after the backlight goes out. Saves more than the backlight alone, and costs a moment to wake. | 5 s | **Adv** |
 | Backlight ▸ First Button Press | Only Lights Screen: the press that wakes the screen does nothing else, so you cannot change a setting you could not see. Costs one extra press each time. Also Acts lets that press do its job as well. A remote's or dock's buttons always act. | Only Lights Screen | **Adv** |
 | Backlight ▸ Exemptions ▸ Enabled | Lets the presses chosen in Exemptions -- play, seek, skip or volume on the Now Playing screen and main menu -- work without lighting the screen. Saves battery when you control playback blind. | No | **Adv** |
+| Dock Mode | Keeps the CPU at full speed (80 MHz) so scrolling and animations respond without ramp-up delay. Auto enables it while plugged into power or a 30-pin dock. | Auto |  |
 | Idle Poweroff | How long the player sits idle, not playing, before switching itself off. Zero never does. | 10 min |  |
 | Storage ▸ Disk Spindown | How long the drive sits idle before it is allowed to stop. The single largest battery saving on a player with a spinning disk, and it does nothing at all on one with an SSD fitted. | 5 s | **Adv** |
 | Storage ▸ Mode | Tells power management what kind of drive is fitted, which decides whether it is worth spinning down and how aggressively. Auto detects it. Set it by hand only if a replacement drive is being detected wrongly. | Auto | **Adv** |

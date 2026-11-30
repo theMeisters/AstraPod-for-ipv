@@ -1048,6 +1048,7 @@ void settings_apply(bool read_disk)
 #ifdef HAVE_LINEOUT_POWEROFF
     iap_lineout_apply(global_settings.lineout_active);
 #endif
+    iap_dock_mode_apply(global_settings.dock_mode);
 
     audio_set_buffer_margin(global_settings.buffer_margin);
 

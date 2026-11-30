@@ -413,6 +413,7 @@ static const struct tag_row tag_rows[] = {
 { "usb charging",        TAG_BATTERY|TAG_USB|TAG_SYSTEM,         "charge charging usb" },
 { "disk spindown",       TAG_ADVANCED|TAG_BATTERY|TAG_SYSTEM,    "disk drive spin idle" },
 { "storage mode",        TAG_ADVANCED|TAG_BATTERY|TAG_SYSTEM,    "disk ssd hdd drive" },
+{ "dock mode",           TAG_BATTERY|TAG_SYSTEM,                 "dock boost cpu performance" },
 { "car adapter mode",    TAG_ADVANCED|TAG_BATTERY|TAG_SYSTEM,    "car adapter" },
 { "delay before resume", TAG_ADVANCED|TAG_BATTERY|TAG_SYSTEM,    "car adapter resume" },
 

@@ -668,10 +668,12 @@ MAKE_MENU(startup_shutdown_menu, ID2P(LANG_STARTUP_SHUTDOWN),
  * how long the light stays on is the biggest lever there is on runtime --
  * then everything else that spends the battery, and charging last. */
 MENUITEM_SETTING(backlight_timeout_item, &global_settings.backlight_timeout, NULL);
+MENUITEM_SETTING(dock_mode_item, &global_settings.dock_mode, NULL);
 
 MAKE_MENU(power_menu, ID2P(LANG_BATTERY_POWER), 0, Icon_System_menu,
             &brightness_item,
             &backlight_timeout_item,
+            &dock_mode_item,
             &poweroff,
             &storage_mode_item
 #if BATTERY_CAPACITY_INC > 0
