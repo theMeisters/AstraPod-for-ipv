@@ -743,6 +743,18 @@ static inline int action_wpsab_single(long button)
  *
  * Leave playback to restore the normal status-bar viewport.
  */
+static bool wps_keyclick_callback(int action, void *data)
+{
+    (void)data;
+    if (action == ACTION_WPS_VOLUP &&
+        volume_stepped(global_status.volume, 1) == global_status.volume)
+        return false;
+    if (action == ACTION_WPS_VOLDOWN &&
+        volume_stepped(global_status.volume, -1) == global_status.volume)
+        return false;
+    return action != ACTION_NONE && !IS_SYSEVENT(action);
+}
+
 static long wps_run(bool return_agents, struct ui_scene *lyrics_scene);
 long gui_wps_show(bool return_agents)
 {
@@ -857,6 +869,7 @@ static long wps_run(bool return_agents, struct ui_scene *lyrics_scene)
             wps_tmo = HZ / 10;
         else
             wps_tmo = HZ / 2;
+        keyclick_set_callback(wps_keyclick_callback, NULL);
         button = get_action(CONTEXT_WPS|ALLOW_SOFTLOCK, wps_tmo);
         uint32_t action_us = USEC_TIMER;
 

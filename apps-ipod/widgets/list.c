@@ -689,8 +689,15 @@ bool gui_synclist_keyclick_callback(int action, void* data)
 {
     struct gui_synclist *lists = (struct gui_synclist *)data;
 
+    if (lists->nb_items <= 0)
+    {
+        if (action == ACTION_STD_PREVREPEAT || action == ACTION_STD_PREV ||
+            action == ACTION_STD_NEXTREPEAT || action == ACTION_STD_NEXT)
+            return false;
+    }
+
     /* Block the beep if we're at the end of the list and we're not wrapping. */
-    if (lists->selected_item == 0)
+    if (lists->selected_item <= 0)
     {
         if (action == ACTION_STD_PREVREPEAT)
             return false;
@@ -698,7 +705,7 @@ bool gui_synclist_keyclick_callback(int action, void* data)
             return false;
     }
 
-    if (lists->selected_item == lists->nb_items - lists->selected_size)
+    if (lists->selected_item >= lists->nb_items - lists->selected_size)
     {
         if (action == ACTION_STD_NEXTREPEAT)
             return false;

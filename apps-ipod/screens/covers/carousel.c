@@ -3580,6 +3580,24 @@ static int flow_wheel_steps(void)
     return 1;
 }
 
+static bool carousel_keyclick_callback(int action, void *data)
+{
+    (void)data;
+    if (number_of_slides <= 0)
+    {
+        if (action == PF_PREV || action == PF_PREV_REPEAT ||
+            action == PF_NEXT || action == PF_NEXT_REPEAT)
+            return false;
+    }
+    if (center_index <= 0 && step == 0 &&
+        (action == PF_PREV || action == PF_PREV_REPEAT))
+        return false;
+    if (center_index >= number_of_slides - 1 && step == 0 &&
+        (action == PF_NEXT || action == PF_NEXT_REPEAT))
+        return false;
+    return action != ACTION_NONE && !IS_SYSEVENT(action);
+}
+
 static void show_previous_slide(void)
 {
     pf_random_spinning = false;
@@ -8620,6 +8638,7 @@ static int album_covers_loop(unsigned *trace, bool restored_pixels,
             int context = CONTEXT_PLUGIN;
             if (!flat_view() && !panel.live && !leaving)
                 context |= CONTEXT_WHEEL_DETENTS;
+            keyclick_set_callback(carousel_keyclick_callback, NULL);
             button = get_custom_action(context, timeout, get_context_map);
         }
         uint32_t action_us = USEC_TIMER;
