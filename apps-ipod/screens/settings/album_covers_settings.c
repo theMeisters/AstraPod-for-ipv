@@ -132,12 +132,6 @@ MENUITEM_SETTING(album_covers_statusbar, &global_settings.album_covers_statusbar
  * keeps what is genuinely about the artwork cache -- how it builds, and what it
  * could not find. */
 
-/* Off decodes the source image once per thumbnail size; on decodes it once for
- * the largest and derives the rest from that. Only affects thumbnails generated
- * from now on -- rebuild the cache to apply it to what is already there. */
-MENUITEM_SETTING(art_cache_fast_build, &global_settings.art_cache_fast_build,
-                 NULL);
-
 /* What the last completed pass could find no artwork for. The counts have
  * always been in Background Tasks; these are the folders behind them. */
 static int art_health_albums(void)
@@ -149,7 +143,6 @@ MENUITEM_FUNCTION(art_health_albums_item, MENU_FUNC_CHECK_RETVAL,
                   art_health_albums, NULL, Icon_NOICON);
 
 MAKE_MENU(art_cache_menu, ID2P(LANG_ART_CACHE_MENU), NULL, Icon_NOICON,
-            &art_cache_fast_build,
             &art_health_albums_item);
 
 /* The chain the slides are drawn through, one slot at a time in the order

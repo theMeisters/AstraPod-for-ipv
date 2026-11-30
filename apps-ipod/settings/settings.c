@@ -1086,6 +1086,7 @@ void settings_apply(bool read_disk)
         global_settings.peak_meter_release, global_settings.peak_meter_hold,
         global_settings.peak_meter_clip_hold);
 
+    global_settings.art_cache_fast_build = true;
     art_cache_settings_applied();
     /* Reset Settings runs no setting's callback */
     debug_log_apply();

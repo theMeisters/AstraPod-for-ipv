@@ -83,7 +83,6 @@ MENUITEM_SETTING(tagcache_scan_on_eject, &global_settings.tagcache_scan_on_eject
 MENUITEM_SETTING(tagcache_scan_on_startup,
                  &global_settings.tagcache_scan_on_startup, NULL);
 MENUITEM_SETTING(year_from_folder, &global_settings.year_from_folder, NULL);
-MENUITEM_SETTING(skip_ipod_games, &global_settings.skip_ipod_games, NULL);
 
 MENUITEM_FUNCTION(tc_export, MENU_ADVANCED, ID2P(LANG_TAGCACHE_EXPORT),
                   browser_db_export,
@@ -196,15 +195,6 @@ MENUITEM_FUNCTION(maint_update_sound, 0, ID2P(LANG_UPDATE_SOUND),
                   maint_sound_update, maint_sound_callback, Icon_NOICON);
 MENUITEM_FUNCTION(maint_rebuild_sound, 0, ID2P(LANG_REBUILD_SOUND),
                   maint_sound_rebuild, maint_sound_callback, Icon_NOICON);
-
-MAKE_MENU(maintenance_menu, ID2P(LANG_LIBRARY_MAINTENANCE), 0, Icon_NOICON,
-            &maint_update_db,
-            &maint_update_index,
-            &maint_update_cache,
-            &maint_update_sound,
-            &maint_rebuild_db,
-            &maint_rebuild_cache,
-            &maint_rebuild_sound);
 
 /** Playlist Engine **/
 
@@ -402,30 +392,9 @@ MENUITEM_SETTING(keyclick_hardware, &global_settings.keyclick_hardware, NULL);
 MAKE_MENU(keyclick_menu, ID2P(LANG_KEYCLICK), 0, Icon_NOICON,
            &keyclick, &keyclick_hardware);
 
-MENUITEM_SETTING(iap_enabled, &global_settings.iap_enabled, NULL);
-/* Accessory Protocol off silences every accessory transport, iAP2 included,
- * so the rows that only shape what an accessory is told are hidden while it
- * is off. */
-static int iap_only_callback(int action,
-                             const struct menu_item_ex *this_item,
-                             struct gui_synclist *this_list)
-{
-    (void)this_item;
-    (void)this_list;
-    if (action == ACTION_REQUEST_MENUITEM && !global_settings.iap_enabled)
-        return ACTION_EXIT_MENUITEM;
-    return action;
-}
-MENUITEM_SETTING(iap_browse_size, &global_settings.iap_browse_size,
-                 iap_only_callback);
-MENUITEM_SETTING(car_artwork, &global_settings.car_artwork, iap_only_callback);
 #ifdef USB_ENABLE_IAP
-MENUITEM_SETTING(iap2_mode, &global_settings.iap2_mode, iap_only_callback);
 MENUITEM_SETTING(iap_identity, &global_settings.iap_identity, NULL);
 #endif
-MENUITEM_SETTING(serial_bitrate, &global_settings.serial_bitrate,
-                 iap_only_callback);
-MENUITEM_SETTING(accessory_supply, &global_settings.accessory_supply, NULL);
 MENUITEM_SETTING(lineout_onoff, &global_settings.lineout_active, NULL);
 #ifdef HAVE_COMPOSITE_VIDEO_OUT
 /* Turn On starts the picture with the format set below it, and nothing
@@ -1129,9 +1098,15 @@ MAKE_MENU(language_menu, (unsigned char *)"Language & Font", 0, Icon_Language,
    presented -- as against Playback, which is about what happens when it is
    played. The viewers are here as well as under Appearance; they are opened
    from these browsers. */
-MAKE_MENU(library_menu, ID2P(LANG_LIBRARY), 0, Icon_Playlist,
-          &art_cache_menu,
-          &maintenance_menu);
+MAKE_MENU(library_menu, (unsigned char *)"Database", 0, Icon_Playlist,
+          &maint_update_db,
+          &maint_update_index,
+          &maint_update_cache,
+          &maint_update_sound,
+          &maint_rebuild_db,
+          &maint_rebuild_cache,
+          &maint_rebuild_sound,
+          &art_cache_menu);
 
 /* See the note where usb_menu is defined: this is built last because it
    gathers menus defined above it. */

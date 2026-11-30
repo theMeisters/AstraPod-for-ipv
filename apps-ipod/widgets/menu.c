@@ -267,7 +267,8 @@ static enum list_row_kind menu_get_kind(int selected_item, void * data)
     {
         int id = P2ID(item->callback_and_desc->desc);
         if (id == LANG_CUSTOM_FONT || id == LANG_MAIN_MENU_SETTINGS ||
-            id == LANG_MAIN_MENU || id == LANG_LANGUAGE)
+            id == LANG_MAIN_MENU || id == LANG_LANGUAGE ||
+            id == LANG_TIME_MENU)
             return LIST_ROW_MENU;
     }
 
