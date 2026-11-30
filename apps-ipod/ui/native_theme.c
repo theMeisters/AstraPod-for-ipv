@@ -24,8 +24,8 @@ static const struct {
     [UI_COLOR_SELECTED_TEXT]      = { "selected_text",      0xffffff, 0x181818, {0} },
     [UI_COLOR_SEPARATOR]          = { "separator",          0x333333, 0xc7c5bf, {0} },
     [UI_COLOR_DIM]                = { "dim",                0x000000, 0x000000, {0} },
-    [UI_COLOR_STATUS_BG]          = { "status_bg",          0xcecece, 0xdddcd7, {0} },
-    [UI_COLOR_STATUS_FG]          = { "status_fg",          0x000000, 0x181818, {0} },
+    [UI_COLOR_STATUS_BG]          = { "status_bg",          0x1a1c20, 0xdddcd7, {0} },
+    [UI_COLOR_STATUS_FG]          = { "status_fg",          0xf2f2f7, 0x181818, {0} },
     [UI_COLOR_MODAL_BG]           = { "modal_bg",           0x101010, 0xffffff, {0} },
     [UI_COLOR_MODAL_FG]           = { "modal_fg",           0xffffff, 0x181818, {0} },
     [UI_COLOR_MODAL_BORDER]       = { "modal_border",       0x636563, 0x73706c, {0} },
@@ -34,11 +34,11 @@ static const struct {
     [UI_COLOR_MODAL_SHADOW]       = { "modal_shadow",       0x000000, 0x73706c, {0} },
     [UI_COLOR_WPS_BG]             = { "wps_bg",             0x000000, 0xf6f5f2, {0} },
     [UI_COLOR_WPS_FG]             = { "wps_fg",             0xffffff, 0x181818, {0} },
-    [UI_COLOR_WPS_MUTED]          = { "wps_muted",          0x333333, 0x505050, {0} },
+    [UI_COLOR_WPS_MUTED]          = { "wps_muted",          0x707070, 0x505050, {0} },
     [UI_COLOR_WPS_ACCENT]         = { "wps_accent",         0xffffff, 0x12588e, {UI_PALETTE_VIVID, 60, 100} },
     [UI_COLOR_WPS_METER]          = { "wps_meter",          0xffffff, 0x181818, {0} },
     [UI_COLOR_WPS_PANEL]          = { "wps_panel",          0x000000, 0xdddcd7, {UI_PALETTE_DOMINANT, 0, 30} },
-    [UI_COLOR_LIST_TINT]          = { "list_tint",          0x000000, 0xdddcd7, {0} },
+    [UI_COLOR_LIST_TINT]          = { "list_tint",          0x16181c, 0xdddcd7, {0} },
     [UI_COLOR_HANDOFF_BG]          = { "handoff_bg",         0x000000, 0xf6f5f2, {0} },
     [UI_COLOR_HANDOFF_FG]          = { "handoff_fg",         0xffffff, 0x181818, {0} },
     [UI_COLOR_HANDOFF_MUTED]       = { "handoff_muted",      0x999999, 0x505050, {0} },
@@ -54,7 +54,7 @@ static const struct {
     [UI_FONT_TITLE]     = { "title",     "18-noto-sans-bold" },
     [UI_FONT_BODY]      = { "body",      "18-noto-sans" },
     [UI_FONT_LYRICS]    = { "lyrics",    "18-noto-sans" },
-    [UI_FONT_STATUS]    = { "status",    "18-noto-sans" },
+    [UI_FONT_STATUS]    = { "status",    "16-noto-sans" },
     [UI_FONT_ICON]      = { "icon",      "24x24-icons" },
     [UI_FONT_WPS_TITLE] = { "wps_title", "26-noto-sans-medium" },
     [UI_FONT_WPS_META]  = { "wps_meta",  "12-noto-sans" },
@@ -63,7 +63,7 @@ static const struct {
     [UI_FONT_LYRICS_FOCUS] = { "lyrics_focus", "20-noto-sans" },
     [UI_FONT_LYRICS_BACKGROUND] = { "lyrics_background", "14-noto-sans" },
     [UI_FONT_PANEL]     = { "panel",     "14-noto-sans" },
-    [UI_FONT_STATUS_TITLE] = { "status_title", "18-noto-sans-bold" },
+    [UI_FONT_STATUS_TITLE] = { "status_title", "16-noto-sans-bold" },
     [UI_FONT_PANE_TITLE] = { "pane_title", "18-noto-sans-bold" },
     [UI_FONT_PANE_TEXT] = { "pane_text", "14-noto-sans" },
     [UI_FONT_LIST_VALUE] = { "list_value", "18-noto-sans" },
@@ -76,7 +76,7 @@ static const struct {
 } metrics[UI_METRIC_COUNT] = {
     [UI_METRIC_ROW_HEIGHT]                     = { "row_height",               30, 16, 80 },
     [UI_METRIC_LIST_X]                         = { "list_x",                   10,  0, 80 },
-    [UI_METRIC_LIST_Y]                         = { "list_y",                   46,  0, 120 },
+    [UI_METRIC_LIST_Y]                         = { "list_y",                   41,  0, 120 },
     [UI_METRIC_LIST_BOTTOM]                    = { "list_bottom",              10,  0, 80 },
     [UI_METRIC_LIST_ICON_SIZE]                 = { "list_icon_size",           24,  8, 64 },
     [UI_METRIC_LIST_ICON_MARGIN]               = { "list_icon_margin",          2,  0, 40 },
@@ -88,7 +88,7 @@ static const struct {
     [UI_METRIC_LIST_SELECTION_ALPHA]           = { "list_selection_alpha",     14,  0, 15 },
     [UI_METRIC_LIST_ACCESSORY_GAP]             = { "list_accessory_gap",        9,  0, 40 },
     [UI_METRIC_LIST_TINT_ALPHA]                = { "list_tint_alpha",          15,  0, 15 },
-    [UI_METRIC_STATUS_HEIGHT]                  = { "status_height",           35, 12, 72 },
+    [UI_METRIC_STATUS_HEIGHT]                  = { "status_height",           31, 12, 72 },
     [UI_METRIC_STATUS_PAD_LEFT]                = { "status_pad_left",          10,  0, 40 },
     [UI_METRIC_STATUS_PAD_RIGHT]               = { "status_pad_right",          7,  0, 40 },
     [UI_METRIC_STATUS_ICON_SIZE]               = { "status_icon_size",         24,  8, 48 },
@@ -97,9 +97,9 @@ static const struct {
     [UI_METRIC_STATUS_CLOCK_WIDTH]             = { "status_clock_width",      70, 12, 200 },
     [UI_METRIC_STATUS_CLOCK_NUMERIC_WIDTH]     = { "status_clock_numeric_width", 118, 12, 220 },
     [UI_METRIC_STATUS_LINK_GAP]                = { "status_link_gap",          10,  0, 40 },
-    [UI_METRIC_STATUS_TEXT_Y]                  = { "status_text_y",             8,  0, 64 },
-    [UI_METRIC_STATUS_TITLE_HEIGHT]            = { "status_title_height",     20,  8, 64 },
-    [UI_METRIC_STATUS_ICON_Y]                  = { "status_icon_y",             5,  0, 64 },
+    [UI_METRIC_STATUS_TEXT_Y]                  = { "status_text_y",             7,  0, 64 },
+    [UI_METRIC_STATUS_TITLE_HEIGHT]            = { "status_title_height",     18,  8, 64 },
+    [UI_METRIC_STATUS_ICON_Y]                  = { "status_icon_y",             4,  0, 64 },
     [UI_METRIC_MODAL_PADDING]                  = { "modal_padding",            10,  0, 48 },
     [UI_METRIC_MODAL_EDGE_MARGIN]              = { "modal_edge_margin",        12,  0, 48 },
     [UI_METRIC_MODAL_SHADOW_OFFSET]            = { "modal_shadow_offset",       4,  0, 16 },
@@ -332,7 +332,7 @@ void ui_theme_builtin(struct ui_theme *theme, enum ui_theme_builtin_id id)
         theme->metric[i] = metrics[i].value;
     for (size_t i = 0; i < ARRAY_COUNT(backgrounds); i++)
         theme->background[i] = light ? UI_BG_SOLID : backgrounds[i].scrim;
-    theme->background[UI_BG_STATUS] = UI_BG_COVER_TINT;
+    theme->background[UI_BG_STATUS] = UI_BG_SOLID;
     theme->motion_scale = UI_THEME_MOTION_ONE;
     for (size_t i = 0; i < UI_MOTION_COUNT; i++)
         theme->motion[i] = UI_MOTION_DEFAULT;

@@ -33,6 +33,7 @@ GAMMA = 0.90
 FONTS = {
     "8-noto-sans": (8, 400), "10-noto-sans": (10, 400),
     "12-noto-sans": (12, 400), "14-noto-sans": (14, 400),
+    "16-noto-sans": (16, 400), "16-noto-sans-bold": (16, 700),
     "18-noto-sans": (18, 400), "18-noto-sans-bold": (18, 700),
     "20-noto-sans": (20, 400), "20-noto-serif": (20, 400),
     "22-noto-sans-medium": (22, 500), "22-noto-serif": (22, 400),
@@ -571,7 +572,10 @@ def main():
     parser.add_argument("--stock-dir", type=Path, default=ROOT / "apps-ipod/fonts/stock")
     parser.add_argument("--font", nargs=3, action="append", default=[],
                         metavar=("FAMILY", "FILE", "FACE_INDEX"))
+    parser.add_argument("--only", action="append", default=[],
+                        help="Compile only the named font(s)")
     args = parser.parse_args()
+    only = set(args.only)
     args.output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="podbox-raster-") as temp:
         with ExitStack() as stack:
@@ -597,6 +601,8 @@ def main():
             }
             generated = {}
             for name, spec in FONTS.items():
+                if only and name not in only:
+                    continue
                 path = args.output / (name + ".pbf")
                 if spec in generated:
                     prev, info = generated[spec]
@@ -612,6 +618,8 @@ def main():
                 manifest["fonts"][name] = info
                 print(name, info, flush=True)
             for name, stock in stock_glyph_sets(args.stock_dir).items():
+                if only and name not in only:
+                    continue
                 path = args.output / (name + ".pbf")
                 own = (index_subset(mapping, stock.glyphs)
                        if own_glyphs_only(name) else mapping)
