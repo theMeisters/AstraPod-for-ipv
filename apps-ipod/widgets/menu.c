@@ -1326,8 +1326,12 @@ int do_menu(const struct menu_item_ex *start_menu, int *start_selected,
         {
             if (menu == &root_menu_)
             {
-                ret = GO_TO_ROOTITEM_CONTEXT;
-                done = true;
+                selected = get_menu_selection(gui_synclist_get_sel_pos(&lists), menu);
+                if (root_menu_item_has_context(selected))
+                {
+                    ret = GO_TO_ROOTITEM_CONTEXT;
+                    done = true;
+                }
             }
             else if (!in_stringlist)
             {

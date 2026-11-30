@@ -1232,7 +1232,7 @@ static int sleep_scrn(void *param)
 
 static const struct root_items items[] = {
     [GO_TO_FILEBROWSER] =   { browser, (void*)GO_TO_FILEBROWSER, &file_menu},
-    [GO_TO_DBBROWSER] =     { browser, (void*)GO_TO_DBBROWSER, &tagcache_menu },
+    [GO_TO_DBBROWSER] =     { browser, (void*)GO_TO_DBBROWSER, &library_menu },
 #ifdef HAVE_USB_PODLINK
     [GO_TO_AGENTS] = { agents_scrn, NULL, NULL },
     [GO_TO_CIDER] = { cider_scrn, NULL, NULL },
@@ -1250,15 +1250,15 @@ static const struct root_items items[] = {
     [GO_TO_PLAYLISTS_SCREEN] = { playlist_view_catalog, NULL,
                                                         &playlist_options },
     [GO_TO_PLAYLIST_VIEWER] = { playlist_view, NULL, &playlist_options },
-    [GO_TO_SYSTEM_SCREEN] = { miscscrn, &info_menu, &system_menu },
+    [GO_TO_SYSTEM_SCREEN] = { miscscrn, &info_menu, NULL },
     [GO_TO_SHORTCUTMENU] = { do_shortcut_menu, NULL, NULL },
     [GO_TO_ALBUM_COVERS] = { album_covers_scrn, NULL, NULL },
     [GO_TO_ARTIST_PORTRAITS] = { artist_portraits_scrn, NULL, NULL },
     [GO_TO_LASTDOC] = { lastdoc_scrn, NULL, &text_viewer_menu },
-    [GO_TO_ALBUM_CHARTS] = { album_charts_scrn, NULL, &tagcache_menu },
-    [GO_TO_RANDOM_ALBUM] = { random_album_scrn, NULL, &tagcache_menu },
-    [GO_TO_BOOK_SHELF] = { book_shelf_scrn, NULL, &tagcache_menu },
-    [GO_TO_DB_SEARCH] = { db_search_scrn, NULL, &tagcache_menu },
+    [GO_TO_ALBUM_CHARTS] = { album_charts_scrn, NULL, &library_menu },
+    [GO_TO_RANDOM_ALBUM] = { random_album_scrn, NULL, &library_menu },
+    [GO_TO_BOOK_SHELF] = { book_shelf_scrn, NULL, &library_menu },
+    [GO_TO_DB_SEARCH] = { db_search_scrn, NULL, &library_menu },
     [GO_TO_FILE_SEARCH] = { file_search_scrn, NULL, &file_menu },
     [GO_TO_FEATURED_ARTISTS] = { featured_artists_scrn, NULL, &music_menu },
     [GO_TO_FEATURED_TRACKS] = { featured_tracks_scrn, NULL, &music_menu },
@@ -1267,18 +1267,18 @@ static const struct root_items items[] = {
     [GO_TO_VIDEOS] = { videos_scrn, NULL, NULL },
     [GO_TO_SLEEP] = { sleep_scrn, NULL, NULL },
     [GO_TO_BOOKS] = { books_scrn, NULL, &text_viewer_menu },
-    [GO_TO_PODCASTS] = { browser, (void*)GO_TO_PODCASTS, &tagcache_menu },
-    [GO_TO_LIBRARY_ROW] = { browser, (void*)GO_TO_LIBRARY_ROW, &tagcache_menu },
+    [GO_TO_PODCASTS] = { browser, (void*)GO_TO_PODCASTS, &library_menu },
+    [GO_TO_LIBRARY_ROW] = { browser, (void*)GO_TO_LIBRARY_ROW, &library_menu },
     [GO_TO_SPUN] = { NULL, NULL, NULL },
-    [GO_TO_MUSIC_QUIZ] = { music_quiz_scrn, NULL, &tagcache_menu },
-    [GO_TO_LISTEN_STATS] = { listen_stats_scrn, NULL, &tagcache_menu },
-    [GO_TO_ALBUM_COVERS_TRACKS] = { cover_tracks_scrn, (void*)GO_TO_ALBUM_COVERS_TRACKS, &tagcache_menu },
+    [GO_TO_MUSIC_QUIZ] = { music_quiz_scrn, NULL, &library_menu },
+    [GO_TO_LISTEN_STATS] = { listen_stats_scrn, NULL, &library_menu },
+    [GO_TO_ALBUM_COVERS_TRACKS] = { cover_tracks_scrn, (void*)GO_TO_ALBUM_COVERS_TRACKS, &library_menu },
 /* One reserved slot per tagnavi.config root-menu tag-browse row (see
  * GO_TO_TAGNAVI_FIRST in root_menu.h); all share the same dispatch function
  * and only differ in which slot index they carry as param. */
 #define TAGNAVI_ITEMS_ENTRY(n) \
     [GO_TO_TAGNAVI_FIRST + (n)] = \
-        { browser, (void*)(GO_TO_TAGNAVI_FIRST + (n)), &tagcache_menu }
+        { browser, (void*)(GO_TO_TAGNAVI_FIRST + (n)), &library_menu }
     TAGNAVI_ITEMS_ENTRY(0),  TAGNAVI_ITEMS_ENTRY(1),  TAGNAVI_ITEMS_ENTRY(2),
     TAGNAVI_ITEMS_ENTRY(3),  TAGNAVI_ITEMS_ENTRY(4),  TAGNAVI_ITEMS_ENTRY(5),
     TAGNAVI_ITEMS_ENTRY(6),  TAGNAVI_ITEMS_ENTRY(7),  TAGNAVI_ITEMS_ENTRY(8),
@@ -2566,95 +2566,33 @@ int root_menu_library_row(const char *menu_id, const char *label)
     return root_menu_run_screen(GO_TO_LIBRARY_ROW);
 }
 
-/* The main menu row a long press is on, and the settings it opens on, for
- * the menu below */
-static const struct menu_item_ex *ctx_row;
-static const struct menu_item_ex *ctx_settings;
-
-enum { ROW_MOVE, ROW_HIDE, ROW_SETTINGS, ROW_COUNT };
-
-/* Titled with the row's own name */
-static char *row_menu_name(int selected_item, void *data,
-                           char *buffer, size_t buffer_len)
+static const struct menu_item_ex *root_menu_context_menu(int selection)
 {
-    (void)data;
-    switch (selected_item)
-    {
-        case ROW_MOVE:
-            return (char *)str(LANG_MOVE);
-        case ROW_HIDE:
-            return (char *)str(LANG_HIDE);
-        case ROW_SETTINGS:
-            return (char *)str(LANG_SETTINGS);
-    }
-
-    /* A row can name itself by a lang ID rather than text -- Now Playing and
-     * Resume Playback do -- so it is read through P2STR() like a desc */
-    if (ctx_row->flags & MENU_DYNAMIC_DESC)
-        return (char *)P2STR((unsigned char *)
-            ctx_row->menu_get_name_and_icon->list_get_name(0,
-                ctx_row->menu_get_name_and_icon->list_get_name_data,
-                buffer, buffer_len));
-    if (ctx_row->flags & MENU_HAS_DESC)
-        return (char *)P2STR(ctx_row->callback_and_desc->desc);
-    return (char *)str(LANG_ONPLAY_MENU_TITLE);
+    if (selection < 0 || (unsigned)selection >= MENU_GET_COUNT(root_menu_.flags))
+        return NULL;
+    const struct menu_item_ex *row = root_menu__[selection];
+    if ((row->flags & MENU_TYPE_MASK) == MT_RETURN_VALUE)
+        return items[row->value].context_menu;
+    return NULL;
 }
 
-static int row_menu_callback(int action, const struct menu_item_ex *this_item,
-                             struct gui_synclist *this_list)
+bool root_menu_item_has_context(int selection)
 {
-    (void)this_list;
-    if (action == ACTION_REQUEST_MENUITEM)
-    {
-        intptr_t row = (intptr_t)this_item;
-
-        if ((row == ROW_HIDE && !main_menu_item_hideable(ctx_row))
-            || (row == ROW_SETTINGS && ctx_settings == NULL))
-            return ACTION_EXIT_MENUITEM;
-    }
-    return action;
+    return root_menu_context_menu(selection) != NULL;
 }
 
-static const struct menu_get_name_and_icon row_menu_desc =
-    { row_menu_callback, row_menu_name, NULL, NULL, Icon_NOICON };
-static const struct menu_item_ex row_menu =
-    { MT_RETURN_ID|MENU_DYNAMIC_DESC|MENU_ITEM_COUNT(ROW_COUNT),
-      { .strings = NULL }, { .menu_get_name_and_icon = &row_menu_desc } };
-
-/* A main menu row's long press: Move, Hide, and the settings of the screen
- * it opens */
+/* A main menu row's long press opens its settings directly, or does nothing
+ * when the row has no settings. */
 static int load_context_screen(int selection)
 {
-    int retval = GO_TO_PREVIOUS;
+    const struct menu_item_ex *settings = root_menu_context_menu(selection);
+    if (settings == NULL)
+        return GO_TO_ROOT;
 
-    ctx_row = root_menu__[selection];
-    ctx_settings = NULL;
     push_current_activity(ACTIVITY_CONTEXTMENU);
-    if ((ctx_row->flags&MENU_TYPE_MASK) == MT_RETURN_VALUE)
-        ctx_settings = items[ctx_row->value].context_menu;
-    /* special cases */
-    else if (ctx_row == &info_menu)
-        ctx_settings = &system_menu;
-
-    switch (do_menu(&row_menu, NULL, NULL, false))
-    {
-        case ROW_MOVE:
-            if (main_menu_move_item(ctx_row) == SYS_USB_CONNECTED)
-                retval = GO_TO_ROOT;
-            break;
-        case ROW_HIDE:
-            if (main_menu_hide_item(ctx_row))
-                splash(HZ, ID2P(LANG_ROW_HIDDEN));
-            break;
-        case ROW_SETTINGS:
-            retval = do_menu(ctx_settings, NULL, NULL, false);
-            break;
-        case MENU_ATTACHED_USB:
-            retval = GO_TO_ROOT;
-            break;
-    }
+    int retval = do_menu(settings, NULL, NULL, false);
     pop_current_activity();
-    return retval;
+    return retval == MENU_ATTACHED_USB ? GO_TO_ROOT : GO_TO_PREVIOUS;
 }
 
 static void ignore_back_button_stub(bool ignore)

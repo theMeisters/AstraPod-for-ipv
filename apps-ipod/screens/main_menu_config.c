@@ -347,50 +347,8 @@ static int menu_speak_item(int selected_item, void *data)
     return 0;
 }
 
-/* The row of this screen that is the main menu's 'item', or -1 */
-static int find_item(const struct menu_item_ex *item)
-{
-    for (int i = 0; i < menu_item_count; i++)
-    {
-        for (int j = 0; j < menu_item_count; j++)
-        {
-            if (menu_table[j].item == item
-                && strcmp(menu_table[j].string, menu_items[i].string) == 0)
-                return i;
-        }
-    }
-    return -1;
-}
-
-bool main_menu_item_hideable(const struct menu_item_ex *item)
-{
-    int n;
-
-    menu_table = root_menu_get_options(&menu_item_count);
-    load_from_cfg();
-    n = find_item(item);
-    return n >= 0 && !item_is_locked(n);
-}
-
-bool main_menu_hide_item(const struct menu_item_ex *item)
-{
-    int n;
-
-    menu_table = root_menu_get_options(&menu_item_count);
-    load_from_cfg();
-    n = find_item(item);
-    if (n < 0 || item_is_locked(n))
-        return false;
-
-    menu_items[n].enabled = false;
-    save_to_cfg();
-    global_settings.root_menu_customized = true;
-    settings_save();
-    return true;
-}
-
-/* This screen, carrying the row at 'carry' if it is not -1 */
-static int config_screen(const struct menu_item_ex *carry)
+/* This screen */
+static int config_screen(void)
 {
     bool show_icons = global_settings.show_icons;
     global_settings.show_icons = true;
@@ -402,9 +360,7 @@ static int config_screen(const struct menu_item_ex *carry)
 
     menu_table = root_menu_get_options(&menu_item_count);
     load_from_cfg();
-    moving_item = moving_from = carry ? find_item(carry) : -1;
-    if (moving_item >= 0 && item_is_locked(moving_item))
-        moving_item = moving_from = -1;
+    moving_item = moving_from = -1;
 
     /* This screen builds its own gui_synclist directly instead of going
      * through do_menu() (it needs custom OK-to-toggle and a move mode, which
@@ -547,12 +503,7 @@ int main_menu_config(void)
 {
     struct ui_scene scene = {0};
     ui_scene_open_page(&scene, "home-editor-push");
-    int ret = config_screen(NULL);
+    int ret = config_screen();
     ui_scene_close_modal(&scene, ret != MENU_ATTACHED_USB, "home-editor-pop");
     return ret;
-}
-
-int main_menu_move_item(const struct menu_item_ex *item)
-{
-    return config_screen(item);
 }

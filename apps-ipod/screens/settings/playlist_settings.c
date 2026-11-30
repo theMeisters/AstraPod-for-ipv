@@ -118,15 +118,6 @@ MENUITEM_FUNCTION(view_cur_playlist, 0,
 MENUITEM_FUNCTION_W_PARAM(save_playlist, 0, ID2P(LANG_SAVE_DYNAMIC_PLAYLIST),
                           save_playlist_screen, NULL, NULL, Icon_NOICON);
 MENUITEM_SETTING(recursive_dir_insert, &global_settings.recursive_dir_insert, NULL);
-static int clear_catalog_directory(void)
-{
-    catalog_set_directory(NULL);
-    settings_save();
-    splash(HZ, ID2P(LANG_RESET_DONE_CLEAR));
-    return false;
-}
-MENUITEM_FUNCTION(clear_catalog_directory_item, 0, ID2P(LANG_RESET_PLAYLISTCAT_DIR),
-                  clear_catalog_directory, NULL, Icon_file_view_menu);
 
 /* Playlist viewer settings submenu */
 MENUITEM_SETTING(show_icons, &global_settings.playlist_viewer_icons, NULL);
@@ -157,4 +148,4 @@ MAKE_MENU(playlist_settings, ID2P(LANG_PLAYLISTS), NULL,
 MAKE_MENU(playlist_options, ID2P(LANG_PLAYLISTS), NULL,
           Icon_Playlist,
           &view_cur_playlist, &save_playlist,
-          &create_playlist_item, &clear_catalog_directory_item);
+          &create_playlist_item);

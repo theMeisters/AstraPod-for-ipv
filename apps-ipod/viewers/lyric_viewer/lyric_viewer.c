@@ -197,6 +197,8 @@ struct lv_state {
     unsigned entry_frames, track_frames;
     bool remote, pending, held, paused, track_fade, initial, claimed, sample_valid;
     bool painted, art_ready, first_pending, boost, seek_pending, seek_consumed, seek_running;
+    bool skip_pending;
+    uint32_t skip_at;
 };
 /* The only active lyrics page owns this state on the UI thread. */
 static struct lv_state *lv_state;
@@ -1416,7 +1418,7 @@ static void lv_body(int top, int bottom)
     int active = lv.mode.focus;
     if (!lyrics_loaded() || count <= 0 || active < 0 || active >= count)
     {
-        if (!lv.pending)
+        if (!lv.pending && !lv.skip_pending)
         {
             const char *text = lv_status();
             if (font_prefetch_text(lv_font(), text))
@@ -2033,7 +2035,7 @@ static void lv_reload(struct mp3entry *id3, bool remote)
     lv_changed();
     /* Copy metadata before lyrics_load can compact the playback buffer. */
     strlcpy(lv.track, id3 ? id3->path : "", sizeof lv.track);
-    lv.remote = remote; lv.pending = false;
+    lv.remote = remote; lv.pending = false; lv.skip_pending = false;
     lv.elapsed = lv_playback_clock(id3).elapsed;
     lv.length = id3 ? id3->length : 0;
     uint32_t document_at = lv.initial ? lv_clock() : 0;
@@ -2156,6 +2158,12 @@ static void lv_seek_draw(void)
 static void lv_transport(int action)
 {
     if (action != ACTION_WPS_PLAY) lv.seek_pending = false;
+    if (!lv.remote && (action == ACTION_WPS_SKIPNEXT || action == ACTION_WPS_SKIPPREV))
+    {
+        lv.skip_pending = true;
+        lv.skip_at = current_tick;
+        lv.painted = false;
+    }
     if (action == ACTION_WPS_SEEKFWD || action == ACTION_WPS_SEEKBACK)
     {
         crumb(CR_LYRICS_REDRAW, LV_CRUMB_WHEEL_START);
@@ -2458,6 +2466,16 @@ int lyric_viewer(void)
         else if (sweeping)
             timeout = MIN(timeout, lv_frame_wait((uint32_t)USEC_TIMER - lv_pace.start,
                                                  UINT_MAX));
+        if (lv.skip_pending)
+        {
+            if (TIME_AFTER(current_tick, lv.skip_at + 3 * HZ))
+            {
+                lv.skip_pending = false;
+                lv.painted = false;
+            }
+            else
+                timeout = timeout < 0 ? MAX(1, HZ / 20) : MIN(timeout, MAX(1, HZ / 20));
+        }
         if (font_prefetch_busy())
             timeout = timeout < 0 ? 1 : MIN(timeout, 1);
         uint32_t wait_at = lv_clock();
