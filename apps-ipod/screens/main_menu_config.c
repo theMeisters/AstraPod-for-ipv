@@ -278,12 +278,12 @@ static void move_item(int from, int to)
 }
 
 /* Pin Resume/Now Playing (#1) and Cover Flow (#2) at the top, and
- * Shuffle Albums (3rd from bottom), Settings (2nd from bottom), Sleep (last)
- * at the bottom; Settings and Sleep are always enabled. */
+ * Shuffle Albums (3rd from bottom), Sleep (2nd from bottom), Settings (last)
+ * at the bottom; Sleep and Settings are always enabled. */
 static void enforce_menu_order(int count)
 {
     static const char *const top_keys[] = { "wps", "pictureflow" };
-    static const char *const bottom_keys[] = { "random", "settings", "sleep" };
+    static const char *const bottom_keys[] = { "random", "sleep", "settings" };
 
     if (count <= 1)
         return;

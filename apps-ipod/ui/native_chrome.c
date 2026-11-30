@@ -273,38 +273,21 @@ static struct status_layout status_layout(const struct native_chrome *chrome,
     int gap = metric[UI_METRIC_STATUS_ICON_GAP];
     int group_gap = metric[UI_METRIC_STATUS_GROUP_GAP];
     int left = metric[UI_METRIC_STATUS_PAD_LEFT];
+    bool busy_shown = chrome->state.busy < BUSY_FRAMES;
+    /* Spinner dots span [cx - 5, cx + 5] (11 px) around cx = busy_x + icon_size / 2. */
+    const int busy_half = 5;
+    const int busy_span = busy_half * 2 + 1;
     int battery_x = width - metric[UI_METRIC_STATUS_PAD_RIGHT] -
         (ui_theme_art(chrome->theme) ?
          stock_art[STOCK_ART_STATUSBARWHITE_BATTERY_IMAGE_0].width : icon_size);
-    int play_x = battery_x - gap - icon_size;
-    /* Keep the playback slot even when stopped so the busy icon stays put. */
-    int busy_x = play_x - gap - icon_size;
-    int percent_limit = busy_x - gap - group_gap - left - clock_width;
+
+    int reserved = (play_shown ? (gap + icon_size) : 0) +
+                   (busy_shown ? (STATUS_INK_GAP + busy_span) : 0);
+    int percent_limit = battery_x - gap - reserved - group_gap - left - clock_width;
     percent_width = MIN(percent_width, MAX(0, percent_limit));
     int percent_x = battery_x - gap - percent_width;
-    if (percent_width)
-    {
-        play_x = percent_x - gap - icon_size;
-        busy_x = play_x - gap - icon_size;
-    }
+    int play_x = (percent_width ? percent_x : battery_x) - gap - icon_size;
 
-    struct status_layout out = {
-        .battery_x = battery_x, .percent_x = percent_x,
-        .percent_width = percent_width,
-    };
-#ifdef ASTRAPOD_ROCK_COMPAT
-    const struct app_tray_view *tray = &chrome->state.tray;
-    int room = busy_x - group_gap - left - clock_width;
-    int shift = 0;
-    for (int first; out.tray_count < tray->count; ++out.tray_count)
-    {
-        int need = STATUS_INK_GAP + 1 +
-                   tray_ink(&tray->icons[out.tray_count], &first) - first;
-        if (need > room)
-            break;
-        room -= need;
-        shift += need;
-    }
     int battery_width;
     const char *battery = indicator_icons[CHROME_BATTERY_FIRST];
     font_getstringsize((const unsigned char *)battery, &battery_width, NULL,
@@ -321,6 +304,23 @@ static struct status_layout status_layout(const struct native_chrome *chrome,
         if (pause_width > icon_size || pause_height > icon_size)
             edge += (icon_size - pause_width) / 2;
     }
+
+    struct status_layout out = {
+        .battery_x = battery_x, .percent_x = percent_x,
+        .percent_width = percent_width,
+    };
+#ifdef ASTRAPOD_ROCK_COMPAT
+    const struct app_tray_view *tray = &chrome->state.tray;
+    int room = edge - (busy_shown ? (STATUS_INK_GAP + busy_span) : 0) -
+               group_gap - left - clock_width;
+    for (int first; out.tray_count < tray->count; ++out.tray_count)
+    {
+        int need = STATUS_INK_GAP + 1 +
+                   tray_ink(&tray->icons[out.tray_count], &first) - first;
+        if (need > room)
+            break;
+        room -= need;
+    }
     for (int i = out.tray_count, first; i-- > 0; )
     {
         int last = tray_ink(&tray->icons[i], &first);
@@ -328,11 +328,12 @@ static struct status_layout status_layout(const struct native_chrome *chrome,
         out.tray_icon_x[i] = edge - 1 - last;
         edge -= last + 1 - first;
     }
-    busy_x -= shift;
-#else
-    (void)play_shown;
 #endif
-    int clock_right = busy_x - group_gap;
+    int busy_x = edge - STATUS_INK_GAP - busy_half - icon_size / 2;
+    if (busy_shown)
+        edge = busy_x + icon_size / 2 - busy_half;
+
+    int clock_right = edge - group_gap;
     clock_width = MIN(clock_width, MAX(0, clock_right - left));
     int clock_x = (width - clock_width) / 2;
     const int title_gap = 8;
@@ -343,7 +344,7 @@ static struct status_layout status_layout(const struct native_chrome *chrome,
 
     out.play_x = play_x;
     out.busy_x = busy_x;
-    out.tray_x = busy_x;
+    out.tray_x = edge;
     out.clock_x = clock_x;
     out.clock_width = clock_width;
     out.title_width = MAX(0, clock_x - title_gap - left);

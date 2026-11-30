@@ -864,6 +864,8 @@ static int init_menu_lists(const struct menu_item_ex *menu,
     if(global_settings.talk_menu)
         gui_synclist_set_voice_callback(lists, talk_menu_item);
     gui_synclist_set_nb_items(lists,current_subitems_count);
+    if (menu == &root_menu_ && !fruit_menu_active())
+        lists->wraparound = false;
     gui_synclist_select_item(lists, find_menu_selection(selected));
 
     /* After the selection, which sets a top row of its own. */
@@ -1118,12 +1120,27 @@ int do_menu(const struct menu_item_ex *start_menu, int *start_selected,
     struct viewport *vps = NULL;
     menu_callback_type menu_callback = &empty_menu_callback;
 
+    bool scrim_home = (menu == &root_menu_) && !fruit_menu_active();
+    if (scrim_home)
+        root_menu_set_scrim_settings_revealed(false);
+
     /* if hide_theme is true, assume parent has been fixed before passed into
      * this function, e.g. with viewport_set_defaults(parent, screen)
      * start_action allows an action to be processed
      * by menu logic by bypassing get_action on the initial run */
     start_action = init_menu_lists(menu, &lists, selected, true, parent,
                                    buf, sizeof buf);
+    if (scrim_home && lists.nb_items > 0 &&
+        selected >= 0 && selected < (int)MENU_GET_COUNT(menu->flags) &&
+        (menu->submenus[selected]->flags & MENU_TYPE_MASK) == MT_RETURN_VALUE &&
+        menu->submenus[selected]->value == GO_TO_MAINMENU)
+    {
+        /* Returning from semi-hidden Settings: land on Sleep (the bottom row). */
+        gui_synclist_select_item(&lists, lists.nb_items - 1);
+    }
+    unsigned scrim_bottom_gen = wheel_touch_generation();
+    bool scrim_was_at_bottom = scrim_home && lists.nb_items > 0 &&
+                               lists.selected_item == lists.nb_items - 1;
     vps = *(lists.parent);
     in_stringlist = ((menu->flags&MENU_TYPE_MASK) == MT_RETURN_ID);
     /* load the callback, and only reload it if menu changes */
@@ -1194,8 +1211,68 @@ int do_menu(const struct menu_item_ex *start_menu, int *start_selected,
         else
             action = new_action;
 
+        if (scrim_home && lists.nb_items > 0)
+        {
+            bool revealed = root_menu_scrim_settings_revealed();
+            bool at_last = (lists.selected_item == lists.nb_items - 1);
+            if (action == ACTION_STD_NEXT || action == ACTION_STD_NEXTREPEAT)
+            {
+                if (at_last && !revealed)
+                {
+                    if (wheel_touch_generation() != scrim_bottom_gen)
+                    {
+                        root_menu_set_scrim_settings_revealed(true);
+                        init_menu_lists(menu, &lists, 0, false, vps,
+                                        buf, sizeof buf);
+                        if (lists.nb_items > 0)
+                            gui_synclist_select_item(&lists, lists.nb_items - 1);
+                        redraw_lists = true;
+                    }
+                    action = ACTION_NONE;
+                }
+                else if (at_last && revealed)
+                {
+                    action = ACTION_NONE;
+                }
+            }
+            else if ((action == ACTION_STD_PREV || action == ACTION_STD_PREVREPEAT) &&
+                     revealed && at_last)
+            {
+                root_menu_set_scrim_settings_revealed(false);
+                init_menu_lists(menu, &lists, 0, false, vps, buf, sizeof buf);
+                if (lists.nb_items > 0)
+                    gui_synclist_select_item(&lists, lists.nb_items - 1);
+                scrim_bottom_gen = wheel_touch_generation();
+                scrim_was_at_bottom = true;
+                redraw_lists = true;
+                action = ACTION_NONE;
+            }
+        }
+
         if (LIKELY(gui_synclist_do_button(&lists, &action)))
         {
+            if (scrim_home && lists.nb_items > 0)
+            {
+                bool now_at_last = (lists.selected_item == lists.nb_items - 1);
+                if (!root_menu_scrim_settings_revealed())
+                {
+                    if (now_at_last && !scrim_was_at_bottom)
+                        scrim_bottom_gen = wheel_touch_generation();
+                    scrim_was_at_bottom = now_at_last;
+                }
+                else if (!now_at_last)
+                {
+                    int sel = get_menu_selection(lists.selected_item, menu);
+                    root_menu_set_scrim_settings_revealed(false);
+                    init_menu_lists(menu, &lists, sel, false, vps,
+                                    buf, sizeof buf);
+                    gui_synclist_draw_settled(&lists);
+                    scrim_was_at_bottom = (lists.nb_items > 0 &&
+                                           lists.selected_item == lists.nb_items - 1);
+                    if (scrim_was_at_bottom)
+                        scrim_bottom_gen = wheel_touch_generation();
+                }
+            }
             ui_scene_update(&modal, true);
             ui_scene_update(scene, true);
             continue;
@@ -1686,6 +1763,9 @@ int do_menu(const struct menu_item_ex *start_menu, int *start_selected,
         *start_selected = get_menu_selection(
                             gui_synclist_get_sel_pos(&lists), menu);
     }
+
+    if (scrim_home)
+        root_menu_set_scrim_settings_revealed(false);
 
     ui_scene_close_modal(&modal, ret != MENU_ATTACHED_USB, "context-down");
     FOR_NB_SCREENS(i)

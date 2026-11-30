@@ -1422,7 +1422,7 @@ MENUITEM_RETURNVALUE_DYNTEXT(wps_item, GO_TO_WPS, item_callback,
                                 get_wps_item_name,
                                 NULL, NULL, Icon_Playback_menu);
 MENUITEM_RETURNVALUE(menu_, ID2P(LANG_SETTINGS), GO_TO_MAINMENU,
-                        NULL, Icon_Submenu_Entered);
+                        item_callback, Icon_Submenu_Entered);
 MENUITEM_RETURNVALUE(playlists, ID2P(LANG_PLAYLISTS), GO_TO_PLAYLISTS_SCREEN,
                      NULL, Icon_Playlist);
 /* The dynamic playlist -- what playing an album built, not a saved .m3u. Named
@@ -1501,6 +1501,18 @@ bool root_menu_refresh(void)
 #endif
 }
 
+static bool scrim_settings_revealed;
+
+bool root_menu_scrim_settings_revealed(void)
+{
+    return scrim_settings_revealed;
+}
+
+void root_menu_set_scrim_settings_revealed(bool revealed)
+{
+    scrim_settings_revealed = revealed;
+}
+
 /* How many of root_menu__[] the menu shows. */
 static void root_menu_set_count(unsigned count)
 {
@@ -1510,7 +1522,7 @@ static void root_menu_set_count(unsigned count)
 
 /* The default order of the main menu: Resume/Now Playing (#1), Cover Flow (#2),
  * Playlists (#3), [tagnavi music rows], Files, System, Shuffle Albums,
- * Settings, Sleep (last). */
+ * Sleep, Settings (last, semi-hidden on Scrim). */
 static void root_menu_apply_canonical_order(void)
 {
     static const struct menu_item_ex * const before_tagnavi[] = {
@@ -1525,8 +1537,8 @@ static void root_menu_apply_canonical_order(void)
         &file_browser,
         &system_menu_,
         &random_album_item,
-        &menu_,
         &sleep_item,
+        &menu_,
     };
     struct menu_item_ex *reordered[MAX_MENU_ITEMS];
     unsigned count = MENU_GET_COUNT(root_menu_.flags);
@@ -1731,8 +1743,8 @@ static void root_menu_enforce_order(void)
     };
     static const struct menu_item_ex *const bottom_items[] = {
         &random_album_item,
-        &menu_,
         &sleep_item,
+        &menu_,
     };
     unsigned count = MENU_GET_COUNT(root_menu_.flags);
     struct menu_item_ex *ordered[MAX_MENU_ITEMS];
@@ -2344,6 +2356,9 @@ static int item_callback(int action,
         case ACTION_TREE_STOP:
             return ACTION_REDRAW;
         case ACTION_REQUEST_MENUITEM:
+            if (this_item == &menu_ && !fruit_menu_active() &&
+                !scrim_settings_revealed)
+                return ACTION_EXIT_MENUITEM;
 #ifdef HAVE_USB_PODLINK
             if (this_item == &cider_item && !cider_available())
                 return ACTION_EXIT_MENUITEM;

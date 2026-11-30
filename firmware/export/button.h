@@ -224,4 +224,10 @@ void button_set_sw_poweroff_state(bool en);
 bool button_get_sw_poweroff_state(void);
 #endif
 
+#if defined(HAVE_SCROLLWHEEL) && !defined(SIMULATOR)
+unsigned wheel_touch_generation(void);
+#else
+static inline unsigned wheel_touch_generation(void) { return 0; }
+#endif
+
 #endif /* _BUTTON_H_ */

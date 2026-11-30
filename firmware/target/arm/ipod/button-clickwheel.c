@@ -77,10 +77,16 @@ int  new_wheel_value  = 0;
 static int  repeat           = 0;
 int  wheel_delta      = 0;
 bool wheel_is_touched = false;
+static volatile unsigned wheel_touch_gen = 0;
 unsigned int  accumulated_wheel_delta = 0;
 static unsigned int  wheel_repeat            = 0;
 unsigned int  wheel_velocity          = 0;
 static unsigned long last_wheel_usec         = 0;
+
+unsigned wheel_touch_generation(void)
+{
+    return wheel_touch_gen;
+}
 
 /* Variable to use for setting button status in interrupt handler */
 static int int_btn = BUTTON_NONE;
@@ -272,6 +278,7 @@ static inline int ipod_4g_button_read(void)
                     /* scrollwheel was touched for the first time after finger lifting */
                     old_wheel_value = new_wheel_value;
                     wheel_is_touched = true;
+                    wheel_touch_gen++;
                 }
             }
             else
