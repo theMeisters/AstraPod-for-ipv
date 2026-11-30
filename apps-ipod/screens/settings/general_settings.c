@@ -48,6 +48,7 @@
 #include "system/bg_task.h"      /* tagcache_task, the standard triggers */
 #include "screens/covers/album_covers.h"  /* album_covers_task (the db index) */
 #include "metadata/art_cache.h"           /* art_cache_task */
+#include "metadata/itunes_playlists.h"    /* itunes_playlists_import */
 #include "files/file_index.h"
 #include "system/format_time.h"
 #include "system/volume.h"
@@ -131,10 +132,7 @@ static const struct maint_action {
 } maint_actions[] = {
     { &tagcache_task,     LANG_UPDATE_DB,      false },
     { &album_covers_task, LANG_UPDATE_INDEX,   false },
-    { &art_cache_task,    LANG_UPDATE_CACHE,   false },
-    { &file_index_task,   LANG_RESCAN_FILES,   false },
     { &tagcache_task,     LANG_REBUILD_DB,     true  },
-    { &art_cache_task,    LANG_REBUILD_CACHE,  true  },
 };
 
 static int maint_run(void *param)
@@ -143,10 +141,27 @@ static int maint_run(void *param)
 
     if (yesno_pop_confirm(ID2P(a->lang_id)))
     {
-        if (a->rebuild)
-            bg_task_rebuild(a->task);
+        if (a->task == &tagcache_task)
+        {
+            itunes_playlists_import();
+            if (a->rebuild)
+            {
+                bg_task_rebuild(&tagcache_task);
+                bg_task_rebuild(&art_cache_task);
+            }
+            else
+            {
+                bg_task_update(&tagcache_task);
+                bg_task_update(&art_cache_task);
+            }
+        }
         else
-            bg_task_update(a->task);
+        {
+            if (a->rebuild)
+                bg_task_rebuild(a->task);
+            else
+                bg_task_update(a->task);
+        }
         splash(HZ, ID2P(LANG_MAINT_STARTED));
     }
     return 0;
@@ -158,9 +173,7 @@ static int maint_run(void *param)
 
 MAINT_ITEM(maint_update_db,      0, LANG_UPDATE_DB);
 MAINT_ITEM(maint_update_index,   1, LANG_UPDATE_INDEX);
-MAINT_ITEM(maint_update_cache,   2, LANG_UPDATE_CACHE);
-MAINT_ITEM(maint_rebuild_db,     4, LANG_REBUILD_DB);
-MAINT_ITEM(maint_rebuild_cache,  5, LANG_REBUILD_CACHE);
+MAINT_ITEM(maint_rebuild_db,     2, LANG_REBUILD_DB);
 
 /* The sound analysis is not one of the table rows above: those queue a
  * background task and return, and this holds the player for as long as it
@@ -1004,11 +1017,9 @@ MAKE_MENU(language_menu, (unsigned char *)"Language & Font", 0, Icon_Language,
    from these browsers. */
 MAKE_MENU(library_menu, (unsigned char *)"Database", 0, Icon_Playlist,
           &maint_update_db,
-          &maint_update_index,
-          &maint_update_cache,
-          &maint_update_sound,
           &maint_rebuild_db,
-          &maint_rebuild_cache,
+          &maint_update_index,
+          &maint_update_sound,
           &maint_rebuild_sound);
 
 MAKE_MENU(system_menu, ID2P(LANG_SYSTEM),
