@@ -3833,7 +3833,8 @@ static bool artist_ram_album_tile(const struct artist_tile_job *job, int dim)
         if (!tagcache_album_get(i, &al) || al.art_hash == 0)
             continue;
         if (al.artist_art_hash == job->source.identity ||
-            (job->source.seek > 0 && al.artist_seek == job->source.seek))
+            (job->source.tag == tag_albumartist && job->source.seek > 0 &&
+             al.artist_seek == job->source.seek))
         {
             if (artist_album_tile_by_key(al.art_hash, dim))
                 return true;

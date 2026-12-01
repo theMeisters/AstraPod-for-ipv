@@ -3,4 +3,5 @@
 #define GUI_USB_CONFIRM_H
 #include <stdint.h>
 void gui_usb_confirm_run(uint32_t epoch);
+void gui_lineout_notice_run(void);
 #endif

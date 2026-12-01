@@ -318,7 +318,7 @@ static int row_pitch(const struct gui_synclist *list, enum screen_type screen,
         return metric[UI_METRIC_LIST_ART_ROW_HEIGHT];
     if (list->line_height_override > 0)
         return list->line_height_override;
-    if (list->default_viewport && viewportmanager_theme_enabled(screen))
+    if (viewportmanager_theme_enabled(screen))
         return metric[UI_METRIC_ROW_HEIGHT];
     return MAX(list->line_height[screen], 1);
 }
@@ -1228,6 +1228,7 @@ static bool row_shows_value_text(const char *label)
            equals_lang(label, LANG_BATTERY_CAPACITY) ||
            equals_lang(label, LANG_STORAGE) ||
            equals_lang(label, LANG_DOCK_MODE) ||
+           equals_lang(label, LANG_LINEOUT) ||
            equals_lang(label, LANG_UI_ANIMATIONS);
 }
 

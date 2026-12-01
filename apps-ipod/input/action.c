@@ -1347,6 +1347,7 @@ static int route_screen_shortcut(int action, int context)
 static void scene_takeover(int action)
 {
     bool system_takeover = action == SYS_USB_CONFIRM || action == SYS_USB_CONNECTED ||
+                           action == SYS_DOCK_LINEOUT ||
         action == SYS_USB_DISCONNECTED || action == SYS_ACCESSORY_CONNECTED ||
         action == SYS_HOTSWAP_INSERTED || action == SYS_HOTSWAP_EXTRACTED ||
         action == SYS_POWEROFF || action == SYS_REBOOT;
@@ -1426,6 +1427,11 @@ int get_action(int context, int timeout)
         return ACTION_REDRAW;
     }
 #endif
+    if (action == SYS_DOCK_LINEOUT)
+    {
+        gui_lineout_notice_run();
+        return ACTION_REDRAW;
+    }
     action = route_screen_shortcut(step_handoff(action), context);
     return menu_back_action(action);
 }
@@ -1506,6 +1512,11 @@ int get_custom_action(int context,int timeout,
         return ACTION_REDRAW;
     }
 #endif
+    if (action == SYS_DOCK_LINEOUT)
+    {
+        gui_lineout_notice_run();
+        return ACTION_REDRAW;
+    }
     action = route_screen_shortcut(step_handoff(action), context);
     return menu_back_action(action);
 }

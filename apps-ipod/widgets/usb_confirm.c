@@ -436,3 +436,80 @@ done:
         action_wait_for_release();
 }
 #endif
+
+static const char *const lineout_lines[] = {
+    "Dock connected",
+    "Line Out active",
+};
+
+static void lineout_measure(struct dialog *d, struct screen *s,
+                            struct viewport *box, void *data)
+{
+    (void)data;
+    struct dialog_insets in;
+    dialog_get_insets(&d->style, &in);
+    int width = 0;
+    for (unsigned i = 0; i < ARRAYLEN(lineout_lines); ++i)
+    {
+        int w;
+        s->getstringsize(lineout_lines[i], &w, NULL);
+        width = MAX(width, w);
+    }
+    box->width = MIN(width + in.left + in.right,
+                     s->lcdwidth - 2 * d->style.edge_margin);
+    box->height = ARRAYLEN(lineout_lines) * s->getcharheight()
+                + in.top + in.bottom;
+    box->x = (s->lcdwidth - box->width) / 2;
+    box->y = (s->lcdheight - box->height) / 2;
+}
+
+static void lineout_draw(struct dialog *d, struct screen *s,
+                         struct viewport *content, void *data)
+{
+    (void)d;
+    (void)data;
+    content->flags |= VP_FLAG_ALIGN_CENTER;
+    s->set_viewport(content);
+    s->set_drawmode(DRMODE_FG);
+    for (unsigned i = 0; i < ARRAYLEN(lineout_lines); ++i)
+        s->putsxy(0, i * s->getcharheight(), lineout_lines[i]);
+}
+
+static int lineout_action(struct dialog *d, int action, void *data)
+{
+    (void)d;
+    long start = *(long *)data;
+    if (TIME_AFTER(current_tick, start + 2 * HZ))
+        return DIALOG_ACCEPT;
+    switch (action)
+    {
+        case ACTION_STD_OK:
+        case ACTION_STD_CANCEL:
+        case ACTION_STD_NEXT:
+        case ACTION_STD_PREV:
+        case ACTION_WPS_PLAY:
+            return DIALOG_ACCEPT;
+        default:
+            return DIALOG_CONTINUE;
+    }
+}
+
+void gui_lineout_notice_run(void)
+{
+    static bool active = false;
+    if (active)
+        return;
+    active = true;
+    static const struct dialog_callbacks cb = {
+        .measure = lineout_measure,
+        .draw = lineout_draw,
+        .on_action = lineout_action,
+    };
+    backlight_on();
+    long started = current_tick;
+    struct dialog d;
+    dialog_init(&d, CONTEXT_STD, NULL, NULL, &cb, &started);
+    d.motion_route = "usb";
+    dialog_run(&d, HZ / 10);
+    active = false;
+}

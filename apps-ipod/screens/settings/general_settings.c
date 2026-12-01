@@ -616,7 +616,6 @@ MENUITEM_SETTING(sleeptimer_on_startup,
                  &global_settings.sleeptimer_on_startup, NULL);
 MENUITEM_SETTING(keypress_restarts_sleeptimer,
                  &global_settings.keypress_restarts_sleeptimer, NULL);
-MENUITEM_SETTING(show_shutdown_message, &global_settings.show_shutdown_message, NULL);
 
 /* The same calls as the Shut Down and Reboot shortcuts, and the same refusal
  * on the charger. */
@@ -662,7 +661,6 @@ MAKE_MENU(sleep_timer_menu, ID2P(LANG_SLEEP_TIMER), 0, Icon_NOICON,
 
 MAKE_MENU(startup_shutdown_menu, ID2P(LANG_STARTUP_SHUTDOWN),
           0, Icon_System_menu,
-            &show_shutdown_message,
             &start_screen,
             &shutdown_item,
             &reboot_item,

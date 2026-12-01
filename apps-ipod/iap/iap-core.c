@@ -832,8 +832,11 @@ void iap_lineout_apply(int mode)
             iap_accessory_present();
         if (enable != prev_auto_lineout)
         {
+            bool notify = (prev_auto_lineout == 0 && enable);
             lineout_set(enable);
             prev_auto_lineout = enable;
+            if (notify)
+                button_queue_post(SYS_DOCK_LINEOUT, 0);
         }
         return;
     }
