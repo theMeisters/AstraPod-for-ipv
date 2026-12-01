@@ -968,6 +968,17 @@ void do_setting_screen(const struct settings_list *setting, const char * title,
         title = padded_title;
     }
 
+    if (setting && setting->setting == &global_settings.brightness)
+    {
+        fruit_brightness_screen();
+        return;
+    }
+    if (setting && setting->setting == &global_status.volume)
+    {
+        fruit_volume_screen();
+        return;
+    }
+
     option_screen((struct settings_list *)setting, parent,
                   setting->flags&F_TEMPVAR, (char*)title);
 }

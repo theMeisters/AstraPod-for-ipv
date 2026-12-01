@@ -350,6 +350,7 @@ screens/settings/library_conversion.c
 screens/settings/playlist_settings.c
 screens/settings/general_settings.c
 screens/settings/sound_settings.c
+screens/settings/slider_screen.c
 screens/settings/text_viewer_settings.c
 screens/settings/theme_settings.c
 #ifdef HAVE_TAGCACHE
