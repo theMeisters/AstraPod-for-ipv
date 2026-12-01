@@ -44,7 +44,11 @@ typedef fb_data pix_t;
 #define CACHE_REBUILD    0
 
 /* Number of slide slots the engine keeps decoded at once. */
+#if MEMORYSIZE >= 64
+#define SLIDE_CACHE_SIZE 160
+#else
 #define SLIDE_CACHE_SIZE 100
+#endif
 #define ALBUM_COVERS_NUM_SLIDES 6
 #define CIDER_COVER_LEAD 4
 

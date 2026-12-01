@@ -348,7 +348,11 @@ static bool browser_is_playing(int selected_item, void * data)
  * decoded thumbnails are kept, keyed by list item, and thrown away whenever the
  * list reloads. A miss simply returns NULL: thumbnails are produced in the
  * background, so a row just has no cover until the cache catches up. */
+#if MEMORYSIZE >= 64
+#define TREE_AA_SLOTS 128
+#else
 #define TREE_AA_SLOTS 32
+#endif
 
 /* The largest cached size a row will be given. It keeps the 300px "wps" entry
  * out of reach -- that is a 180KB read per slot to draw a thumbnail -- and
@@ -1412,32 +1416,6 @@ static bool select_insert(int position, bool queue, bool create_new)
     return n > 0;
 }
 
-struct write_state {
-    const char *playlist;
-    bool new_playlist;
-};
-
-static bool write_one(const char *path, int attr, void *data)
-{
-    struct write_state *w = data;
-    bool ok;
-
-    if (!playable(attr))
-        return true;
-    ok = catalog_insert_into(w->playlist, w->new_playlist, path, attr) >= 0;
-
-    w->new_playlist = false;    /* the first truncates; the rest append */
-    return ok;
-}
-
-static int select_write(const char *playlist, bool new_playlist)
-{
-    struct write_state w = { playlist, new_playlist };
-
-    select_acted = true;
-    return list_select_saved_each(write_one, &w) > 0 ? 0 : -1;
-}
-
 static bool name_one(const char *path, int attr, void *data)
 {
     const char *name = strrchr(path, '/');
@@ -1539,7 +1517,7 @@ static int select_menu(void)
     list_select_menu_name(name, sizeof(name), db);
     select_acted = false;
     ret = context_menu_show_item(name, ATTR_DIRECTORY, false, false,
-                                 select_insert, select_write,
+                                 select_insert, NULL,
                                  db ? NULL : file_rows,
                                  db ? 0 : ARRAYLEN(file_rows));
     remove(LIST_SELECT_SAVED);
@@ -2007,16 +1985,6 @@ static int browse_loop(struct browser_album_panel *panel, struct ui_scene *scene
         }
     }
     return exit_to_new_screen(GO_TO_ROOT);
-}
-
-int create_playlist(void)
-{
-    bool ret;
-    trigger_cpu_boost();
-    ret = catalog_add_to_a_playlist(PATH_ROOTSTR, ATTR_DIRECTORY, true, NULL, NULL);
-    cancel_cpu_boost();
-
-    return (ret) ? 1 : 0;
 }
 
 #define NUM_TC_BACKUP   3

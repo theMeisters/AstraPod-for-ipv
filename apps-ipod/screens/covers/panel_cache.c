@@ -35,7 +35,7 @@
 #define PANEL_DIR ROCKBOX_DIR "/podbox/cache/panel"
 #define PANEL_MAGIC 0x324c4e50u /* PNL2 */
 #define REMOTE_MAGIC 0x31525450u /* PTR1 */
-#ifdef IPOD_VIDEO
+#if defined(IPOD_VIDEO) && MEMORYSIZE < 64
 #define PANEL_SLOTS 2
 #else
 #define PANEL_SLOTS 8

@@ -233,8 +233,9 @@ bool rock_pf_track_info(struct mp3entry *id3)
 bool rock_pf_catalog(const char *path, int attr, bool new_playlist,
                      int (*append)(const char *, bool))
 {
-    struct rock_native_scope scope = rock_modal_begin();
-    catalog_add_to_a_playlist(path, attr, new_playlist, NULL, append);
-    rock_modal_end(&scope);
-    return rock_usb_taken();
+    (void)path;
+    (void)attr;
+    (void)new_playlist;
+    (void)append;
+    return false;
 }

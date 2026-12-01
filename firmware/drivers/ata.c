@@ -72,7 +72,7 @@
 
 #ifdef HAVE_ATA_POWER_OFF
 #define ATA_POWER_OFF_TIMEOUT 2*HZ
-#define ATA_SSD_POWER_OFF_TIMEOUT 10*HZ
+#define ATA_SSD_POWER_OFF_TIMEOUT 5*HZ
 #endif
 
 #if defined(HAVE_USBSTACK)
@@ -1308,7 +1308,7 @@ int ata_event(long id, intptr_t data)
     else if (id == Q_STORAGE_SLEEP) {
 #ifdef IPOD_VIDEO
         if (!ata_ssd_mode && is_backlight_on(true)) {
-            long grace = MIN(sleep_timeout, 2 * HZ);
+            long grace = MIN(sleep_timeout, 3 * HZ);
             last_disk_activity = current_tick - sleep_timeout + grace;
         }
         else

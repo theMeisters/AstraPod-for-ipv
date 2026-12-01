@@ -3594,7 +3594,11 @@ static enum bg_result aa_task_run(void)
 enum {
     ARTIST_TILE_EDGE = 56,
     ARTIST_CACHE_DIM = 44,
+#if MEMORYSIZE >= 64
+    ARTIST_TILE_SLOTS = 128,
+#else
     ARTIST_TILE_SLOTS = 48,
+#endif
     ARTIST_TILE_PENDING = 24
 };
 struct artist_tile

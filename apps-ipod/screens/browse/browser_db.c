@@ -6170,8 +6170,7 @@ static bool browser_db_insert_selection(int position, bool queue,
 
         if (!playlist)
             playlist_insert_track(NULL, buf, position, queue, true);
-        else
-            catalog_insert_into(playlist, new_playlist, buf, FILE_ATTR_AUDIO);
+        (void)new_playlist;
 
         return true;
     }
@@ -6343,14 +6342,6 @@ bool browser_db_get_subentry_filename(char *buf, size_t bufsize)
 bool browser_db_current_playlist_insert(int position, bool queue)
 {
     return browser_db_insert_selection(position, queue, NULL, false);
-}
-
-
-int browser_db_add_to_playlist(const char* playlist, bool new_playlist)
-{
-    if (!new_playlist)
-        browser_db_load(tc); /* because display_playlists was called */
-    return browser_db_insert_selection(0, false, playlist, new_playlist) ? 0 : -1;
 }
 
 /* Where 'track' sits in the playlist that was just built. 'hint' is where it

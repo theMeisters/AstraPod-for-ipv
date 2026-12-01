@@ -5176,13 +5176,11 @@ struct panel_track {
 };
 
 enum panel_command {
-    PANEL_ADD, PANEL_NEXT, PANEL_LAST, PANEL_SELECT_MANY, PANEL_CATALOG,
-    PANEL_EXISTING, PANEL_NEW,
+    PANEL_ADD, PANEL_NEXT, PANEL_LAST, PANEL_SELECT_MANY,
 };
 
 static const int panel_command_labels[] = {
-    LANG_ADD, LANG_PLAY_NEXT, LANG_PLAY_LAST, LANG_SELECT_MANY, LANG_ADD_TO_PL,
-    LANG_ADD_TO_EXISTING_PL, LANG_CATALOG_ADD_TO_NEW,
+    LANG_ADD, LANG_PLAY_NEXT, LANG_PLAY_LAST, LANG_SELECT_MANY,
 };
 
 static struct album_panel {
@@ -5196,7 +5194,7 @@ static struct album_panel {
     int selected, top, count, disc_count;
     enum panel_command commands[ALBUM_PANEL_ROWS];
     int command_count, command_selected, marked;
-    bool catalog_menu, menu_ready, selecting;
+    bool menu_ready, selecting;
     unsigned char marks[LIST_SELECT_MAX_ROWS / 8];
     int album_font, title_font, small_font;
     int scroll_y, scroll_from;
@@ -6713,7 +6711,6 @@ static void step_album_flip(void)
 static void panel_open_actions(void)
 {
     panel.command_count = panel.command_selected = 0;
-    panel.catalog_menu = false;
     if (audio_status() & AUDIO_STATUS_PLAY)
     {
         panel.commands[panel.command_count++] = PANEL_ADD;
@@ -6722,7 +6719,6 @@ static void panel_open_actions(void)
     }
     if (!panel.selecting && panel.count <= LIST_SELECT_MAX_ROWS)
         panel.commands[panel.command_count++] = PANEL_SELECT_MANY;
-    panel.commands[panel.command_count++] = PANEL_CATALOG;
     panel.dirty = true;
 }
 
@@ -6736,15 +6732,15 @@ static bool panel_targets_changed(void)
 static int panel_batch_handle;
 
 /* The batch uses the same ordered IDs as the cache, including offscreen rows. */
-static bool panel_apply_tracks(int position, const char *playlist, bool new_playlist)
+static bool panel_apply_tracks(int position)
 {
     struct tagcache_search search;
     if (panel_targets_changed() || !tagcache_search(&search, tag_filename))
         return false;
 
     struct playlist_insert_context insert;
-    bool ok = playlist || playlist_insert_context_create(NULL, &insert, position,
-                                                          false, false) >= 0;
+    bool ok = playlist_insert_context_create(NULL, &insert, position,
+                                             false, false) >= 0;
     struct db_panel_track *tracks = panel_batch_handle > 0
         ? core_get_data_pinned(panel_batch_handle) : NULL;
     const struct panel_cache_row *row = panel_source_row(panel.selected);
@@ -6760,10 +6756,7 @@ static bool panel_apply_tracks(int position, const char *playlist, bool new_play
              tagcache_retrieve(&search, id, tag_filename, path, sizeof(path));
         if (ok)
         {
-            ok = playlist ? catalog_insert_into(playlist, new_playlist, path,
-                                                FILE_ATTR_AUDIO) >= 0
-                          : playlist_insert_context_add(&insert, path) >= 0;
-            new_playlist = false;
+            ok = playlist_insert_context_add(&insert, path) >= 0;
             if (ok && tracks)
             {
                 panel.marks[i / 8] &= ~(1 << (i % 8));
@@ -6774,21 +6767,10 @@ static bool panel_apply_tracks(int position, const char *playlist, bool new_play
     if (tracks)
         core_put_data_pinned(tracks);
     tagcache_search_finish(&search);
-    if (!playlist)
-    {
-        playlist_insert_context_release(&insert);
-        if (insert.count > 0)
-            playlist_set_modified(NULL, true);
-    }
+    playlist_insert_context_release(&insert);
+    if (insert.count > 0)
+        playlist_set_modified(NULL, true);
     return ok;
-}
-
-static int panel_write_tracks(const char *playlist, bool new_playlist)
-{
-    bool ok = panel_apply_tracks(0, playlist, new_playlist);
-    if (!ok)
-        splash(HZ, ID2P(LANG_PLAYLIST_ACCESS_ERROR));
-    return ok ? 0 : -1;
 }
 
 static void panel_run_command(enum panel_command command)
@@ -6807,16 +6789,6 @@ static void panel_run_command(enum panel_command command)
         panel_toggle_mark();
         return;
     }
-    if (command == PANEL_CATALOG)
-    {
-        panel.catalog_menu = true;
-        panel.commands[0] = PANEL_EXISTING;
-        panel.commands[1] = PANEL_NEW;
-        panel.command_count = 2;
-        panel.command_selected = 0;
-        return;
-    }
-
     bool ready = !panel_targets_changed();
     if (ready && panel.selecting)
     {
@@ -6829,13 +6801,9 @@ static void panel_run_command(enum panel_command command)
     bool applied = false;
     if (!ready)
         splash(HZ, ID2P(LANG_TAGCACHE_BUSY));
-    else if (command == PANEL_EXISTING || command == PANEL_NEW)
-        applied = catalog_add_to_a_playlist("/", FILE_ATTR_AUDIO,
-                                           command == PANEL_NEW, NULL,
-                                           panel_write_tracks);
     else if (audio_status() & AUDIO_STATUS_PLAY)
     {
-        applied = panel_apply_tracks(positions[command], NULL, false);
+        applied = panel_apply_tracks(positions[command]);
         if (!applied)
             splash(HZ, ID2P(LANG_PLAYLIST_ACCESS_ERROR));
     }
@@ -6862,10 +6830,7 @@ static void panel_menu_action(int button)
         break;
     case PF_BACK:
     case PF_QUIT:
-        if (panel.catalog_menu)
-            panel_open_actions();
-        else
-            panel.command_count = 0;
+        panel.command_count = 0;
         break;
     case PF_SELECT:
     case PF_TRACKLIST:
@@ -8777,9 +8742,10 @@ static int album_covers_loop(unsigned *trace, bool restored_pixels,
         if (model->panel_request && !defer_prefetch)
         {
 #ifdef IPOD_VIDEO
-            /* Only load track-list panel when the user actually flips a cover,
-             * avoiding a 3-font + tagcache HDD burst on every scroll stop. */
-            if (panel.live && pf_state == pf_idle &&
+            /* HDD mode: only load track-list panel when the user actually flips
+             * a cover, avoiding a 3-font + tagcache HDD burst on every stop.
+             * SSD/SD mode: prefetch on scroll stop so cover flips are instant. */
+            if ((panel.live || storage_get_ssd_mode()) && pf_state == pf_idle &&
                 (requested_center != center_index || !panel_settled ||
                  !TIME_BEFORE(current_tick, request_panel_at)))
 #else

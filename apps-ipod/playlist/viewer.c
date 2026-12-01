@@ -44,7 +44,6 @@
 #include "widgets/list.h"
 #include "widgets/list_select.h"
 #include "widgets/splash.h"
-#include "save_screen.h"
 #include <stdlib.h>   /* qsort */
 #include "dir.h"      /* ATTR_DIRECTORY, the ticked tracks' menu */
 #include "screens/settings/exported_settings.h"
@@ -640,18 +639,6 @@ static void close_playlist_viewer(void)
         if (viewer.initial_selection)
             *(viewer.initial_selection) = viewer.selected_track;
 
-        if(playlist_modified(viewer.playlist))
-        {
-            if (viewer.num_tracks && yesno_pop(ID2P(LANG_SAVE_CHANGES)))
-                save_playlist_screen(viewer.playlist);
-            else if (!viewer.num_tracks &&
-                     confirm_delete_yesno(viewer.playlist->filename,
-                                          viewer.title) == YESNO_YES)
-            {
-                remove(viewer.playlist->filename);
-                reload_directory();
-            }
-        }
         playlist_close(viewer.playlist);
     }
 
@@ -794,16 +781,6 @@ static int menu_reorder(void)
 
     viewer.selected_track = 0;
     menu_result = PV_CONTEXT_MODIFIED;
-    return ONPLAY_OK;
-}
-
-static int menu_save(void)
-{
-    menu_abort_move();
-    save_playlist_screen(viewer.playlist);
-    /* playlist indices of current playlist may have changed */
-    if (!viewer.playlist)
-        menu_result = PV_CONTEXT_PL_UPDATE;
     return ONPLAY_OK;
 }
 
@@ -1011,29 +988,6 @@ static bool select_insert(int position, bool queue, bool create_new)
     return added > 0;
 }
 
-struct write_state {
-    const char *playlist;
-    bool new_playlist;
-};
-
-static bool write_one(const char *path, int attr, void *data)
-{
-    struct write_state *w = data;
-    bool ok = catalog_insert_into(w->playlist, w->new_playlist, path,
-                                  attr) >= 0;
-
-    w->new_playlist = false;    /* the first truncates; the rest append */
-    return ok;
-}
-
-static int select_write(const char *playlist, bool new_playlist)
-{
-    struct write_state w = { playlist, new_playlist };
-
-    select_acted = true;
-    return list_select_saved_each(write_one, &w) > 0 ? 0 : -1;
-}
-
 static enum pv_context_result select_menu(void)
 {
     static const struct context_menu_row rows[] = {
@@ -1053,7 +1007,7 @@ static enum pv_context_result select_menu(void)
     list_select_menu_name(name, sizeof(name), true);
     select_acted = false;
     ret = context_menu_show_item(name, ATTR_DIRECTORY, false, false,
-                                 select_insert, select_write,
+                                 select_insert, NULL,
                                  rows, ARRAYLEN(rows));
     remove(LIST_SELECT_SAVED);
     if (select_acted)
@@ -1071,7 +1025,6 @@ static enum pv_context_result context_menu(int index)
         { LANG_TRACK_INFO,              menu_info,     false },
         { LANG_SELECT_MANY,             menu_select,   false },
         { LANG_SHUFFLE,                 menu_shuffle,  true },
-        { LANG_SAVE,                    menu_save,     true },
         { LANG_PLAYLISTVIEWER_SETTINGS, menu_settings, true },
         { LANG_SOUND_REORDER,           menu_reorder,  true },
     };

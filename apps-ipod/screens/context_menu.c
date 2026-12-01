@@ -80,7 +80,6 @@
 #include "system/bg_task.h"         /* tagcache_task: Update after a delete */
 #include "screens/settings/exported_settings.h"
 #include "draw/icon_bitmaps.h"
-#include "playlist/save_screen.h"
 #include "playlist/catalog.h"
 #include "plugins/rock_compat.h"
 #include "screens/browse/browser_db.h"
@@ -120,7 +119,6 @@ static void hiding_begin(void);
 static void hiding_end(void);
 
 static bool (*ctx_current_playlist_insert)(int position, bool queue, bool create_new);
-static int (*ctx_add_to_playlist)(const char* playlist, bool new_playlist);
 
 /* redefine MAKE_MENU so the MENU_EXITAFTERTHISMENU flag can be added easily */
 #define MAKE_ONPLAYMENU( name, str, callback, icon, ... )               \
@@ -198,13 +196,6 @@ static bool shuffle_playlist(void)
     return false;
 }
 
-static bool save_playlist(void)
-{
-    /* save_playlist_screen should load the newly saved playlist and resume */
-    save_playlist_screen(NULL);
-    return false;
-}
-
 static int wps_view_cur_playlist(void)
 {
     struct ui_scene page = {0};
@@ -256,8 +247,6 @@ MENUITEM_FUNCTION(wps_view_cur_playlist_item, 0, ID2P(LANG_VIEW_DYNAMIC_PLAYLIST
                   wps_view_cur_playlist, NULL, Icon_NOICON);
 MENUITEM_FUNCTION(search_playlist_item, 0, ID2P(LANG_SEARCH_IN_PLAYLIST),
                   search_playlist, NULL, Icon_NOICON);
-MENUITEM_FUNCTION(playlist_save_item, 0, ID2P(LANG_SAVE_DYNAMIC_PLAYLIST),
-                  save_playlist, NULL, Icon_NOICON);
 MENUITEM_FUNCTION(reshuffle_item, 0, ID2P(LANG_SHUFFLE_PLAYLIST),
                   shuffle_playlist, NULL, Icon_NOICON);
 MENUITEM_FUNCTION(playing_time_item, 0, ID2P(LANG_PLAYING_TIME),
@@ -761,7 +750,7 @@ MENUITEM_FUNCTION(sound_album_item, MENU_FUNC_CHECK_RETVAL,
                   sound_album_run, sound_album_callback, Icon_Audio);
 MAKE_ONPLAYMENU( wps_playlist_menu, ID2P(LANG_CURRENT_PLAYLIST),
                  NULL, Icon_Playlist,
-                 &wps_view_cur_playlist_item, &playlist_save_item,
+                 &wps_view_cur_playlist_item,
                  &reshuffle_item, &playing_time_item
                );
 
@@ -1105,62 +1094,6 @@ int context_menu_show_playlist(const char* path, int attr, void (*playlist_inser
     if (get_current_activity() == ACTIVITY_CONTEXTMENU)
         pop_current_activity();
     return context_menu_result;
-}
-
-/* playlist catalog options */
-static bool cat_add_to_a_playlist(void)
-{
-    return catalog_add_to_a_playlist(selected_file.path, selected_file.attr,
-                                     false, NULL, ctx_add_to_playlist);
-}
-
-static bool cat_add_to_a_new_playlist(void)
-{
-    return catalog_add_to_a_playlist(selected_file.path, selected_file.attr,
-                                     true, NULL, ctx_add_to_playlist);
-}
-
-static int cat_playlist_callback(int action,
-                                 const struct menu_item_ex *this_item,
-                                 struct gui_synclist *this_list);
-
-MENUITEM_FUNCTION(cat_add_to_list, 0, ID2P(LANG_ADD_TO_EXISTING_PL),
-                  cat_add_to_a_playlist, NULL, Icon_NOICON);
-MENUITEM_FUNCTION(cat_add_to_new, 0, ID2P(LANG_CATALOG_ADD_TO_NEW),
-                  cat_add_to_a_new_playlist, NULL, Icon_NOICON);
-MAKE_ONPLAYMENU(cat_playlist_menu, ID2P(LANG_ADD_TO_PL),
-                cat_playlist_callback, Icon_Playlist,
-                &cat_add_to_list, &cat_add_to_new);
-/* A book's, under More */
-MAKE_ONPLAYMENU(book_cat_menu, ID2P(LANG_ADD_TO_PL),
-                cat_playlist_callback, Icon_Playlist,
-                &cat_add_to_list, &cat_add_to_new);
-
-static int cat_playlist_callback(int action,
-                                 const struct menu_item_ex *this_item,
-                                 struct gui_synclist *this_list)
-{
-    (void)this_list;
-    if (!selected_file.path ||
-        (((selected_file.attr & FILE_ATTR_MASK) != FILE_ATTR_AUDIO) &&
-         ((selected_file.attr & FILE_ATTR_MASK) != FILE_ATTR_M3U) &&
-         ((selected_file.attr & ATTR_DIRECTORY) == 0)))
-    {
-        return ACTION_EXIT_MENUITEM;
-    }
-
-    if (action == ACTION_REQUEST_MENUITEM)
-    {
-        if ((this_item == &book_cat_menu) != ctx_in_order)
-            return ACTION_EXIT_MENUITEM;
-        if ((audio_status() & AUDIO_STATUS_PLAY)
-           || selected_file.context != CONTEXT_WPS)
-        {
-            return action;
-        }
-        return ACTION_EXIT_MENUITEM;
-    }
-    return action;
 }
 
 static void splash_cancelled(void)
@@ -2477,7 +2410,6 @@ static int submenu_callback(int action,
 MAKE_ONPLAYMENU( more_menu, ID2P(LANG_MORE),
            submenu_callback, Icon_NOICON,
            &bk_play_item, &bk_later_item, &bk_first_item, &bk_last_item,
-           &book_cat_menu,
            &replace_more_pl_item, &replace_shuf_more_pl_item,
            &i_shuf_pl_item, &i_last_shuf_pl_item, &queue_menu,
            &sound_album_item,
@@ -2522,7 +2454,7 @@ MAKE_ONPLAYMENU_TITLED( wps_context_menu,
            &wps_speed_item,
            &sound_mix_item,
            &spike_run_item,
-           &wps_playlist_menu, &cat_playlist_menu,
+           &wps_playlist_menu,
            &wps_more_menu,
          );
 
@@ -2547,7 +2479,6 @@ MAKE_ONPLAYMENU_TITLED( browser_context_menu,
            &i_pl_item, &i_first_pl_item, &i_last_pl_item,
            &replace_shuf_pl_item,
            &select_item,
-           &cat_playlist_menu,
            &sound_mix_item, &winddown_item,
            &rating_item, &album_rating_item,
            &go_to_album_item, &go_to_artist_item,
@@ -2679,18 +2610,6 @@ static int hotkey_go_to_album(void)
     else
         go_to_album();
     return context_menu_result;
-}
-
-static int hotkey_add_to_playlist(void)
-{
-    push_current_activity(ACTIVITY_CONTEXTMENU);
-    hiding_begin();
-    int result = do_menu(&cat_playlist_menu, NULL, NULL, false);
-    hiding_end();
-    if (get_current_activity() == ACTIVITY_CONTEXTMENU)
-        pop_current_activity();
-    return result == GO_TO_ROOT || result == GO_TO_MAINMENU
-        ? ONPLAY_MAINMENU : ONPLAY_RELOAD_DIR;
 }
 
 static int hotkey_stop_playback(void)
@@ -2831,12 +2750,6 @@ static const struct hotkey_assignment hotkey_items[] = {
       .return_code = ONPLAY_FUNC_RETURN,
       .flags = HOTKEY_FLAG_WPS,
       .icon = Icon_NOICON },
-    { .action = HOTKEY_ADD_TO_PLAYLIST,
-      .lang_id = LANG_ADD_TO_PL,
-      .func = HOTKEY_FUNC(hotkey_add_to_playlist, NULL),
-      .return_code = ONPLAY_FUNC_RETURN,
-      .flags = HOTKEY_FLAG_WPS,
-      .icon = Icon_Playlist },
     { .action = HOTKEY_STOP_PLAYBACK,
       .lang_id = LANG_STOP_PLAYBACK,
       .func = HOTKEY_FUNC(hotkey_stop_playback, NULL),
@@ -3222,7 +3135,6 @@ ITEM_ROW(item_more_7, CONTEXT_ROWS_MAX + 7)
 MAKE_ONPLAYMENU( item_more_menu, ID2P(LANG_MORE),
            submenu_callback, Icon_NOICON,
            &bk_play_item, &bk_later_item, &bk_first_item, &bk_last_item,
-           &book_cat_menu,
            &replace_more_pl_item, &replace_shuf_more_pl_item,
            &i_shuf_pl_item, &i_last_shuf_pl_item, &queue_menu,
            &item_more_0, &item_more_1, &item_more_2, &item_more_3,
@@ -3236,7 +3148,6 @@ MAKE_ONPLAYMENU_TITLED( item_menu,
            &replace_shuf_pl_item,
            &item_row_0, &item_row_1, &item_row_2, &item_row_3,
            &item_row_4, &item_row_5, &item_row_6, &item_row_7,
-           &cat_playlist_menu,
            &rating_item,
            &go_to_album_item, &go_to_artist_item,
            &go_to_podcast_item, &go_to_audiobook_item, &go_to_author_item,
@@ -3571,7 +3482,7 @@ int context_menu_show_item(const char *path, int attr, bool in_order,
     ctx_in_order = in_order;
     ctx_go_to = go_to;
     ctx_current_playlist_insert = playlist_insert_cb;
-    ctx_add_to_playlist = add_to_pl_cb;
+    (void)add_to_pl_cb;
     item_rows = rows;
     item_row_count = MIN(count, CONTEXT_ROWS_MAX);
 
@@ -3598,7 +3509,6 @@ static void context_menu_select(char *file, int attr, int from_context)
 
     if (from_context == CONTEXT_ID3DB)
     {
-        ctx_add_to_playlist = browser_db_add_to_playlist;
         if (file != NULL)
         {
             /* add a leading slash so that catalog_add_to_a_playlist
@@ -3609,7 +3519,6 @@ static void context_menu_select(char *file, int attr, int from_context)
     }
    else
     {
-        ctx_add_to_playlist = NULL;
         if (file != NULL)
         {
             strmemccpy(selected_file.buf, file, MAX_PATH);

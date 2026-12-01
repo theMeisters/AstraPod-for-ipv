@@ -36,7 +36,7 @@
 
 #define BLUR_DIR ROCKBOX_DIR "/podbox/cache/blur"
 #define BLUR_MAGIC 0x344c4250u
-#ifdef IPOD_VIDEO
+#if defined(IPOD_VIDEO) && MEMORYSIZE < 64
 #define BLUR_SLOTS 2
 #else
 #define BLUR_SLOTS 8
