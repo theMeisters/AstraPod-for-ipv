@@ -1731,7 +1731,7 @@ static void fill_inquiry(IF_MD_NONVOID(int lun))
     struct storage_info info;
     memset(tb.inquiry, 0, sizeof(struct inquiry_data));
     storage_get_info(lun,&info);
-    copy_padded(tb.inquiry->VendorId, "Brik", sizeof(tb.inquiry->VendorId));
+    copy_padded(tb.inquiry->VendorId, "", sizeof(tb.inquiry->VendorId));
     copy_padded(tb.inquiry->ProductId, "Brik", sizeof(tb.inquiry->ProductId));
     copy_padded(tb.inquiry->ProductRevisionLevel,info.revision,sizeof(tb.inquiry->ProductRevisionLevel));
 
