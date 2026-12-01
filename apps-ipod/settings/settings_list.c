@@ -1930,18 +1930,11 @@ const struct settings_list settings[] = {
     INT_SETTING(F_NO_WRAP, spoken_speed, LANG_SPOKEN_WORD_SPEED, 100,
                 "spoken word speed", UNIT_PERCENT, 50, 250, 5,
                 NULL, NULL, spoken_speed_set),
-    CHOICE_SETTING(F_CB_ON_SELECT_ONLY, start_in_screen, LANG_START_SCREEN, 1,
-                   "start in screen", "previous,root,files,"
-#define START_DB_COUNT 1
-                   "db,"
-                   "wps,menu"
-                   , NULL,
-    (5 + START_DB_COUNT),
-                   ID2P(LANG_PREVIOUS_SCREEN), ID2P(LANG_MAIN_MENU),
-                   ID2P(LANG_DIR_BROWSER),
-                   ID2P(LANG_MUSIC_BROWSER),
-                   ID2P(LANG_RESUME_PLAYBACK), ID2P(LANG_SETTINGS)
-                  ),
+    CHOICE_SETTING(F_CB_ON_SELECT_ONLY, start_in_screen, LANG_START_SCREEN, 0,
+                   "start in screen", "root,coverflow,db,previous",
+                   NULL, 4,
+                   ID2P(LANG_MAIN_MENU), ID2P(LANG_COVER_FLOW_TITLE),
+                   ID2P(LANG_MUSIC_BROWSER), ID2P(LANG_PREVIOUS_SCREEN)),
     CUSTOM_SETTING(0, wps_select_action, LANG_WPS_SELECT_ACTION,
                    &wps_select_default, "wps select action",
                    wps_context_menu_load_from_cfg, wps_context_menu_write_to_cfg,

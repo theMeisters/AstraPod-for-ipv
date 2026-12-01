@@ -42,6 +42,8 @@
 #include "rolo.h"
 #include "powermgmt.h"
 #include "power.h"
+#include "backlight.h"
+#include "system/shutdown.h"
 #include "speech/talk.h"
 #include "audio.h"
 #include "screens/shortcuts.h"
@@ -1226,7 +1228,16 @@ void root_menu_cover_shortcut(void)
 static int sleep_scrn(void *param)
 {
     (void)param;
-    fruit_sleep_now();
+#if CONFIG_CHARGING && !defined(HAVE_POWEROFF_WHILE_CHARGING)
+    if (charger_inserted())
+    {
+        if (audio_status() & AUDIO_STATUS_PLAY)
+            audio_pause();
+        backlight_off();
+        return GO_TO_ROOT;
+    }
+#endif
+    sys_poweroff();
     return GO_TO_ROOT;
 }
 
@@ -2602,11 +2613,15 @@ static void ignore_back_button_stub(bool ignore)
 
 static int root_menu_setup_screens(void)
 {
-    int new_screen = next_screen;
-    if (global_settings.start_in_screen == 0)
-        new_screen = global_status.last_screen;
-    else
-        new_screen = global_settings.start_in_screen - 2;
+    int new_screen = GO_TO_ROOT;
+    switch (global_settings.start_in_screen)
+    {
+        case 0: new_screen = GO_TO_ROOT; break;
+        case 1: new_screen = GO_TO_ALBUM_COVERS; break;
+        case 2: new_screen = GO_TO_DBBROWSER; break;
+        case 3: new_screen = global_status.last_screen; break;
+        default: new_screen = GO_TO_ROOT; break;
+    }
 
     /* A saved index can outlive the screen it named -- this fork removes root
        entries -- and an unlisted items[] slot is a NULL function pointer that
@@ -2631,7 +2646,7 @@ static int root_menu_setup_screens(void)
         if(global_status.last_screen == GO_TO_SHORTCUTMENU ||
            global_status.last_screen == GO_TO_PLUGIN)
         {
-            if (global_settings.start_in_screen == 0)
+            if (global_settings.start_in_screen == 3)
             {  /* Start in: Previous Screen */
                 last_screen = GO_TO_PREVIOUS;
                 global_status.last_screen = GO_TO_ROOT;
@@ -2672,7 +2687,8 @@ static int browser_default(void)
 static void scene_enter(struct ui_scene *scene, int from, int to, bool push,
                         const void *home)
 {
-    if (from < GO_TO_ROOT || to < GO_TO_ROOT)
+    if (from < GO_TO_ROOT || to < GO_TO_ROOT ||
+        from == GO_TO_SLEEP || to == GO_TO_SLEEP)
         return;
     if (carousel_wps_pending() &&
         (to == GO_TO_WPS || carousel_wps_returning()))
