@@ -507,7 +507,7 @@ static void dircache_boot_wait(void)
             boot_progress_bar(BOOT_DIRCACHE, (int)info.size,
                               (int)info.last_size);
 
-        sleep(HZ/4);
+        sleep(HZ/25);
     }
 
     dircache_wait();    /* it is done; reap the thread */
@@ -582,7 +582,7 @@ static void init_tagcache(void)
                               LANG_TAGCACHE_INIT);
             committed = true;
         }
-        sleep(HZ/4);
+        sleep(HZ/25);
     }
     browser_db_init();
 

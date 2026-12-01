@@ -853,11 +853,6 @@ static long wps_run(bool return_agents, struct ui_scene *lyrics_scene)
             return do_wps_exit(button);
         }
 
-        if (button && !IS_SYSEVENT(button) &&
-            button != ACTION_WPS_VOLUP && button != ACTION_WPS_VOLDOWN &&
-            button != ACTION_WPS_PLAY)
-            storage_spin();
-
         /* Adapt WPS wake rate to what is actually animating so PP5022 can
          * stay in low-power sleep instead of waking at 100 Hz while idle. */
         int wps_tmo;
@@ -865,6 +860,8 @@ static long wps_run(bool return_agents, struct ui_scene *lyrics_scene)
             wps_tmo = global_settings.caption_backlight ? HZ : HZ * 2;
         else if (native_wps_animating())
             wps_tmo = 1;
+        else if (state->paused && !cider_active())
+            wps_tmo = HZ;
         else if (ui_theme_style(UI_STYLE_WPS_LAYOUT) != UI_WPS_LAYOUT_CLASSIC)
             wps_tmo = HZ / 10;
         else

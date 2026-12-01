@@ -56,7 +56,7 @@ static int builtin_id(const char *name, size_t len)
 
 static bool allowed_builtin(int id)
 {
-    return id == UI_THEME_SCRIM || id == UI_THEME_FRUIT_COMPANY;
+    return id == UI_THEME_SCRIM;
 }
 
 static bool select_theme(const char *name, bool fallback)
@@ -67,7 +67,7 @@ static bool select_theme(const char *name, bool fallback)
     if (!valid && !fallback)
         return false;
     if (!valid)
-        builtin = UI_THEME_FRUIT_COMPANY;
+        builtin = UI_THEME_SCRIM;
     int replacement = core_alloc_free_space(sizeof(struct ui_theme));
     if (replacement > 0)
     {
@@ -88,7 +88,7 @@ static bool select_theme(const char *name, bool fallback)
 static const char *current_name(const char *name)
 {
     return allowed_builtin(builtin_id(name, strlen(name))) ?
-           name : "fruit-company";
+           name : "scrim";
 }
 
 void ui_theme_apply_settings(void)
@@ -109,7 +109,7 @@ bool ui_theme_set(const char *name, bool fallback)
     {
         snprintf(global_settings.native_theme,
                  sizeof(global_settings.native_theme), "%s",
-                 applied ? name : "fruit-company");
+                 applied ? name : "scrim");
         settings_apply_display_colors();
         viewportmanager_theme_changed(THEME_STATUSBAR | THEME_UI_VIEWPORT);
         settings_save();
@@ -126,7 +126,7 @@ void ui_theme_snapshot(struct ui_theme *out)
         core_put_data_pinned(theme);
     }
     else
-        ui_theme_builtin(out, UI_THEME_FRUIT_COMPANY);
+        ui_theme_builtin(out, UI_THEME_SCRIM);
 }
 
 unsigned ui_theme_generation(void)

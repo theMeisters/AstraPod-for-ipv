@@ -80,7 +80,7 @@
 #define GUARD_BUFSIZE   (32*1024)
 
 /* amount of data to read in one read() call */
-#define BUFFERING_DEFAULT_FILECHUNK      (1024*32)
+#define BUFFERING_DEFAULT_FILECHUNK      (1024*128)
 
 enum handle_flags
 {

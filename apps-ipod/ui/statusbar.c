@@ -515,7 +515,8 @@ static void wake_statusbar(void)
         button_queue_post(BUTTON_NONE, 0);
     }
     else
-        next_check = current_tick + redraw_ticks(BUSY_REDRAW_FRAMES);
+        next_check = current_tick + (lcd_active() ?
+                     redraw_ticks(BUSY_REDRAW_FRAMES) : HZ);
 }
 
 void sb_warm(void)

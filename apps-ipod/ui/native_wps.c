@@ -179,6 +179,10 @@ static int art_slot = -1;
 static struct native_wps *wps;
 static volatile bool active, repaint;
 static bool painted_art;
+static int wps_cached_title_font = -1;
+static int wps_cached_artist_font = -1;
+static int wps_cached_meta_font = -1;
+static int wps_cached_icon_font = -1;
 
 static const fb_data *fast_art_acquire(unsigned key, int *side_out,
                                        fb_data **pinned_base)
@@ -300,7 +304,6 @@ void native_wps_alloc(void)
 {
     wps_handle = core_alloc_free_space(sizeof(*wps));
     blur_handle = core_alloc_free_space(FRAMEBUFFER_SIZE);
-    fast_art_handle = core_alloc_free_space(FAST_ART_SLOTS * FAST_ART_PIXELS * sizeof(fb_data));
     struct dim cover = { .width = COVER_EDGE, .height = COVER_EDGE };
     art_slot = playback_claim_aa_slot(&cover);
     cider_wps_alloc();
@@ -1027,8 +1030,7 @@ bool native_wps_sheet_ready(void)
 
 bool native_wps_art_turned(void)
 {
-    return active ? wps->classic :
-        ui_theme_style(UI_STYLE_WPS_LAYOUT) == UI_WPS_LAYOUT_CLASSIC;
+    return false;
 }
 
 /* Scrim's square or the turned cover. Light has neither. */
@@ -1709,18 +1711,38 @@ void native_wps_open(const struct wps_state *state)
     wps->art_generation = wps->palette_generation = (unsigned)-1;
     wps->meter_due = current_tick;
 
-    wps->classic =
-        wps->theme.style[UI_STYLE_WPS_LAYOUT] == UI_WPS_LAYOUT_CLASSIC;
-    label_set(&wps->title, ui_theme_font_load(&wps->theme, UI_FONT_WPS_TITLE, 48),
-              wps->title_text, sizeof(wps->title_text));
-    label_set(&wps->artist, ui_theme_font_load(&wps->theme,
-                  wps->classic ? UI_FONT_WPS_META : UI_FONT_BODY, 48),
-              wps->artist_text, sizeof(wps->artist_text));
-    label_set(&wps->index, ui_theme_font_load(&wps->theme, UI_FONT_WPS_META, 48),
-              wps->index_text, sizeof(wps->index_text));
-    label_set(&wps->remaining, wps->index.font, wps->remaining_text, sizeof(wps->remaining_text));
-    wps->volume_font = wps->classic ? -1 :
-                       ui_theme_font_load(&wps->theme, UI_FONT_ICON, 48);
+    wps->classic = false;
+    if (!wps->classic)
+    {
+        if (wps_cached_title_font < 0)
+            wps_cached_title_font = ui_theme_font_load(&wps->theme, UI_FONT_WPS_TITLE, 48);
+        if (wps_cached_artist_font < 0)
+            wps_cached_artist_font = ui_theme_font_load(&wps->theme, UI_FONT_BODY, 48);
+        if (wps_cached_meta_font < 0)
+            wps_cached_meta_font = ui_theme_font_load(&wps->theme, UI_FONT_WPS_META, 48);
+        if (wps_cached_icon_font < 0)
+            wps_cached_icon_font = ui_theme_font_load(&wps->theme, UI_FONT_ICON, 48);
+        label_set(&wps->title, wps_cached_title_font,
+                  wps->title_text, sizeof(wps->title_text));
+        label_set(&wps->artist, wps_cached_artist_font,
+                  wps->artist_text, sizeof(wps->artist_text));
+        label_set(&wps->index, wps_cached_meta_font,
+                  wps->index_text, sizeof(wps->index_text));
+        label_set(&wps->remaining, wps->index.font,
+                  wps->remaining_text, sizeof(wps->remaining_text));
+        wps->volume_font = wps_cached_icon_font;
+    }
+    else
+    {
+        label_set(&wps->title, ui_theme_font_load(&wps->theme, UI_FONT_WPS_TITLE, 48),
+                  wps->title_text, sizeof(wps->title_text));
+        label_set(&wps->artist, ui_theme_font_load(&wps->theme, UI_FONT_WPS_META, 48),
+                  wps->artist_text, sizeof(wps->artist_text));
+        label_set(&wps->index, ui_theme_font_load(&wps->theme, UI_FONT_WPS_META, 48),
+                  wps->index_text, sizeof(wps->index_text));
+        label_set(&wps->remaining, wps->index.font, wps->remaining_text, sizeof(wps->remaining_text));
+        wps->volume_font = -1;
+    }
 
     wps->remaining.right = true;
     wps->title.scroll = wps->artist.scroll = true;
@@ -1953,16 +1975,19 @@ void native_wps_close(void)
     ui_perf_end(wps->motion_trace);
     ui_page_cancel_tracks(&wps->page);
     ultra_wps_close(&wps->ultra);
-    if (wps->title.font >= 0)
-        font_unload(wps->title.font);
-    if (wps->artist.font >= 0)
-        font_unload(wps->artist.font);
-    if (wps->index.font >= 0)
-        font_unload(wps->index.font);
-    if (wps->classic && wps->remaining.font >= 0)
-        font_unload(wps->remaining.font);
-    if (wps->volume_font >= 0)
-        font_unload(wps->volume_font);
+    if (wps->classic)
+    {
+        if (wps->title.font >= 0)
+            font_unload(wps->title.font);
+        if (wps->artist.font >= 0)
+            font_unload(wps->artist.font);
+        if (wps->index.font >= 0)
+            font_unload(wps->index.font);
+        if (wps->remaining.font >= 0)
+            font_unload(wps->remaining.font);
+        if (wps->volume_font >= 0)
+            font_unload(wps->volume_font);
+    }
     if (wps->chrome_ready)
         native_chrome_close(&wps->chrome);
     core_put_data_pinned(wps);

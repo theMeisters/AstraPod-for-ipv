@@ -263,15 +263,8 @@ static bool hot_used[ARRAYLEN(hot_slots)];
 
 void font_pbf_reserve_hot(void)
 {
-    size_t total = 0;
-    for (unsigned i = 0; i < ARRAYLEN(hot_slots); i++)
-        total += hot_slots[i].capacity;
-    if (!hot_memory && core_available() >= HOT_RESERVE + total)
-    {
-        int handle = core_alloc_free_space(total);
-        if (handle > 0)
-            hot_memory = core_get_data_pinned(handle);
-    }
+    /* Unused 14/19/21 px hot slots previously pinned 3.75 MB permanently;
+     * keep that RAM available for audio buffering and dynamic caches. */
 }
 
 static unsigned char *hot_data(int slot)

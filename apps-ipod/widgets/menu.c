@@ -72,6 +72,7 @@
 #include "screens/playback/quick_screen.h"
 #include "screens/shortcuts.h"
 #include "ui/statusbar.h"
+#include "ui/frame.h"
 
 #include "draw/icon_bitmaps.h"
 
@@ -1166,12 +1167,13 @@ int do_menu(const struct menu_item_ex *start_menu, int *start_selected,
         }
         else
         {
-            /* HZ so the status bar redraws corectly */
+            /* HZ so the status bar redraws correctly; 2*HZ when screen is off */
             action = get_action(CONTEXT_MAINMENU|ALLOW_SOFTLOCK,
-                                ui_scene_timeout(&modal, ui_scene_timeout(scene, list_do_action_timeout(&lists, HZ))));
+                                ui_scene_timeout(&modal, ui_scene_timeout(scene,
+                                    list_do_action_timeout(&lists, lcd_active() ? HZ : HZ * 2))));
         }
         if (action == ACTION_NONE && !gui_synclist_moving(&lists))
-            lcd_update();
+            ui_flush_dirty();
 
 #ifdef HAVE_WHEEL_WPS_CHORD
         /* Root CANCEL normally stays at Home. A deferred screen shortcut

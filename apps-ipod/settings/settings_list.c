@@ -237,7 +237,7 @@ static const char graphic_numeric[] = "graphic,numeric";
 
 #define DEFAULT_FONTNAME "18-noto-sans"
 #define DEFAULT_BOLD_FONTNAME "18-noto-sans-bold"
-#define DEFAULT_GLYPHS 250
+#define DEFAULT_GLYPHS 1024
 #define MIN_GLYPHS 50
 #define MAX_GLYPHS 65540
 
@@ -2358,7 +2358,7 @@ const struct settings_list settings[] = {
     CHOICE_SETTING(0, animations, LANG_UI_ANIMATIONS, UI_ANIMATIONS_OFF,
                    "animations", "off,cover flow,on", NULL, 3,
                    ID2P(LANG_OFF), ID2P(LANG_COVER_FLOW_TITLE), ID2P(LANG_ON)),
-    TEXT_SETTING(0, native_theme, "native theme", "fruit-company", NULL, NULL),
+    TEXT_SETTING(0, native_theme, "native theme", "scrim", NULL, NULL),
 };
 
 const int nb_settings = sizeof(settings)/sizeof(*settings);

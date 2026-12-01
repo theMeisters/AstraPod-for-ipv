@@ -73,6 +73,7 @@
 #include "pathfuncs.h"
 #include "browser_disk.h"
 #include "browser_db.h"
+#include "ui/frame.h"
 #include "rtc.h"
 #include "dircache.h"
 #include "database/tagcache.h"
@@ -1569,7 +1570,8 @@ static int browse_loop(struct browser_album_panel *panel, struct ui_scene *scene
 
         int previous_depth = tc.dirlevel;
         keyclick_set_callback(gui_synclist_keyclick_callback, &browser_lists);
-        int timeout = list_do_action_timeout(&browser_lists, HZ/2);
+        int timeout = list_do_action_timeout(&browser_lists,
+                                             lcd_active() ? HZ/2 : HZ*2);
         button = get_action(list_select_context(CONTEXT_TREE)|ALLOW_SOFTLOCK,
                             ui_scene_timeout(scene, timeout));
         bool home_library = tc.browse->flags & BROWSE_HOME_LIBRARY;
@@ -1579,7 +1581,7 @@ static int browse_loop(struct browser_album_panel *panel, struct ui_scene *scene
             button = ACTION_STD_CANCEL;
         ui_scene_update(scene, redrew);
         if (button == ACTION_NONE && !gui_synclist_moving(&browser_lists))
-            lcd_update();
+            ui_flush_dirty();
         tc.selected_item = gui_synclist_get_sel_pos(&browser_lists);
 
         if (list_select_active() && select_unsafe())

@@ -963,8 +963,8 @@ bool list_do_action(int context, int timeout,
     {
         if (!handled && list_render_motion_due(lists))
             draw_due(lists);
-        if (!gui_synclist_moving(lists))
-            lcd_update();
+        if (!inhibited && !gui_synclist_moving(lists))
+            ui_flush_dirty();
     }
     return handled;
 }
@@ -1086,7 +1086,8 @@ bool simplelist_show_list(struct simplelist_info *info)
 
     while(1)
     {
-        list_do_action(CONTEXT_TREE, info->timeout, &lists, &action);
+        int tmo = (!lcd_active() && info->timeout > 0) ? HZ * 2 : info->timeout;
+        list_do_action(CONTEXT_TREE, tmo, &lists, &action);
 
         /* We must yield in this case or no other thread can run */
         if (info->timeout == TIMEOUT_NOBLOCK)

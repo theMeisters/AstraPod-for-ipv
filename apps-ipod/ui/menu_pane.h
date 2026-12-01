@@ -27,44 +27,28 @@ struct menu_pane_content {
     int stamp;                  /* a new value repaints the pane */
 };
 
-/* Whether the current theme splits menus. */
-bool menu_pane_themed(void);
+static inline bool menu_pane_themed(void) { return false; }
 #if defined(HAVE_USBSTACK)
-void menu_pane_status(char *out, size_t size);
+static inline void menu_pane_status(char *out, size_t size)
+{ if (out && size) out[0] = '\0'; }
 #endif
-/* Show `content` for a list. A new `identity` (a list generation) shows it
- * at once; a new row of the same list changes the pane after a pause. */
-void menu_pane_select(const struct menu_pane_content *content,
-                      unsigned identity);
-/* What a LIST_PANE_PICTURE row shows: `art` at (x, y), then `title` and
- * `caption` centred in the title font. A list's pane callback sets it for
- * the row it is asked about before returning LIST_PANE_PICTURE. */
-void menu_pane_set_picture(const struct menu_pane_content *content);
-/* The pane and its shadow in screen coordinates. */
-struct ui_rect menu_pane_rect(void);
-/* Draw the part of the pane in `clip` to the default framebuffer. */
-void menu_pane_paint(struct ui_rect clip);
-/* Advance the pane's motion by drawing only what moved, and return the
- * rectangle drawn, empty when nothing was. */
-struct ui_rect menu_pane_step(void);
-/* Kernel ticks until the pane next moves; TIMEOUT_BLOCK when it is still. */
-int menu_pane_deadline(void);
-
-/* The list renderer reports each page it paints, split or not. */
-void menu_pane_page(bool split);
-/* The pane's left edge while a split page is on screen, else 0. The status
- * bar and page transitions follow it. */
-int menu_pane_split(void);
-/* A screen that owned the chrome at `depth` has left it. */
-void menu_pane_viewport_left(int depth);
-/* Whether the framebuffer shows a split page, for a transition taking it
- * as its outgoing page. The next page painted answers the next call. */
-bool menu_pane_take_screen(void);
-/* The whole of the pane's backdrop in a screen-sized buffer, the first
- * frame of Now Playing entered from a split menu. */
-void menu_pane_backdrop(fb_data *buffer);
-/* Cast the rows' shadow on columns `edge` onwards of row `y` of a
- * framebuffer, stopping short of `limit`. */
-void menu_pane_shadow(fb_data *row, int y, int edge, int limit);
+static inline void menu_pane_select(const struct menu_pane_content *content,
+                                    unsigned identity)
+{ (void)content; (void)identity; }
+static inline void menu_pane_set_picture(const struct menu_pane_content *content)
+{ (void)content; }
+static inline struct ui_rect menu_pane_rect(void)
+{ return (struct ui_rect){ 0, 0, 0, 0 }; }
+static inline void menu_pane_paint(struct ui_rect clip) { (void)clip; }
+static inline struct ui_rect menu_pane_step(void)
+{ return (struct ui_rect){ 0, 0, 0, 0 }; }
+static inline int menu_pane_deadline(void) { return TIMEOUT_BLOCK; }
+static inline void menu_pane_page(bool split) { (void)split; }
+static inline int menu_pane_split(void) { return 0; }
+static inline void menu_pane_viewport_left(int depth) { (void)depth; }
+static inline bool menu_pane_take_screen(void) { return false; }
+static inline void menu_pane_backdrop(fb_data *buffer) { (void)buffer; }
+static inline void menu_pane_shadow(fb_data *row, int y, int edge, int limit)
+{ (void)row; (void)y; (void)edge; (void)limit; }
 
 #endif
