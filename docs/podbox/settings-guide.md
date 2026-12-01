@@ -51,7 +51,7 @@ Settings
 
 | Setting | What it does | Default | |
 |---|---|---|---|
-| Volume | Output level, and the same value the volume buttons move. Shown in decibels below maximum, so -25 dB is quieter than -10 dB. | -25 dB |  |
+| Volume | Output level in decibels, controlling the same headphone volume as the scroll wheel on Now Playing. Bypassed when dock Line Out is active. | -25 dB |  |
 | Maximum Volume Limit | A ceiling the volume control cannot pass. Useful with sensitive earphones, where the usable range is squeezed into the bottom of the scale. | 12 dB (iPod Classic), 6 dB (iPod Video) |  |
 | Bass | Lifts or cuts the low end. Bass Cutoff decides how far up it reaches. | 0 dB |  |
 | Bass Cutoff | The frequency Bass works below. A lower number lifts only the deepest notes; a higher one reaches up into the lower mids and can muddy voices. Only does anything while Bass is set away from zero. | 2 (iPod Classic), 1 (iPod Video) | **Adv** |
@@ -176,7 +176,7 @@ Settings
 | Sort Playlists | The order saved playlists are listed in: by name, or by when they were made. | Alphabetical |  |
 | Playlist Viewer Settings ▸ Show Icons | Draws icons beside the entries in the playing queue. | Yes |  |
 | Playlist Viewer Settings ▸ Show Indices | Numbers the entries in the playing queue. | Yes |  |
-| Playlist Viewer Settings ▸ Track Display | What each entry in the queue and in a saved playlist shows: the filename, the full path, or the title from the tags, alone or with the album. Number, Title & Album also puts the disc and track number first, which shows whether an album's tracks are still in order. | Title from ID3 Tags |  |
+| Playlist Viewer Settings ▸ Track Display | What each entry in the playing queue and synced iTunes playlists shows: the filename, the full path, or the title from the tags, alone or with the album. | Title from ID3 Tags |  |
 | Recursively Insert Directories | Adding a folder to a playlist also adds everything in its subfolders. | On |  |
 | Queue ▸ Warn When Replacing Queue | Asks before replacing a queue you have built up by hand, which is otherwise easy to lose with one Select. Choosing one track while the queue plays offers Play Now instead, which plays it at once and keeps the rest of the queue. | Yes |  |
 | Queue ▸ Party Mode | Anything selected is added to the end of the queue instead of replacing it, so a second person cannot wipe out what is already lined up. | No |  |
@@ -270,7 +270,7 @@ Hold Select on the recorder to open its settings.
 | Show Filename Extensions | Whether names are shown with their extension. Hiding it is tidier; showing it helps when several files share a name. | Only When Viewing All Types |  |
 | Follow Playlist | Opens the browser at the folder the playing track came from, rather than where you last were. | No |  |
 | Show Path | Puts the current folder, or the whole path to it, in the title bar. | Current Directory Only |  |
-| Directory Cache | Keeps the layout of the disk in memory so the file browser does not have to read it each time. Makes browsing much faster and costs a little memory. Takes effect when you leave the setting. | Yes |  |
+| Directory Cache | Keeps the disk directory layout in 64 MB RAM so browsing files and loading cached artwork does not need to wake the hard drive. | Yes |  |
 | Hotkey | What the hotkey button does in the file browser. | Off | **Adv** |
 
 ### Library — Music
@@ -287,8 +287,8 @@ Hold Select on the recorder to open its settings.
 | Sort ▸ Shows By | The order of the shows in Podcasts: by name, or the show with the newest episode first. Newest goes by when an episode's file arrived on the player. | Name | **Adv** |
 | Sort ▸ Ignore The/A/An | Sorts artists, albums and the main Songs list as if a leading "The", "A" or "An" were not there, so The Beatles sits among the Bs. The names still show in full. Applies to the Music lists and By First Letter. The carousel has its own. | No |  |
 | Show Year in Album Lists | Shows each album's release year in the Music lists, before or after its name, so a discography reads in order at a glance. The carousel has its own setting. | No |  |
-| Extra Rows ▸ [All Tracks] | Shows the [All Tracks] row at the top of the Music lists above the tracks, which plays everything below it: every track by an artist, in a genre and so on. Off only hides the row: playing or queueing an artist or genre from its context menu still takes every track. | Yes |  |
-| Extra Rows ▸ [Random] | Shows the [Random] row at the top of the Music lists, which opens a random entry of the list, or plays a random track of an album. | Yes |  |
+| Extra Rows ▸ [All Tracks] | Shows the [All Tracks] row at the top of Music lists above the tracks, which plays every track under that artist, genre or folder. Off only hides the row; the list still contains all tracks. | Yes |  |
+| Extra Rows ▸ [Random] | Shows the Shuffle row (with a shuffle icon) at the top of album and music lists, which plays tracks in a random order or opens a random entry. | Yes |  |
 | Extra Rows ▸ [Shuffle Albums] | Shows the [Shuffle Albums] row at the top of a list of albums, which plays the albums in a random order, each whole and in order. | Yes |  |
 | Featured Artists | Reads guest credits -- the "feat. Somebody" in a title or artist -- and lets you browse by them: Music gains a Featured Artists row, and an artist's album list gains the records they only guest on. Needs the database loaded to RAM. A name with a comma or ampersand, like Tyler, The Creator, reads as two people unless an album is under it. List such names one per line in /.rockbox/library/user/known_artists.txt, then reboot, or switch Featured Artists off and on. | No |  |
 | Segregate Audiobooks | Auto keeps audiobooks out of the music and gives them an Audiobooks row on the main menu, whenever the library has any; albums, artists, the carousel and search then show music only. Off lists them with the music. Only the genre tag counts: one containing "audiobook", "audio book" or "spoken word", or exactly "book", "speech" and the like. Podcasts have their own setting. Books keep their place either way: open one again under Audiobooks and a Resume row heads its chapters. An album with one music track stays with the music. | Auto |  |
@@ -455,8 +455,8 @@ Separator set above zero.
 
 | Setting | What it does | Default | |
 |---|---|---|---|
-| Art Rows ▸ Album Art Rows | Draws album thumbnails beside the rows in the database browser. Needs a theme that supports artwork in lists, or the rows are tall and empty. | Yes |  |
-| Art Rows ▸ Artist Art Rows | Draws artist photographs beside the rows in the database browser, from /Artwork/People or the artist's folder. Needs a theme that supports artwork in lists, or the rows are tall and empty. | No |  |
+| Art Rows ▸ Album Art Rows | Draws album cover thumbnails beside rows in the Music browser under the Scrim theme, using up to 128 cached thumbnails in 64 MB RAM. | Yes |  |
+| Art Rows ▸ Artist Art Rows | Draws artist portraits beside rows in the Music browser from /Artwork/People or the artist folder, cached in 64 MB RAM without waking a sleeping hard drive for off-screen rows. | No |  |
 | Art Rows ▸ Audiobook Art Rows | Draws cover art beside the rows in the Audiobooks browser. Needs a theme that supports artwork in lists, or the rows are tall and empty. | Yes |  |
 | Art Rows ▸ Audiobook Author Art Rows | Draws a photograph beside each author in the Audiobooks browser, from an image named after them in /Artwork/People or a folder.jpg in the author's folder. Without one the row shows a placeholder. | No |  |
 | Art Rows ▸ Book Art Rows | Draws each book's cover beside its row in the Books lists. Needs a theme that supports artwork in lists, or the rows are tall and empty. | Yes |  |
@@ -466,7 +466,8 @@ Separator set above zero.
 | Show Icons | Draws an icon beside each row in lists and menus. Turning them off gives the text more room. | Yes |  |
 | Status Bar | Whether the clock and battery strip is drawn, and at which edge. | Top |  |
 | Status Bar Cover Tint | Uses colours from the playing track’s cover in the status bar. | On |  |
-| Animations | Controls animated transitions: Off disables all animations, Cover Flow animates only Cover Flow scrolling, and On enables all UI animations. | Off |  |
+| Animations | Controls animated transitions: Off disables all animations, Cover Flow animates Cover Flow scrolling and album flips only, and On enables all UI animations including Home rubber-band bounce. | Off |  |
+| Theme | This build uses the built-in dark Scrim theme with fixed Noto Sans typography for maximum speed and low memory usage. |
 | Scroll Bar ▸ Scroll Bar | Whether a scroll bar is drawn beside lists, and on which side. | Left |  |
 | Scroll Bar ▸ Scroll Bar Width | How wide the scroll bar beside lists is, in pixels. | 6 px | **Adv** |
 | Battery Display | Whether the status bar shows the battery as an icon or as a percentage. | Graphic |  |
@@ -560,7 +561,7 @@ Shadow Colour only while there is a shadow to colour.
 
 | Setting | What it does | Default | |
 |---|---|---|---|
-| Text Viewer ▸ Font | A font used only by the text viewer, so reading can use a different typeface from the menus. It starts as 22-noto-serif; the interface's own font is in the list too. | 22-noto-serif |  |
+| Text Viewer ▸ Font | The font used by the text viewer. Defaults to 18-noto-sans; all bundled Noto Sans sizes are available. | 22-noto-serif |  |
 | Text Viewer ▸ Line Spacing | Extra pixels between lines. A little space makes a wall of text much easier to follow. | 0 | **Adv** |
 | Text Viewer ▸ Alignment | Justified spreads each full line across the page, as a printed book does; a paragraph's last line stays left. Left leaves a ragged right edge. | Left |  |
 | Text Viewer ▸ Paragraph Indent | Indents the first line of each paragraph, as a printed book does, so that paragraphs are easy to tell apart. Headings are never indented. | On |  |
@@ -603,7 +604,7 @@ Shadow Colour only while there is a shadow to colour.
 | Setting | What it does | Default | |
 |---|---|---|---|
 | Brightness | Panel brightness. Second only to the backlight timeout as a drain on the battery. | 32 (iPod Classic), 16 (iPod Video) |  |
-| Backlight ▸ On Battery | How long the backlight stays on after the last button press. The single biggest lever on battery life. | 15 s |  |
+| Backlight ▸ On Battery | How long the backlight stays on after the last button press. The single biggest lever on battery life; when the screen turns off, background polling slows down so the CPU stays in low-power sleep. | 15 s |  |
 | Backlight ▸ When Plugged In | How long the backlight stays on after the last button press while the player is charging. It can be set longer than On Battery without costing battery life. | 15 s |  |
 | Backlight ▸ When Locked | What the backlight does while the hold switch is on: behave normally, stay off, or stay on. | Off | **Adv** |
 | Backlight ▸ On Track Change | Wakes the backlight briefly at each track change, so you can see what started without touching anything. Costs battery on a long album. | No | **Adv** |
@@ -612,10 +613,10 @@ Shadow Colour only while there is a shadow to colour.
 | Backlight ▸ Screen Off After | Powers the panel down entirely a while after the backlight goes out. Saves more than the backlight alone, and costs a moment to wake. | 5 s | **Adv** |
 | Backlight ▸ First Button Press | Only Lights Screen: the press that wakes the screen does nothing else, so you cannot change a setting you could not see. Costs one extra press each time. Also Acts lets that press do its job as well. A remote's or dock's buttons always act. | Only Lights Screen | **Adv** |
 | Backlight ▸ Exemptions ▸ Enabled | Lets the presses chosen in Exemptions -- play, seek, skip or volume on the Now Playing screen and main menu -- work without lighting the screen. Saves battery when you control playback blind. | No | **Adv** |
-| Dock Mode | Keeps the CPU at full speed (80 MHz) so scrolling and animations respond without ramp-up delay. Auto enables it while plugged into power or a 30-pin dock. | Auto |  |
+| Dock Mode | Keeps the CPU at full speed (80 MHz) so scrolling, blur rendering and animations respond without ramp-up delay. Auto enables it whenever plugged into power or a 30-pin dock. | Auto |  |
 | Idle Poweroff | How long the player sits idle, not playing, before switching itself off. Zero never does. | 10 min |  |
 | Storage ▸ Disk Spindown | How long the drive sits idle before it is allowed to stop. The single largest battery saving on a player with a spinning disk, and it does nothing at all on one with an SSD fitted. | 5 s | **Adv** |
-| Storage ▸ Mode | Tells power management what kind of drive is fitted, which decides whether it is worth spinning down and how aggressively. Auto detects it. Set it by hand only if a replacement drive is being detected wrongly. | Auto | **Adv** |
+| Storage ▸ Mode | Tells power management and caching what kind of drive is fitted. HDD mode spins down after a short grace period and avoids waking a sleeping disk for background artwork or blur work. SSD and SD modes keep storage powered until 5 seconds after the backlight turns off and enable Cover Flow panel caching. Auto detects the drive; set it by hand only if a replacement drive is detected wrongly. | Auto | **Adv** |
 | Battery Capacity | The capacity of the cell actually fitted, in mAh. Only affects the runtime estimate, not charging. Worth correcting after a battery replacement, since a new cell is often a different size from the original. | 550 mAh (iPod Classic), 400 or 600 mAh by model (iPod Video) | **Adv** |
 | Charge During USB Connection | Whether the player charges from a USB connection. On uses 100 mA until the host grants 500 mA. The input limit includes the player's own consumption. Off disables battery charging. Suspend blocks USB input. Force also selects 500 mA after ten seconds without host requests. Eight qualified short dropouts in 90 seconds pause battery charging for one minute. Repeated dropouts double the pause up to 30 minutes. USB still powers the player during the pause. Unplugging, applying charging settings or ten minutes of stable charging resets the back-off. Debug > Battery shows the guard state. | Yes (iPod Classic), Force (iPod Video) |  |
 
@@ -668,7 +669,7 @@ Shadow Colour only while there is a shadow to colour.
 
 | Setting | What it does | Default | |
 |---|---|---|---|
-| Line Out | Enables the dock's line output, which bypasses the volume control and feeds an amplifier at a fixed level. | Yes | **Adv** |
+| Line Out | Controls the 30-pin dock line output, which bypasses the headphone volume control and feeds an amplifier at a fixed level. Auto enables line output when a dock is connected and shows a Dock connected / Line Out active notice. | Yes | **Adv** |
 | Accessory Protocol | Answers docks, car kits and remotes that speak Apple's accessory protocol, over the dock connector or USB. Off, they get no reply: a dock charges but will not play or take its remote. Changes to USB take effect at the next connection. | Yes | **Adv** |
 | Support iPhone Accessories | Answers cars and other accessories that expect an iPhone, over USB. Auto knows a car by a request of Apple's that a car sends and a computer does not, and waits a second before handing a computer the disk, so a car never takes it. On answers any accessory that asks and never offers the disk: a computer gets none, and may retry the connection for a moment first. Off answers none, as an iPod does. Changes take effect at the next connection. Shown only while Accessory Protocol is on. With USB Sound Card on, a car makes the player drop off USB for a moment and come back without the sound card. | Auto | **Adv** |
 | Identify As | The model a car or dock is told the player is. Try another if an accessory takes control but plays nothing: some judge what a player can do by its model. Changes over USB take effect at the next connection. A computer with Apple's drivers may not show the disk with iPhone 4. Shown only while Accessory Protocol is on. | This Player | **Adv** |
@@ -712,7 +713,7 @@ restart, which costs battery life: restart the player afterwards.
 |---|---|---|---|
 | Max Entries in File Browser | The largest number of entries loaded from one folder or one Music list. A longer folder is cut short; a longer Music list is shown a page at a time in the database's order, so The/A/An and numbers are not sorted. Takes effect after a restart. | 5000 | **Adv** |
 | Max Playlist Size | The largest number of tracks a playlist may hold. Building very large lists is slow on this hardware, so raise it only if a playlist is being cut short. | 10000 (iPod Classic), 2000 (iPod Video) | **Adv** |
-| Glyphs to Cache | How many characters of the font are kept in memory at once. The default is plenty for European languages. Raise it if text in Chinese, Japanese or Korean redraws slowly, since those need far more than 250 characters on screen over time. | 250 | **Adv** |
+| Glyphs to Cache | How many characters of a legacy bitmap font are kept in memory at once. The default of 1024 is tuned for 64 MB RAM so long Chinese, Japanese and Korean lists stay cached without repeated disk reads. | 250 | **Adv** |
 
 ### System — Time & Date Settings
 
@@ -720,7 +721,7 @@ restart, which costs battery life: restart the player afterwards.
 |---|---|---|---|
 | Sync time from computer | Sets the player's clock from a connected computer running HerdRemote. On by default. Switch off to set the date and time manually. | On | |
 | Time Format | Whether times are shown on a 12- or 24-hour clock. | 12 Hour Clock |  |
-| Time in Title | Shows the time in the status bar in place of the screen's title. The title still shows for two seconds when a screen opens, and for a few seconds after the wheel turns. Changes nothing on a theme whose bar has a clock of its own, such as Scrim and Light. | Off |  |
+| Time in Title | Shows the clock in the status bar in place of the screen title after two seconds on a new screen, or a few seconds after turning the wheel. Under the Scrim theme, the status bar already shows its own clock alongside the title. | Off |  |
 
 ### System — Startup/Shutdown
 

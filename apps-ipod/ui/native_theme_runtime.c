@@ -257,7 +257,6 @@ bool ui_theme_is_builtin(enum ui_theme_builtin_id id)
 
 static const enum ui_theme_builtin_id selectable_themes[] = {
     UI_THEME_SCRIM,
-    UI_THEME_FRUIT_COMPANY,
 };
 
 static const char *theme_name(int item, void *data, char *buf, size_t len)
@@ -266,7 +265,7 @@ static const char *theme_name(int item, void *data, char *buf, size_t len)
     (void)buf;
     (void)len;
     static const char *const labels[] = {
-        "Scrim", "Fruit Company"
+        "Scrim"
     };
     return (unsigned)item < ARRAYLEN(labels) ? labels[item] : "";
 }

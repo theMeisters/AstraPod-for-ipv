@@ -1006,8 +1006,8 @@ MENUITEM_FUNCTION_W_PARAM(browse_langs, 0, ID2P(LANG_LANGUAGE),
 /* Everything about what words the player uses and how it reads them: the
    language it speaks, the font it renders with, and the character set it
    assumes for tags that do not say. */
-MAKE_MENU(language_menu, (unsigned char *)"Language & Font", 0, Icon_Language,
-          &browse_langs, &browse_fonts, &codepage_setting);
+MAKE_MENU(language_menu, ID2P(LANG_LANGUAGE), 0, Icon_Language,
+          &browse_langs, &codepage_setting);
 
 /* Library: everything about what music the player knows about and how it is
    presented -- as against Playback, which is about what happens when it is

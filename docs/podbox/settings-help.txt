@@ -113,22 +113,25 @@ itself. It costs a little CPU every tick, and switches itself off after the
 time set in Switch Off After.
 
 [storage mode]
-Tells power management what kind of drive is fitted, which decides whether it
-is worth spinning down and how aggressively.
+Tells power management and caching what kind of drive is fitted.
 
-Auto detects it. Set it by hand only if a replacement drive is being detected
+HDD mode spins down after a short grace period and avoids waking a sleeping disk
+for background artwork or blur work. SSD and SD modes keep storage powered until
+5 seconds after the backlight turns off and enable Cover Flow panel caching.
+Auto detects the drive; set it by hand only if a replacement drive is detected
 wrongly.
 
 [dock mode]
-Keeps the CPU at full speed (80 MHz) so scrolling and animations respond without
-ramp-up delay. Auto enables it while plugged into power or a 30-pin dock.
+Keeps the CPU at full speed (80 MHz) so scrolling, blur rendering and
+animations respond without ramp-up delay.
+
+Auto enables it whenever plugged into power or a 30-pin dock.
 
 [glyphs]
-How many characters of the font are kept in memory at once.
+How many characters of a legacy bitmap font are kept in memory at once.
 
-The default is plenty for European languages. Raise it if text in Chinese,
-Japanese or Korean redraws slowly, since those need far more than 250
-characters on screen over time.
+The default of 1024 is tuned for 64 MB RAM so long Chinese, Japanese and Korean
+lists stay cached without repeated disk reads.
 
 [progress bar radius]
 Corner rounding of the progress bar, in pixels. A theme-author setting: most
@@ -139,11 +142,8 @@ Row height in the database browser when album or artist art is shown beside
 rows. A theme-author setting -- it has to match the artwork the theme draws.
 
 [dircache]
-Keeps the layout of the disk in memory so the file browser does not have to
-read it each time.
-
-Makes browsing much faster and costs a little memory. Takes effect when you
-leave the setting.
+Keeps the disk directory layout in 64 MB RAM so browsing files and loading
+cached artwork does not need to wake the hard drive.
 
 [autoresume enable]
 Remembers how far through each track you were, and returns there rather than
@@ -173,8 +173,8 @@ when you skip, or always. Overlapping a deliberately gapless album is usually
 not what you want.
 
 [volume]
-Output level, and the same value the volume buttons move. Shown in decibels
-below maximum, so -25 dB is quieter than -10 dB.
+Output level in decibels, controlling the same headphone volume as the scroll
+wheel on Now Playing. Bypassed when dock Line Out is active.
 
 [volume limit]
 A ceiling the volume control cannot pass. Useful with sensitive earphones,
@@ -508,10 +508,8 @@ Draws icons beside the entries in the playing queue.
 Numbers the entries in the playing queue.
 
 [playlist viewer track display]
-What each entry in the queue and in a saved playlist shows: the filename, the
-full path, or the title from the tags, alone or with the album. Number, Title
-& Album also puts the disc and track number first, which shows whether an
-album's tracks are still in order.
+What each entry in the playing queue and synced iTunes playlists shows: the
+filename, the full path, or the title from the tags, alone or with the album.
 
 [sort case]
 Whether uppercase sorts separately from lowercase, so that "Zoo" can come
@@ -737,14 +735,14 @@ Shows each album's release year in the Music lists, before or after its name,
 so a discography reads in order at a glance. The carousel has its own setting.
 
 [show all tracks row]
-Shows the [All Tracks] row at the top of the Music lists above the tracks,
-which plays everything below it: every track by an artist, in a genre and so
-on. Off only hides the row: playing or queueing an artist or genre from
-its context menu still takes every track.
+Shows the [All Tracks] row at the top of Music lists above the tracks, which
+plays every track under that artist, genre or folder.
+
+Off only hides the row; the list still contains all tracks.
 
 [show random row]
-Shows the [Random] row at the top of the Music lists, which opens a random
-entry of the list, or plays a random track of an album.
+Shows the Shuffle row (with a shuffle icon) at the top of album and music
+lists, which plays tracks in a random order or opens a random entry.
 
 [show shuffle albums row]
 Shows the [Shuffle Albums] row at the top of a list of albums, which plays
@@ -854,13 +852,13 @@ a particular album has no art.
 Switches itself off after the time set in Switch Off After.
 
 [database album art]
-Draws album thumbnails beside the rows in the database browser. Needs a theme
-that supports artwork in lists, or the rows are tall and empty.
+Draws album cover thumbnails beside rows in the Music browser under the Scrim
+theme, using up to 128 cached thumbnails in 64 MB RAM.
 
 [database artist art]
-Draws artist photographs beside the rows in the database browser, from
-/Artwork/People or the artist's folder. Needs a theme that supports artwork in
-lists, or the rows are tall and empty.
+Draws artist portraits beside rows in the Music browser from /Artwork/People
+or the artist folder, cached in 64 MB RAM without waking a sleeping hard drive
+for off-screen rows.
 
 [database audiobook art]
 Draws cover art beside the rows in the Audiobooks browser. Needs a theme that
@@ -1259,9 +1257,8 @@ With Speak Aloud off, opening a book with it on restarts the playing song
 once, to make room for the voice.
 
 [text viewer font]
-A font used only by the text viewer, so reading can use a different typeface
-from the menus. It starts as 22-noto-serif; the interface's own font is in
-the list too.
+The font used by the text viewer. Defaults to 18-noto-sans; all bundled Noto
+Sans sizes are available.
 
 [lyric colour mode]
 Whether the lyrics screen follows the theme, inverts it, or uses plain black on
@@ -1298,7 +1295,8 @@ A font used only by the lyrics screen. Unset uses the interface font.
 
 [backlight timeout]
 How long the backlight stays on after the last button press. The single biggest
-lever on battery life.
+lever on battery life; when the screen turns off, background polling slows down
+so the CPU stays in low-power sleep.
 
 [backlight timeout plugged]
 How long the backlight stays on after the last button press while the player
@@ -1404,10 +1402,11 @@ default. Switch off to set the date and time manually.
 Whether times are shown on a 12- or 24-hour clock.
 
 [time in title]
-Shows the time in the status bar in place of the screen's title. The title
-still shows for two seconds when a screen opens, and for a few seconds after
-the wheel turns. Changes nothing on a theme whose bar has a clock of its own,
-such as Scrim and Light.
+Shows the clock in the status bar in place of the screen title after two
+seconds on a new screen, or a few seconds after turning the wheel.
+
+Under the Scrim theme, the status bar already shows its own clock alongside the
+title.
 
 [contacts sort]
 Under Fruit Company, the order of Extras > Contacts. First lists a contact as
@@ -1506,8 +1505,11 @@ Powers the accessory pin on the dock connector. Needed by some adapters, and a
 constant drain if nothing is attached.
 
 [lineout]
-Enables the dock's line output, which bypasses the volume control and feeds an
-amplifier at a fixed level.
+Controls the 30-pin dock line output, which bypasses the headphone volume
+control and feeds an amplifier at a fixed level.
+
+Auto enables line output when a dock is connected and shows a Dock connected /
+Line Out active notice.
 
 [tv out size]
 How large the screen is on the TV. 1x shows it pixel for pixel, sharp but
@@ -1690,12 +1692,10 @@ database. The fix for a new album not showing up in the Music browser.
 Much quicker than a rebuild, because it only reads what it has to.
 
 [action: Rebuild Database]
-Throws the database away and reads every file on the player again. Play
-counts, ratings and last-played times are saved first and put back afterwards.
+Throws the database away and scans every track on the player again.
 
-Slow -- minutes on a full disk -- and rarely what you want: Update Database
-finds new music on its own. Worth it only if the database looks wrong rather
-than merely incomplete.
+Slow on a full disk and rarely needed -- Update Database finds new or changed
+music much faster. Use Rebuild only if the database appears corrupted.
 
 [action: Update Index]
 Makes Album Covers lay out its covers afresh the next time it opens, for a
@@ -2053,14 +2053,13 @@ Clears the saved start directory, so that Files opens at the root of the disk
 again.
 
 [action: Language]
-Picks a language file from /.rockbox/langs. It takes effect at once.
+Picks a language file from /.rockbox/langs. Takes effect at once.
 
 Only text the firmware supplies is translated -- track and folder names are
 whatever the files say.
 
 [action: Set Time/Date]
-Sets the clock, which is what timestamps play counts and what the status bar
-shows.
+Sets the system clock used by the status bar and log timestamps.
 
 [action: Save .cfg File]
 Writes every setting that differs from the defaults to a .cfg file, which can be
@@ -2081,10 +2080,8 @@ Opens the list of saved .cfg files. Choosing one applies the settings it
 contains and leaves everything else alone.
 
 [action: Reset Settings]
-Puts every setting back to the built-in default and restarts.
-
-Themes, music and playlists are untouched -- this is the settings only. Save a
-.cfg file first if there is anything you want back afterwards.
+Puts every setting back to the built-in defaults (Scrim theme, 64 MB defaults)
+and restarts. Music and synced playlists are untouched.
 
 [action: Settings]
 Chooses which button actions are allowed to happen with the backlight off.
@@ -2155,12 +2152,13 @@ only the deepest of it. Late Night suits listening quietly for a long time,
 and Spoken Word clears up audiobooks and podcasts.
 
 [action: Time & Date Settings]
-Opens the clock: the time and date themselves, and how they are shown.
-
-The clock is what timestamps play counts and what the status bar reads from.
+Opens the clock settings: the time and date themselves, and how the status bar
+displays them.
 
 [animations]
-Controls animated transitions: Off disables all animations, Cover Flow animates only Cover Flow scrolling, and On enables all UI animations.
+Controls animated transitions: Off disables all animations, Cover Flow animates
+Cover Flow scrolling and album flips only, and On enables all UI animations
+including Home rubber-band bounce.
 
 [status bar cover tint]
 Uses colours from the playing track’s cover in the status bar.
@@ -2334,3 +2332,6 @@ Reset Menu puts back the original iPod's, which is all of them.
 [action: Advanced Settings]
 Under Fruit Company, AstraPod's own settings: every setting the other themes
 show under Settings, Theme Settings among them.
+[native theme]
+This build uses the built-in dark Scrim theme with fixed Noto Sans typography
+for maximum speed and low memory usage.
