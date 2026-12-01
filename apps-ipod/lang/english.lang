@@ -9437,16 +9437,16 @@
 </phrase>
 <phrase>
   id: LANG_TAGNAVI_RANDOM
-  desc: "[Random]" entry in tag browser
+  desc: "Shuffle" entry in tag browser
   user: core
   <source>
-    *: "[Random]"
+    *: "Shuffle"
   </source>
   <dest>
-    *: "[Random]"
+    *: "Shuffle"
   </dest>
   <voice>
-    *: "Random"
+    *: "Shuffle"
   </voice>
 </phrase>
 <phrase>

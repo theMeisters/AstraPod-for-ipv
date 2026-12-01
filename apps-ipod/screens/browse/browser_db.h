@@ -350,7 +350,5 @@ bool browser_db_subentries_do_action(struct tagcache_search *tcs,
  * were or -1 when they could not be reached. */
 long browser_db_selected_track_idx(void);
 int browser_db_get_rating(long idx_id);
-void browser_db_set_rating(long idx_id, int rating);
-int browser_db_subentries_set_rating(int rating);
 
 #endif

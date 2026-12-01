@@ -64,7 +64,6 @@
 #include "powermgmt.h"
 #include "settings/settings.h"
 #include "settings/settings_list.h"
-#include "widgets/rating_dialog.h"
 #include "playlist/viewer.h"
 #include "speech/talk.h"
 #include "context_menu.h"
@@ -1043,7 +1042,9 @@ static int treeplaylist_callback(int action,
         if (album_or_artist && this_item == &replace_shuf_pl_item)
             return (sel_is_container() && !ctx_in_order)
                    ? action : ACTION_EXIT_MENUITEM;
-        if (album_or_artist && this_item == &replace_shuf_more_pl_item)
+        if (album_or_artist && (this_item == &replace_pl_item ||
+                                this_item == &replace_more_pl_item ||
+                                this_item == &replace_shuf_more_pl_item))
             return ACTION_EXIT_MENUITEM;
         if (playing != (this_item == &replace_more_pl_item ||
                         this_item == &replace_shuf_more_pl_item))
@@ -1233,68 +1234,6 @@ static long selected_track_idx(void);
  * land on someone else's. The picker is false only on Cancel: an album's
  * rating overwrites every track, so Cancel has to be told apart from keeping
  * the rating it opened on. */
-static int set_rating(bool album)
-{
-    long idx = album ? -1 : selected_track_idx();
-    int rating = album ? 0 : browser_db_get_rating(idx);
-    uint32_t generation = tagcache_generation();
-
-    if (!rating_dialog(str(album ? LANG_MENU_SET_ALBUM_RATING
-                                 : LANG_MENU_SET_RATING), &rating))
-        return 0;
-
-    if (!tagcache_is_usable() || tagcache_generation() != generation)
-        splash(HZ*2, ID2P(LANG_TAGCACHE_BUSY));
-    else if (!album)
-        browser_db_set_rating(idx, rating);
-    else if (browser_db_subentries_set_rating(rating) < 0)
-        splash(HZ*2, ID2P(LANG_FAILED));
-
-    /* A User Rating list shows the number it was sorted by. */
-    if (selected_file.context == CONTEXT_ID3DB)
-        context_menu_result = ONPLAY_RELOAD_DIR;
-    return 0;
-}
-
-static int set_track_rating(void)
-{
-    return set_rating(false);
-}
-
-static int set_album_rating(void)
-{
-    return set_rating(true);
-}
-
-/* A track's rating from anywhere the database knows the track. An album's
- * from album rows only, as for Album Sound: from an artist or genre row the
- * tracks reached are that row's first album's -- see sound_album_selectable(). */
-static int rating_callback(int action,
-                           const struct menu_item_ex *this_item,
-                           struct gui_synclist *this_list);
-MENUITEM_FUNCTION(rating_item, 0, ID2P(LANG_MENU_SET_RATING),
-                  set_track_rating, rating_callback, Icon_Questionmark);
-MENUITEM_FUNCTION(album_rating_item, 0, ID2P(LANG_MENU_SET_ALBUM_RATING),
-                  set_album_rating, rating_callback, Icon_Questionmark);
-
-static int rating_callback(int action,
-                           const struct menu_item_ex *this_item,
-                           struct gui_synclist *this_list)
-{
-    (void)this_list;
-    if (action == ACTION_REQUEST_MENUITEM)
-    {
-        if (!tagcache_is_usable() || ctx_in_order)
-            return ACTION_EXIT_MENUITEM;
-        if (this_item == &rating_item)
-            return selected_track_idx() >= 0 ? action : ACTION_EXIT_MENUITEM;
-        return selected_file.context == CONTEXT_ID3DB &&
-               browser_db_current_scope() == BROWSER_DB_SCOPE_ALBUM
-               ? action : ACTION_EXIT_MENUITEM;
-    }
-    return action;
-}
-
 static bool view_cue(void)
 {
     struct mp3entry* id3 = audio_current_track();
@@ -2384,7 +2323,8 @@ static int submenu_callback(int action,
     if (action != ACTION_REQUEST_MENUITEM)
         return action;
 
-    if ((ctx_kind == CONTEXT_KIND_ALBUM || ctx_kind == CONTEXT_KIND_ARTIST) &&
+    if ((ctx_kind == CONTEXT_KIND_ALBUM || ctx_kind == CONTEXT_KIND_ARTIST ||
+         ctx_kind == CONTEXT_KIND_TRACK) &&
         (this_item->flags & MENU_HAS_DESC) &&
         P2ID(this_item->callback_and_desc->desc) == LANG_MORE)
         return ACTION_EXIT_MENUITEM;
@@ -2445,7 +2385,6 @@ MAKE_ONPLAYMENU( wps_more_menu, ID2P(LANG_MORE),
 MAKE_ONPLAYMENU_TITLED( wps_context_menu,
            context_menu_callback, Icon_Audio,
            &wps_shuffle_item, &wps_repeat_item,
-           &rating_item,
            &wps_track_info_item,
            &go_to_album_item, &go_to_artist_item,
            &go_to_podcast_item, &go_to_audiobook_item, &go_to_author_item,
@@ -2480,7 +2419,6 @@ MAKE_ONPLAYMENU_TITLED( browser_context_menu,
            &replace_shuf_pl_item,
            &select_item,
            &sound_mix_item, &winddown_item,
-           &rating_item, &album_rating_item,
            &go_to_album_item, &go_to_artist_item,
            &go_to_podcast_item, &go_to_audiobook_item, &go_to_author_item,
            &properties_item, &track_info_item,
@@ -3148,7 +3086,6 @@ MAKE_ONPLAYMENU_TITLED( item_menu,
            &replace_shuf_pl_item,
            &item_row_0, &item_row_1, &item_row_2, &item_row_3,
            &item_row_4, &item_row_5, &item_row_6, &item_row_7,
-           &rating_item,
            &go_to_album_item, &go_to_artist_item,
            &go_to_podcast_item, &go_to_audiobook_item, &go_to_author_item,
            &item_more_menu,

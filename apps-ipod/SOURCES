@@ -145,7 +145,6 @@ ui/ultra_sheet.c
 ui/ultra_wps.c
 screens/system/usb_ultra.c
 widgets/option_select.c
-widgets/rating_dialog.c
 #ifdef HAVE_RECORDING
 audio/enc_config.c
 audio/pcm_record.c

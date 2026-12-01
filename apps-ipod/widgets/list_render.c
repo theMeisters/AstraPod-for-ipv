@@ -1162,7 +1162,7 @@ static const char *row_icon(enum themable_icons icon, enum list_row_kind kind,
         { LANG_ABOUT, "»" }, { LANG_ROCKBOX_INFO, "ñ" },
         { LANG_CREDITS, "ò" }, { LANG_BG_TASK_INFO, "ó" },
         { LANG_LICENSE, "ô" }, { LANG_DEBUG, "õ" },
-        { LANG_TAGNAVI_ALL_TRACKS, "b" }, { LANG_TAGNAVI_RANDOM, "V" },
+        { LANG_TAGNAVI_ALL_TRACKS, "b" }, { LANG_TAGNAVI_RANDOM, "H" },
         { LANG_TAGNAVI_SHUFFLE_ALBUMS, "H" }, { LANG_BOOK_RESUME, "T" },
         { LANG_FEATURED_IN, "Z" }, { LANG_TAGNAVI_UNTAGGED, "¿" },
         { LANG_TAGNAVI_ALL_TRACKS_SORTED_BY_ALBUM, "d" },
@@ -1663,6 +1663,30 @@ static void paint_row(struct native_list *render, struct ui_rect clip,
         render->theme.style[UI_STYLE_SELECTION] == UI_SELECTION_BAR)
         label = text_fit(label, fitted, sizeof(fitted), text_font,
                          text_right - text_x);
+    if (database && !art && !icon_column && equals_lang(label, LANG_TAGNAVI_RANDOM))
+    {
+        struct ui_rect ic = row_cell(row, text_x, (row.height - 11) / 2, 16, 11, rtl);
+        struct viewport vp;
+        if (set_clip(&vp, clip, ic, FONT_UI, fg))
+        {
+            struct viewport *prior = lcd_set_viewport(&vp);
+            int ox = ic.x - vp.x, oy = ic.y - vp.y;
+            /* Top-left -> bottom-right crossing path + arrowhead */
+            lcd_drawline(ox + 0, oy + 2, ox + 4, oy + 2);
+            lcd_drawline(ox + 4, oy + 2, ox + 10, oy + 8);
+            lcd_drawline(ox + 10, oy + 8, ox + 14, oy + 8);
+            lcd_drawline(ox + 12, oy + 6, ox + 14, oy + 8);
+            lcd_drawline(ox + 12, oy + 10, ox + 14, oy + 8);
+            /* Bottom-left -> top-right crossing path + arrowhead */
+            lcd_drawline(ox + 0, oy + 8, ox + 4, oy + 8);
+            lcd_drawline(ox + 4, oy + 8, ox + 10, oy + 2);
+            lcd_drawline(ox + 10, oy + 2, ox + 14, oy + 2);
+            lcd_drawline(ox + 12, oy + 0, ox + 14, oy + 2);
+            lcd_drawline(ox + 12, oy + 4, ox + 14, oy + 2);
+            lcd_set_viewport(prior);
+        }
+        text_x += 22;
+    }
     draw_text(render, clip, row_cell(row, text_x, text_y,
               text_right - text_x, text_height, rtl), text_font, fg, label,
               scroll, list->offset_position[SCREEN_MAIN], false);

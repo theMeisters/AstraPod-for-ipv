@@ -165,20 +165,6 @@ static char *mode_name(int item, void *data, char *buf, size_t len)
     snprintf(buf, len, "%s", cider_mode_title(mode));
     return buf;
 }
-static int rating(void)
-{
-    if (!read_info()) return page_usb;
-    const char *choices[] = {atoi(fields[9]) ? "Unlove" : "Love", "Add to Library"};
-    struct simplelist_info info;
-    simplelist_info_init(&info, str(LANG_MENU_SET_RATING), atoi(fields[10]) ? 1 : 2, NULL);
-    info.get_name = NULL;
-    simplelist_reset_lines();
-    for (int i = 0; i < info.count; i++) simplelist_addline("%s", choices[i]);
-    if (simplelist_show_list(&info)) return 1;
-    if (info.selection >= 0)
-        cider_control(info.selection == 1 ? "add-library" : atoi(fields[9]) ? "unlove" : "love", 0);
-    return 0;
-}
 static int track_info(void) { return show_page("now/info", LANG_TRACK_INFO, 1); }
 static int lyrics(void)
 {
@@ -239,7 +225,6 @@ extern int cider_native_sleep_timer(void);
 extern char *cider_native_sleep_name(int, void *, char *, size_t);
 MENUITEM_FUNCTION_DYNTEXT_W_PARAM(cider_shuffle, MENU_FUNC_CHECK_RETVAL, mode_choose, (void *)0, mode_name, NULL, (void *)0, NULL, Icon_NOICON);
 MENUITEM_FUNCTION_DYNTEXT_W_PARAM(cider_repeat, MENU_FUNC_CHECK_RETVAL, mode_choose, (void *)1, mode_name, NULL, (void *)1, NULL, Icon_NOICON);
-MENUITEM_FUNCTION(cider_rating_item, MENU_FUNC_CHECK_RETVAL, ID2P(LANG_MENU_SET_RATING), rating, NULL, Icon_NOICON);
 MENUITEM_FUNCTION(cider_info_item, MENU_FUNC_CHECK_RETVAL, ID2P(LANG_TRACK_INFO), track_info, NULL, Icon_NOICON);
 MENUITEM_FUNCTION_W_PARAM(cider_album_item, MENU_FUNC_CHECK_RETVAL, ID2P(LANG_GO_TO_ALBUM), browse, (void *)0, NULL, Icon_NOICON);
 MENUITEM_FUNCTION_W_PARAM(cider_artist_item, MENU_FUNC_CHECK_RETVAL, ID2P(LANG_GO_TO_ARTIST), browse, (void *)1, NULL, Icon_NOICON);
@@ -254,7 +239,7 @@ MENUITEM_FUNCTION(cider_volume_item, MENU_FUNC_CHECK_RETVAL, ID2P(LANG_VOLUME), 
 MAKE_MENU(cider_sound_menu, ID2P(LANG_SOUND_SETTINGS), NULL, Icon_Audio, &cider_volume_item);
 MAKE_MENU(cider_more_menu, ID2P(LANG_MORE), NULL, Icon_NOICON, &cider_art_item, &cider_sound_menu);
 MAKE_MENU(cider_context_menu, ID2P(LANG_NOW_PLAYING), NULL, Icon_Audio,
-    &cider_shuffle, &cider_repeat, &cider_rating_item, &cider_info_item, &cider_album_item, &cider_artist_item,
+    &cider_shuffle, &cider_repeat, &cider_info_item, &cider_album_item, &cider_artist_item,
     &cider_lyrics_item, &cider_sleep_item, &cider_speed_item, &cider_queue_menu, &cider_more_menu);
 static bool context_setting(const struct menu_item_ex *item, enum list_row_kind *kind, const char **value)
 {

@@ -1455,29 +1455,8 @@ static void browser_db_track_finish_event(unsigned short id, void *ev_data)
         return;
     }
 
-    if (counted)
-    {
-        long playcount;
-        long playtime;
-
-        playcount = id3->playcount + 1;
-
-        /* Ignore the last 15s (crossfade etc.) */
-        playtime = id3->playtime + MIN(id3->length, id3->elapsed + 15 * 1000);
-
-        logf("ube:%s", id3->path);
-        logf("-> %ld/%ld", playcount, playtime);
-        logf("-> %ld/%ld/%ld", id3->elapsed, id3->length,
-             MIN(id3->length, id3->elapsed + 15 * 1000));
-
-        /* Queue the updates to the tagcache system. */
-        tagcache_update_numeric(tagcache_idx, tag_playcount, playcount);
-        tagcache_update_numeric(tagcache_idx, tag_playtime, playtime);
-        tagcache_update_numeric(tagcache_idx, tag_lastplayed, lastplayed);
-
-        /* The same play, for the album and artist figures */
-        tagcache_album_played(tagcache_idx, lastplayed);
-    }
+    (void)counted;
+    (void)lastplayed;
 
     if (autoresume)
     {
@@ -6280,49 +6259,6 @@ int browser_db_get_rating(long idx_id)
 /* The playing track's id3 is the live entry, so the WPS shows the new rating
  * at once rather than at the next track. Its entry number is from the
  * generation it was buffered in, so after an Update it is found by path. */
-void browser_db_set_rating(long idx_id, int rating)
-{
-    struct mp3entry *id3 = audio_current_track();
-    long playing = browser_db_track_idx(id3);
-
-    tagcache_update_numeric(idx_id, tag_rating, rating);
-    if (playing < 0 && id3)
-        playing = tagcache_find_path(id3->path);
-    if (id3 && idx_id >= 0 && playing == idx_id)
-        id3->rating = rating;
-}
-
-int browser_db_subentries_set_rating(int rating)
-{
-    int i, n, written = 0;
-    int dirlevel = tc->dirlevel;
-    int selected_item = tc->selected_item;
-    int newtable = browser_db_get_entry(tc, tc->selected_item)->newtable;
-
-    cpu_boost(true);
-    if (!goto_allsubentries(newtable))
-        written = -1;
-    else
-    {
-        n = tc->filesindir;
-        for (i = 0; i < n; i++)
-        {
-            struct tagentry *entry = browser_db_get_entry(tc, i);
-
-            if (!entry)
-                break;
-            if (entry->newtable == TABLE_PLAYTRACK)
-            {
-                browser_db_set_rating(entry->extraseek, rating);
-                written++;
-            }
-        }
-    }
-    reset_tc_to_prev(dirlevel, selected_item);
-    cpu_boost(false);
-    return written;
-}
-
 /* Try to return first subentry's filename for current selection
  */
 bool browser_db_get_subentry_filename(char *buf, size_t bufsize)
