@@ -179,7 +179,7 @@ static struct usb_qualifier_descriptor __attribute__((aligned(2)))
 
 /* The existing PodLink host matches this manufacturer, VID/PID and serial. */
 static const struct usb_string_descriptor usb_string_iManufacturer =
-USB_STRING_INITIALIZER(u"PodBox");
+USB_STRING_INITIALIZER(u"Brik");
 
 static const struct usb_string_descriptor usb_string_iProduct =
 USB_STRING_INITIALIZER(u"Brik");

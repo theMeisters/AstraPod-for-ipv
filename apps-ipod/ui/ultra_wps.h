@@ -46,30 +46,36 @@ struct ultra_wps {
     bool on, live, gloss, gloss_pending, boosted, seeking;
 };
 
-/* Start a glide of `property` from its value now to `to`. */
-void ultra_wps_glide(struct ultra_glide *glide, struct ui_page *page,
-                     struct ui_view *view, int property, int from, int to,
-                     unsigned frames, enum ultra_curve curve, uint32_t now);
-/* The progress fill's new width, which may glide there. */
-void ultra_wps_fill(struct ultra_wps *u, struct ui_page *page,
-                    struct ui_view *fill, int width, enum ultra_fill why,
-                    uint32_t now);
-/* Slide the volume and progress row, `in` towards the volume bar. */
-void ultra_wps_row(struct ultra_wps *u, struct ui_page *page,
-                   struct ui_view *row, bool in, uint32_t now);
-/* Take the area's pixels on screen now as the old side of a dissolve. */
-void ultra_wps_fade(struct ultra_wps *u, enum ultra_fade_slot slot,
-                    struct ui_rect area, struct ui_rect skip, int slide,
-                    unsigned frames);
-void ultra_wps_step(struct ultra_wps *u, struct ui_page *page, uint32_t now);
-/* Paint the page's damage, compose the dissolves and, with `submit`,
- * send it all to the LCD. */
-void ultra_wps_draw(struct ultra_wps *u, struct ui_page *page, bool submit);
-/* The travelling gloss over the fill's pixels in `clip`; `bar` is the
- * fill's screen bounds. */
-void ultra_wps_paint_gloss(const struct ultra_wps *u, struct ui_rect bar,
-                           struct ui_rect clip);
-bool ultra_wps_busy(const struct ultra_wps *u);
-void ultra_wps_close(struct ultra_wps *u);
+static inline void ultra_wps_glide(struct ultra_glide *glide,
+                                   struct ui_page *page, struct ui_view *view,
+                                   int property, int from, int to,
+                                   unsigned frames, enum ultra_curve curve,
+                                   uint32_t now)
+{ (void)glide; (void)page; (void)view; (void)property; (void)from; (void)to; (void)frames; (void)curve; (void)now; }
+static inline void ultra_wps_fill(struct ultra_wps *u, struct ui_page *page,
+                                  struct ui_view *fill, int width,
+                                  enum ultra_fill why, uint32_t now)
+{ (void)u; (void)page; (void)fill; (void)width; (void)why; (void)now; }
+static inline void ultra_wps_row(struct ultra_wps *u, struct ui_page *page,
+                                 struct ui_view *row, bool in, uint32_t now)
+{ (void)u; (void)page; (void)row; (void)in; (void)now; }
+static inline void ultra_wps_fade(struct ultra_wps *u,
+                                  enum ultra_fade_slot slot,
+                                  struct ui_rect area, struct ui_rect skip,
+                                  int slide, unsigned frames)
+{ (void)u; (void)slot; (void)area; (void)skip; (void)slide; (void)frames; }
+static inline void ultra_wps_step(struct ultra_wps *u, struct ui_page *page,
+                                  uint32_t now)
+{ (void)u; (void)page; (void)now; }
+static inline void ultra_wps_draw(struct ultra_wps *u, struct ui_page *page,
+                                  bool submit)
+{ (void)u; (void)page; (void)submit; }
+static inline void ultra_wps_paint_gloss(const struct ultra_wps *u,
+                                         struct ui_rect bar,
+                                         struct ui_rect clip)
+{ (void)u; (void)bar; (void)clip; }
+static inline bool ultra_wps_busy(const struct ultra_wps *u)
+{ (void)u; return false; }
+static inline void ultra_wps_close(struct ultra_wps *u) { (void)u; }
 
 #endif

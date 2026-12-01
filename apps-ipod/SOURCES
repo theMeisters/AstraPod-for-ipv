@@ -128,22 +128,11 @@ ui/native_chrome.c
 ui/menu_pane.c
 ui/native_theme.c
 ui/native_theme_runtime.c
-ui/theme_art.c
-ui/stock_art.c
-ui/stock_art_table.c
 ui/native_wps.c
 ui/perf.c
 ui/retained.c
 ui/scene.c
 ui/sheet.c
-ui/ultra.c
-widgets/list_ultra.c
-ui/ultra_pane.c
-ui/ultra_scene.c
-screens/covers/ultra_flow.c
-ui/ultra_sheet.c
-ui/ultra_wps.c
-screens/system/usb_ultra.c
 widgets/option_select.c
 #ifdef HAVE_RECORDING
 audio/enc_config.c
@@ -218,19 +207,8 @@ sim/rock_host.c
 #endif
 #endif
 screens/browse/browser_flat.c
-screens/extras/extras_alarm_ring.c
-screens/extras/extras_alarms.c
-screens/extras/extras_bar.c
-screens/extras/extras_calendars.c
-screens/extras/extras_clock.c
-screens/extras/extras_contacts.c
-screens/extras/extras_font.c
-screens/extras/extras_notes.c
-screens/extras/extras_screen_lock.c
-screens/extras/extras_stopwatch.c
 screens/context_menu.c
 screens/system/about.c
-screens/system/fruit_about.c
 screens/system/art_check.c
 screens/system/bg_task_info.c
 input/agents_shortcut.c
@@ -287,7 +265,6 @@ screens/playback/quick_screen.c
 #endif
 #ifndef USB_NONE
 screens/system/usb_screen.c
-screens/system/usb_stock.c
 #endif
 
 /* Core-linked "Album covers" screen, ported from the pictureflow plugin.
@@ -360,7 +337,6 @@ screens/settings/eq_editor.c
 screens/settings/eq_curve.c
 screens/main_menu.c
 screens/main_menu_config.c
-screens/fruit_menu.c
 screens/context_menu_config.c
 screens/music_menu_config.c
 screens/settings/common_settings.c

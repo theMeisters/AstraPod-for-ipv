@@ -220,103 +220,6 @@ static const char *const easings[] = {
 };
 
 /* Classic: the look of the stock iPod Classic firmware, on Light's base. */
-static void classic(struct ui_theme *theme)
-{
-    static const struct { uint8_t role; uint32_t rgb; } color_set[] = {
-        { UI_COLOR_BACKGROUND, 0xffffff }, { UI_COLOR_FOREGROUND, 0x000000 },
-        { UI_COLOR_MUTED, 0x000000 }, { UI_COLOR_ACCENT, 0x3185d0 },
-        { UI_COLOR_SELECTION, 0x0089de },
-        { UI_COLOR_SELECTED_SECONDARY, 0xffffff },
-        { UI_COLOR_SELECTED_TEXT, 0xffffff }, { UI_COLOR_SEPARATOR, 0xa5a6a5 },
-        { UI_COLOR_STATUS_BG, 0xcecfce }, { UI_COLOR_STATUS_FG, 0x000000 },
-        { UI_COLOR_LIST_TINT, 0xefefef },
-        { UI_COLOR_MODAL_BG, 0xffffff }, { UI_COLOR_MODAL_FG, 0x000000 },
-        { UI_COLOR_MODAL_BORDER, 0x5a595a }, { UI_COLOR_MODAL_ACCENT, 0x0089de },
-        { UI_COLOR_MODAL_SELECTED_TEXT, 0xffffff },
-        { UI_COLOR_WPS_BG, 0xffffff }, { UI_COLOR_WPS_FG, 0x000000 },
-        { UI_COLOR_WPS_MUTED, 0x3d3d3d }, { UI_COLOR_WPS_ACCENT, 0x0071d6 },
-        { UI_COLOR_WPS_METER, 0x0071d6 }, { UI_COLOR_WPS_PANEL, 0xffffff },
-        { UI_COLOR_HANDOFF_BG, 0xffffff }, { UI_COLOR_HANDOFF_FG, 0x000000 },
-        { UI_COLOR_HANDOFF_COVER_PLACEHOLDER, 0xdedfde },
-    };
-    static const struct { uint8_t role; uint16_t value; } metric_set[] = {
-        { UI_METRIC_ROW_HEIGHT, 24 }, { UI_METRIC_LIST_X, 0 },
-        { UI_METRIC_LIST_Y, 20 }, { UI_METRIC_LIST_BOTTOM, 0 },
-        { UI_METRIC_LIST_TEXT_PADDING, 5 }, { UI_METRIC_LIST_RIGHT_PADDING, 0 },
-        { UI_METRIC_LIST_ICON_MARGIN, 0 }, { UI_METRIC_LIST_ICON_GAP, 0 },
-        { UI_METRIC_LIST_TEXT_HEIGHT, 21 }, { UI_METRIC_LIST_ACCESSORY_GAP, 2 },
-        { UI_METRIC_LIST_SELECTION_WIDTH, 0 },
-        { UI_METRIC_STATUS_HEIGHT, 20 }, { UI_METRIC_STATUS_PAD_LEFT, 6 },
-        { UI_METRIC_STATUS_PAD_RIGHT, 7 }, { UI_METRIC_STATUS_TEXT_Y, 3 },
-        { UI_METRIC_STATUS_TITLE_HEIGHT, 18 }, { UI_METRIC_STATUS_ICON_Y, 0 },
-        { UI_METRIC_STATUS_ICON_SIZE, 20 },
-        { UI_METRIC_MODAL_BORDER_WIDTH, 1 },
-        { UI_METRIC_LIST_ART_SIZE, 55 }, { UI_METRIC_LIST_ART_ROW_HEIGHT, 55 },
-        { UI_METRIC_LIST_ART_TOP_GAP, 0 }, { UI_METRIC_LIST_ART_BOTTOM_GAP, 0 },
-        { UI_METRIC_LIST_HEADER_BOTTOM_GAP, 4 },
-    };
-    for (size_t i = 0; i < ARRAY_COUNT(color_set); i++)
-        theme->color[color_set[i].role] = color_set[i].rgb;
-    for (size_t i = 0; i < ARRAY_COUNT(metric_set); i++)
-        theme->metric[metric_set[i].role] = metric_set[i].value;
-    strcpy(theme->font[UI_FONT_LIST], "16-helvetica-bold");
-    strcpy(theme->font[UI_FONT_TITLE], "17-helvetica-bold");
-    strcpy(theme->font[UI_FONT_BODY], "13-helvetica");
-    strcpy(theme->font[UI_FONT_STATUS], "13-helvetica-bold");
-    strcpy(theme->font[UI_FONT_STATUS_TITLE], "13-helvetica-bold");
-    theme->gradient[UI_GRADIENT_SELECTION] = (struct ui_theme_gradient){
-        .color = { 0x96c5da, 0x09a4e1, 0x0065d3, 0x004386 }, .stops = 4 };
-    theme->gradient[UI_GRADIENT_STATUS] = (struct ui_theme_gradient){
-        .color = { 0xfcfcfc, 0xf8f8f8, 0x9f9e9e, 0x5b5b5b }, .stops = 4 };
-    strcpy(theme->font[UI_FONT_WPS_TITLE], "17-helvetica-bold");
-    strcpy(theme->font[UI_FONT_WPS_META], "13-helvetica-bold");
-    strcpy(theme->font[UI_FONT_PANE_TITLE], "17-helvetica-bold-pane");
-    strcpy(theme->font[UI_FONT_PANE_TEXT], "13-helvetica-bold");
-    strcpy(theme->font[UI_FONT_LIST_VALUE], "13-helvetica-bold");
-    strcpy(theme->font[UI_FONT_WPS_TIME], "14-helvetica-bold");
-    theme->gradient[UI_GRADIENT_PROGRESS] = (struct ui_theme_gradient){
-        .color = { 0x6483f0, 0x6789f2, 0x56aeff, 0x4e8fce }, .stops = 4 };
-    theme->gradient[UI_GRADIENT_PROGRESS_TRACK] = (struct ui_theme_gradient){
-        .color = { 0xdbdbdb, 0xfdfdfd, 0xe2e2e2, 0xbababa }, .stops = 4 };
-    theme->background[UI_BG_STATUS] = UI_BG_SOLID;
-    theme->style[UI_STYLE_SELECTION] = UI_SELECTION_BAR;
-    theme->style[UI_STYLE_LIST_ICONS] = UI_LIST_ICONS_OFF;
-    theme->style[UI_STYLE_ACCESSORY] = UI_ACCESSORY_SELECTED;
-    theme->style[UI_STYLE_STATUS_CLOCK] = UI_STATUS_CLOCK_OFF;
-    theme->style[UI_STYLE_PAGE_MOTION] = UI_PAGE_MOTION_SLIDE;
-    /* The stock slides last 270 ms, 18 refreshes of the 67 Hz panel, with
-     * quadratic ease-out; its list bar and rows move a whole row at once. */
-    theme->motion[UI_MOTION_PUSH] = 18;
-    theme->motion[UI_MOTION_POP] = 18;
-    theme->motion[UI_MOTION_LIST] = 0;
-    theme->easing = UI_EASE_QUAD;
-    theme->style[UI_STYLE_WPS_LAYOUT] = UI_WPS_LAYOUT_CLASSIC;
-    theme->style[UI_STYLE_SCROLLBAR] = UI_SCROLLBAR_CLASSIC;
-    theme->style[UI_STYLE_MENU_PANE] = UI_MENU_PANE_SPLIT;
-    theme->style[UI_STYLE_LIST_ROWS] = UI_LIST_ROWS_FILL;
-}
-
-/* Stock's selection bar is a colour gradient, not a bitmap: its rows take
- * over the gradient the theme sets. Its other bars are bitmaps
- * (theme_art.h). */
-static void plastic_columns(struct ui_theme *theme)
-{
-    const int last = ARRAY_COUNT(plastic_selection) - 1;
-    theme->gradient[UI_GRADIENT_SELECTION] = (struct ui_theme_gradient){
-        .color = { plastic_selection[0], plastic_selection[1],
-                   plastic_selection[last - 1], plastic_selection[last] },
-        .stops = 4, .nrows = last + 1, .rows = plastic_selection };
-}
-
-/* The stock firmware's own bitmaps, which Classic draws with. */
-static void plastic(struct ui_theme *theme)
-{
-    theme->style[UI_STYLE_ART] = UI_ART_PLASTIC;
-    theme->metric[UI_METRIC_STATUS_PAD_RIGHT] = 5;
-    theme->metric[UI_METRIC_STATUS_ICON_GAP] = 5;
-    plastic_columns(theme);
-}
-
 void ui_theme_builtin(struct ui_theme *theme, enum ui_theme_builtin_id id)
 {
     bool light = id != UI_THEME_SCRIM;
@@ -338,19 +241,6 @@ void ui_theme_builtin(struct ui_theme *theme, enum ui_theme_builtin_id id)
     for (size_t i = 0; i < UI_MOTION_COUNT; i++)
         theme->motion[i] = UI_MOTION_DEFAULT;
     theme->style[UI_STYLE_LIST_ICONS] = UI_LIST_ICONS_OFF;
-    bool fruit = id == UI_THEME_FRUIT_COMPANY ||
-                 id == UI_THEME_FRUIT_COMPANY_ULTRA;
-    if (id == UI_THEME_CLASSIC || fruit)
-    {
-        classic(theme);
-        plastic(theme);
-    }
-    /* Classic's look, with the stock firmware's menus */
-    if (fruit)
-        theme->style[UI_STYLE_MENU_TREE] = UI_MENU_TREE_STOCK;
-    /* Fruit Company's still frames, with richer motion between them */
-    if (id == UI_THEME_FRUIT_COMPANY_ULTRA)
-        theme->style[UI_STYLE_MOTION] = UI_MOTION_ULTRA;
 }
 
 const char *ui_theme_builtin_name(enum ui_theme_builtin_id id)
@@ -792,8 +682,6 @@ bool ui_theme_parse(struct ui_theme *theme, const char *data, size_t size)
 
     if (!version || !layout_fits(parsed.metric))
         return false;
-    if (parsed.style[UI_STYLE_ART] == UI_ART_PLASTIC)
-        plastic_columns(&parsed);
 
     *theme = parsed;
     return true;

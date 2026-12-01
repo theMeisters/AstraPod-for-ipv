@@ -39,10 +39,13 @@ struct stock_flow {
 
 /* A multiple of 32, as stock_progress() needs. */
 #define STOCK_ULTRA_SCROLL_US 704000u
-struct stock_pose ultra_flow_pose(bool leave, int rel, struct stock_pose rest,
-                                  uint32_t elapsed);
-uint32_t ultra_flow_length(bool leave);
-int ultra_flow_scroll(uint32_t elapsed);
+static inline struct stock_pose ultra_flow_pose(bool leave, int rel,
+                                                struct stock_pose rest,
+                                                uint32_t elapsed)
+{ (void)leave; (void)rel; (void)elapsed; return rest; }
+static inline uint32_t ultra_flow_length(bool leave) { (void)leave; return 0; }
+static inline int ultra_flow_scroll(uint32_t elapsed)
+{ (void)elapsed; return STOCK_ONE; }
 
 static inline int stock_abs(int n)
 {

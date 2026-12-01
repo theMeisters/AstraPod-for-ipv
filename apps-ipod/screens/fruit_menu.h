@@ -11,29 +11,23 @@
 #include "widgets/menu.h"
 #include "widgets/list.h"
 
-/* Whether the current theme asks for the stock tree. */
-bool fruit_menu_active(void);
-/* The stock main menu. */
-const struct menu_item_ex *fruit_menu_root(void);
-/* Whether `menu` is one of the stock tree's menus with a pane of its own,
- * and what that pane shows beside its row `item` there. */
-bool fruit_menu_owns(const struct menu_item_ex *menu);
-/* Whether `menu` is any menu of the stock tree, which shows every row
- * whatever Settings Mode is. */
-bool fruit_menu_is_stock(const struct menu_item_ex *menu);
-enum list_pane_kind fruit_menu_item_pane(const struct menu_item_ex *menu,
-                                         const struct menu_item_ex *item,
-                                         int *art);
-/* For a Settings row stock changes in place: the row's kind and the value
- * it shows, and, on Select, stepping it to its next value. False for any
- * other row. */
-bool fruit_menu_describe(const struct menu_item_ex *item,
-                         enum list_row_kind *kind, const char **value);
-bool fruit_menu_step(const struct menu_item_ex *item);
-/* Theme-aware horizontal Brightness and Volume sliders. */
-int fruit_brightness_screen(void);
-int fruit_volume_screen(void);
-/* Immediate stock-iPod-style Sleep (no sub-menu). */
-int fruit_sleep_now(void);
+static inline bool fruit_menu_active(void) { return false; }
+static inline const struct menu_item_ex *fruit_menu_root(void) { return NULL; }
+static inline bool fruit_menu_owns(const struct menu_item_ex *menu)
+{ (void)menu; return false; }
+static inline bool fruit_menu_is_stock(const struct menu_item_ex *menu)
+{ (void)menu; return false; }
+static inline enum list_pane_kind fruit_menu_item_pane(
+    const struct menu_item_ex *menu, const struct menu_item_ex *item, int *art)
+{ (void)menu; (void)item; (void)art; return (enum list_pane_kind)0; }
+static inline bool fruit_menu_describe(const struct menu_item_ex *item,
+                                       enum list_row_kind *kind,
+                                       const char **value)
+{ (void)item; (void)kind; (void)value; return false; }
+static inline bool fruit_menu_step(const struct menu_item_ex *item)
+{ (void)item; return false; }
+static inline int fruit_brightness_screen(void) { return 0; }
+static inline int fruit_volume_screen(void) { return 0; }
+static inline int fruit_sleep_now(void) { return 0; }
 
 #endif

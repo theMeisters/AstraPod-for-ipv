@@ -62,20 +62,19 @@ fb_data ultra_dim32(fb_data c, unsigned weight)
     return v | (v >> 16);
 }
 
-/* A page slide's duration under Ultra, from the base theme's. */
-unsigned ultra_scene_frames(unsigned frames);
-/* The slide's offset at `frame`, before it is made even. */
-int ultra_scene_sample(const struct ui_tween *tween, unsigned frame);
-/* Compose one frame of a page slide: the page on the right lies over the
- * one on the left, which recedes and darkens under its shadow. `chrome` is
- * the page the status bar shows at rest. */
-void ultra_scene_compose(const struct ui_scene *scene, fb_data *out,
-                         const fb_data *back, const fb_data *front,
-                         const fb_data *chrome, int offset);
-/* The shutdown fade's duration under Ultra, from the base theme's. */
-unsigned ultra_scene_fade_frames(unsigned frames);
-/* The shutdown fade: `source` shrinks and darkens into `out`, `level` of
- * UI_FULL_OPACITY still lit. */
-void ultra_scene_fade(fb_data *out, const fb_data *source, int level);
+static inline unsigned ultra_scene_frames(unsigned frames) { return frames; }
+static inline int ultra_scene_sample(const struct ui_tween *tween,
+                                     unsigned frame)
+{ (void)tween; (void)frame; return 0; }
+static inline void ultra_scene_compose(const struct ui_scene *scene,
+                                       fb_data *out, const fb_data *back,
+                                       const fb_data *front,
+                                       const fb_data *chrome, int offset)
+{ (void)scene; (void)out; (void)back; (void)front; (void)chrome; (void)offset; }
+static inline unsigned ultra_scene_fade_frames(unsigned frames)
+{ return frames; }
+static inline void ultra_scene_fade(fb_data *out, const fb_data *source,
+                                    int level)
+{ (void)out; (void)source; (void)level; }
 
 #endif

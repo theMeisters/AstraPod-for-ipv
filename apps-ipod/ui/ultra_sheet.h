@@ -5,12 +5,19 @@
 #include <stdbool.h>
 #include "sheet.h"
 
-void ultra_sheet_begin(struct ui_sheet *sheet, bool open, const char *route);
-/* Frame `frame` of the sheet's motion, or false to leave it to the stock
- * compositor. */
-bool ultra_sheet_paint(struct ui_sheet *sheet, const fb_data *backdrop,
-                       const fb_data *body, struct ui_rect bounds,
-                       bool changed, fb_data *output, int width, int height,
-                       void (*present)(void), unsigned frame);
+static inline void ultra_sheet_begin(struct ui_sheet *sheet, bool open,
+                                     const char *route)
+{ (void)sheet; (void)open; (void)route; }
+static inline bool ultra_sheet_paint(struct ui_sheet *sheet,
+                                     const fb_data *backdrop,
+                                     const fb_data *body,
+                                     struct ui_rect bounds, bool changed,
+                                     fb_data *output, int width, int height,
+                                     void (*present)(void), unsigned frame)
+{
+    (void)sheet; (void)backdrop; (void)body; (void)bounds; (void)changed;
+    (void)output; (void)width; (void)height; (void)present; (void)frame;
+    return false;
+}
 
 #endif

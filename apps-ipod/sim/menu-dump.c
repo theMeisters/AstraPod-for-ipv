@@ -21,7 +21,6 @@ extern const struct menu_item_ex main_menu_, info_menu, album_covers_menu,
     lib_menu, moods_menu, journeys_menu, spike_menu, viewer_settings_menu,
     text_viewer_menu, playlist_options, tagcache_menu, file_menu,
     music_menu;
-const struct menu_item_ex *fruit_menu_root(void);
 
 static int label_id(const struct menu_item_ex *item)
 {
@@ -112,8 +111,6 @@ __attribute__((constructor)) static void menu_dump(void)
         path[0] = '\0';
         walk(out, roots[i].name, roots[i].menu, path, 0);
     }
-    path[0] = '\0';
-    walk(out, "stock", fruit_menu_root(), path, 0);
     fclose(out);
     exit(0);
 }

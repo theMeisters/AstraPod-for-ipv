@@ -4,15 +4,9 @@
 
 #include <stdbool.h>
 
-/* Load the screen's fonts while the player still owns its storage. Nothing
- * outside the stock look (style.art). */
-void usb_stock_open(void);
-/* Draw the screen and send it to the LCD, or return false and draw nothing
- * when the theme is not the stock look or its art is missing. */
-bool usb_stock_draw(void);
-/* Fruit Company Ultra's entry, once the host is answered. */
-void usb_stock_enter(void);
-/* Unload what usb_stock_open() loaded. */
-void usb_stock_close(void);
+static inline void usb_stock_open(void) {}
+static inline bool usb_stock_draw(void) { return false; }
+static inline void usb_stock_enter(void) {}
+static inline void usb_stock_close(void) {}
 
 #endif

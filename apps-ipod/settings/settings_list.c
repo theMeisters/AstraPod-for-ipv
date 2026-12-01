@@ -1860,7 +1860,7 @@ const struct settings_list settings[] = {
     INT_SETTING(0, text_viewer_line_spacing, LANG_TEXT_VIEWER_LINE_SPACING, 0,
                 "text viewer line spacing", UNIT_INT, 0, 8, 1,
                 NULL, NULL, NULL),
-    TEXT_SETTING(0, text_viewer_font_file, "text viewer font", "22-noto-serif",
+    TEXT_SETTING(0, text_viewer_font_file, "text viewer font", "18-noto-sans",
                  FONT_DIR "/", ".pbf"),
     CHOICE_SETTING(0, text_viewer_footer, LANG_TEXT_VIEWER_FOOTER, 0,
                    "text viewer footer", "off,page,chapter,book", NULL, 4,

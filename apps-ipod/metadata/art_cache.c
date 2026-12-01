@@ -3692,6 +3692,9 @@ const struct bitmap *artist_tile_request(const struct artist_tile_source *source
             artist_same(&job->source, source))
             goto done;
     }
+    if (!paint && !source->remote[0] && !storage_get_ssd_mode() &&
+        !storage_disk_is_active())
+        goto done;
     if (artist_pending_count < ARTIST_TILE_PENDING)
     {
         artist_pending[artist_pending_count++] =

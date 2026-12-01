@@ -5,21 +5,15 @@
 #include <stdbool.h>
 #include "retained.h"
 
-/* Keep the pane on screen in `pane` to dissolve from, before a new row's
- * pane is painted over it. False without the memory, and the new pane then
- * replaces the old at once. */
-bool ultra_pane_hold(struct ui_rect pane);
-/* The new pane is painted: show the held one again and start dissolving to
- * the new. Returns the rectangle drawn. */
-struct ui_rect ultra_pane_begin(void);
-bool ultra_pane_active(void);
-/* Advance the dissolve, and return the rectangle drawn. */
-struct ui_rect ultra_pane_step(void);
-/* Mix again what a repaint of `clip` replaced with the new pane. */
-void ultra_pane_repaint(struct ui_rect clip);
-/* Kernel ticks until the dissolve next draws. */
-int ultra_pane_deadline(void);
-/* Drop the dissolve where it stands; the pane's own painter takes over. */
-void ultra_pane_cancel(void);
+static inline bool ultra_pane_hold(struct ui_rect pane)
+{ (void)pane; return false; }
+static inline struct ui_rect ultra_pane_begin(void)
+{ return (struct ui_rect){ 0, 0, 0, 0 }; }
+static inline bool ultra_pane_active(void) { return false; }
+static inline struct ui_rect ultra_pane_step(void)
+{ return (struct ui_rect){ 0, 0, 0, 0 }; }
+static inline void ultra_pane_repaint(struct ui_rect clip) { (void)clip; }
+static inline int ultra_pane_deadline(void) { return 0; }
+static inline void ultra_pane_cancel(void) {}
 
 #endif

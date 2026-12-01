@@ -193,12 +193,6 @@ unsigned ui_theme_style(enum ui_style_role role)
     return style;
 }
 
-bool ui_theme_ultra(void)
-{
-    return ui_theme_style(UI_STYLE_MOTION) == UI_MOTION_ULTRA &&
-           ui_theme_duration(UI_THEME_MOTION_ONE) > 0;
-}
-
 unsigned ui_theme_easing(void)
 {
     unsigned easing = UI_EASE_CUBIC;
