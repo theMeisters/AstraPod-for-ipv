@@ -3594,11 +3594,7 @@ static enum bg_result aa_task_run(void)
 enum {
     ARTIST_TILE_EDGE = 56,
     ARTIST_CACHE_DIM = 44,
-#if MEMORYSIZE >= 64
     ARTIST_TILE_SLOTS = 128,
-#else
-    ARTIST_TILE_SLOTS = 48,
-#endif
     ARTIST_TILE_PENDING = 24
 };
 struct artist_tile
@@ -3941,7 +3937,7 @@ static bool artist_build_tile(const struct artist_tile_job *job)
 static void artist_tile_event(void)
 {
     int built = 0;
-    for (int batch = 0; batch < 6; ++batch)
+    for (int batch = 0; batch < 12; ++batch)
     {
         mutex_lock(&artist_mutex);
         if (!artist_pending_count)

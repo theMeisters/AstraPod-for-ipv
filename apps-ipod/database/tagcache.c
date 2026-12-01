@@ -850,7 +850,7 @@ static void allocate_tempbuf(void)
     {
         /* Audio buffer already holds the pool while idle; shrink it for the
          * commit buffer rather than stranding the database in commit_delayed. */
-        size = MIN(audio_buffer_size() / 2, (size_t)(4 * 1024 * 1024));
+        size = MIN(audio_buffer_size() / 2, (size_t)(12 * 1024 * 1024));
         tempbuf_handle = core_alloc_ex(size, &buflib_ops_locked);
         if (tempbuf_handle > 0)
         {

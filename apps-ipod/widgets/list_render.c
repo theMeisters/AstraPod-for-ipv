@@ -3048,8 +3048,10 @@ static void prefetch_list_page(struct native_list *render,
     int dim = MIN(render->theme.metric[UI_METRIC_LIST_ART_SIZE], g->pitch);
     if (!list->require_row_glyphs)
     {
-        prefetch_list_rows(render, start,
-                           MIN(list->nb_items, start + 2 * (rows + 1)), 1, dim);
+        int vis_end = MIN(list->nb_items, start + rows + (render->row_shift != 0));
+        prefetch_list_rows(render, start, vis_end, 1, dim);
+        prefetch_list_rows(render, vis_end,
+                           MIN(list->nb_items, vis_end + rows + 1), 1, dim);
         return;
     }
 

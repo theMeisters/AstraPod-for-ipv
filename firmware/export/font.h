@@ -82,7 +82,7 @@ enum {
 
 #if defined(HAVE_LCD_COLOR) && !defined(BOOTLOADER) && !defined(__PCTOOL__)
 #define HAVE_PODBOX_FONT
-#define PBF_CACHE_SETS 16
+#define PBF_CACHE_SETS 64
 #define PBF_CACHE_WAYS 4
 struct font_pbf {
     uint32_t index_offset, bitmap_offset, file_size;

@@ -36,11 +36,7 @@
 
 #define BLUR_DIR ROCKBOX_DIR "/podbox/cache/blur"
 #define BLUR_MAGIC 0x344c4250u
-#if defined(IPOD_VIDEO) && MEMORYSIZE < 64
-#define BLUR_SLOTS 2
-#else
 #define BLUR_SLOTS 8
-#endif
 #define BLUR_EDGE 240
 #define BLUR_W ((LCD_WIDTH + 3) / 4)
 #define BLUR_H ((LCD_HEIGHT + 3) / 4)
@@ -69,6 +65,7 @@ static struct {
     unsigned hash, recent, users, art_generation;
     long built;
     bool ready;
+    bool panel_ready;
     uint8_t wps_lum;
     uint8_t tint_rows;
     unsigned tint;
@@ -222,11 +219,12 @@ static bool in_window(int slot)
 }
 
 static int reserve_slot(const struct album_blur_source *source, unsigned hash,
-                        unsigned wps_lum, bool *hit)
+                        unsigned wps_lum, bool need_panel, bool *hit)
 {
     mutex_lock(&cache_lock);
     int slot = find_slot(source);
-    *hit = slot >= 0 && slots[slot].hash == hash && slots[slot].wps_lum == wps_lum;
+    *hit = slot >= 0 && slots[slot].hash == hash && slots[slot].wps_lum == wps_lum &&
+           (!need_panel || slots[slot].panel_ready);
     if (*hit)
     {
         slots[slot].recent = ++use_clock;
@@ -482,7 +480,7 @@ static unsigned held(const struct album_blur_source *source, unsigned wps_lum,
     unsigned hash = 0;
     mutex_lock(&cache_lock);
     int slot = source->local ? find_slot(source) : -1;
-    if (slot >= 0 && slots[slot].wps_lum == wps_lum &&
+    if (slot >= 0 && slots[slot].panel_ready && slots[slot].wps_lum == wps_lum &&
         slots[slot].art_generation == art_generation)
     {
         slots[slot].recent = ++use_clock;
@@ -504,7 +502,8 @@ static bool disk_asleep(void)
 }
 
 static unsigned prepare(const struct album_blur_source *source, int art,
-                        unsigned wps_lum, unsigned revision, bool *missing)
+                        unsigned wps_lum, unsigned revision, bool need_panel,
+                        bool *missing)
 {
     if (usb_host_wants_storage())
         return 0;
@@ -557,6 +556,7 @@ static unsigned prepare(const struct album_blur_source *source, int art,
         if (stale >= 0 && !source->remote[0])
         {
             slots[stale].ready = false;
+            slots[stale].panel_ready = false;
             ++cache_generation;
         }
         mutex_unlock(&cache_lock);
@@ -568,7 +568,7 @@ static unsigned prepare(const struct album_blur_source *source, int art,
     if (!hash)
         hash = 1;
     bool hit;
-    int slot = reserve_slot(source, hash, wps_lum, &hit);
+    int slot = reserve_slot(source, hash, wps_lum, need_panel, &hit);
     if (hit)
         DEBUGF("FU112_BLUR ram %08x %lu\n", hash, (unsigned long)(USEC_TIMER-start));
     if (slot < 0 || hit)
@@ -596,6 +596,7 @@ static unsigned prepare(const struct album_blur_source *source, int art,
     bool disk = ssd && read_record(path, &entry->cached, hash);
     if (!disk)
     {
+        cpu_boost(true);
         int crop_w = width, crop_h = height;
         if (width * LCD_HEIGHT > height * LCD_WIDTH)
             crop_w = MAX(1, height * LCD_WIDTH / LCD_HEIGHT);
@@ -608,24 +609,32 @@ static unsigned prepare(const struct album_blur_source *source, int art,
                                 LCD_WIDTH, LCD_HEIGHT,
                                 scratch + (height - crop_h) / 2 * width + (width - crop_w) / 2,
                                 crop_w, crop_h, width, &filter);
+        if (!need_panel)
+            entry->cached.wps_lum = wps_lum;
     }
-    img_filter_render_prepared(scratch, LCD_WIDTH, LCD_HEIGHT, entry->cached.plane, &filter);
-    crop_panel(entry->panel, scratch);
-    if (!disk || entry->cached.wps_lum != wps_lum)
+    unsigned scrim = 0;
+    if (need_panel)
     {
-        img_filter_compile("blur12+scrim+dither", IMG_CLASSES_ALL, &filter);
-        img_filter_adapt(&filter, &entry->cached.levels, wps_lum);
-        entry->cached.panel_alpha = panel_scrim(entry->panel, &filter);
-        entry->cached.wps_lum = wps_lum;
-        if (ssd && !usb_host_wants_storage())
-            write_record(path, &entry->cached);
+        img_filter_render_prepared(scratch, LCD_WIDTH, LCD_HEIGHT, entry->cached.plane, &filter);
+        crop_panel(entry->panel, scratch);
+        if (!disk || entry->cached.wps_lum != wps_lum)
+        {
+            img_filter_compile("blur12+scrim+dither", IMG_CLASSES_ALL, &filter);
+            img_filter_adapt(&filter, &entry->cached.levels, wps_lum);
+            entry->cached.panel_alpha = panel_scrim(entry->panel, &filter);
+            entry->cached.wps_lum = wps_lum;
+            if (ssd && !usb_host_wants_storage())
+                write_record(path, &entry->cached);
+        }
+        scrim = entry->cached.panel_alpha;
+        if (scrim)
+            for (unsigned i = 0; i < ARRAYLEN(entry->panel); i++)
+                entry->panel[i] = color_blend(entry->panel[i], LCD_BLACK, scrim);
+        for (unsigned i = 0; i < ALBUM_BLUR_DIVIDER * ALBUM_BLUR_PANEL_W; i++)
+            entry->panel[i] = color_blend(entry->panel[i], LCD_BLACK, PANEL_BAND_ALPHA);
     }
-    unsigned scrim = entry->cached.panel_alpha;
-    if (scrim)
-        for (unsigned i = 0; i < ARRAYLEN(entry->panel); i++)
-            entry->panel[i] = color_blend(entry->panel[i], LCD_BLACK, scrim);
-    for (unsigned i = 0; i < ALBUM_BLUR_DIVIDER * ALBUM_BLUR_PANEL_W; i++)
-        entry->panel[i] = color_blend(entry->panel[i], LCD_BLACK, PANEL_BAND_ALPHA);
+    if (!disk)
+        cpu_boost(false);
     DEBUGF("FU112_BLUR %s %08x %lu %u\n", disk ? "disk" : "cold", hash,
            (unsigned long)(USEC_TIMER-start), scrim);
     panel_perf_record(PP_BLUR, USEC_TIMER - start, disk, hash);
@@ -639,6 +648,7 @@ static unsigned prepare(const struct album_blur_source *source, int art,
     slots[slot].recent = ++use_clock;
     slots[slot].tint_rows = 0;
     slots[slot].ready = true;
+    slots[slot].panel_ready = need_panel;
     ++cache_generation;
     mutex_unlock(&cache_lock);
     note(disk ? NOTE_DISK : NOTE_COLD, source, slot,
@@ -720,7 +730,7 @@ static void blur_work(const struct queue_event *ev)
         mutex_unlock(&cache_lock);
         note(NOTE_START, &source, -1, index);
         bool missing = false;
-        prepare(&source, -1, wps_lum, revision, &missing);
+        prepare(&source, -1, wps_lum, revision, true, &missing);
         mutex_lock(&cache_lock);
         bool more = revision == window.revision;
         if (more)
@@ -812,7 +822,7 @@ static void blur_work(const struct queue_event *ev)
         source_art = -1;
 #endif
     bool missing = false;
-    unsigned hash = prepare(&source, source_art, wps_lum, 0, &missing);
+    unsigned hash = prepare(&source, source_art, wps_lum, 0, false, &missing);
     if (generation != album_art_generation() || art != album_art_current() ||
         revision != playing_revision || remote != cider_active() ||
         (track_slot >= 0 && source_art != playback_track_aa_hid(track_slot)))
@@ -1042,6 +1052,11 @@ bool album_blur_draw_panel(const struct album_blur_source *source, int top, int 
     }
     mutex_lock(&cache_lock);
     int slot = acquire_slot(source);
+    if (slot >= 0 && !slots[slot].panel_ready)
+    {
+        slots[slot].users--;
+        slot = -1;
+    }
     bool post = false;
     int reason = slot >= 0 ? -1 :
                  !source->local && !source->remote[0] ? MISS_NO_KEY :

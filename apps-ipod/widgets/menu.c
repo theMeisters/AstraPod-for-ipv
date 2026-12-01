@@ -77,6 +77,7 @@
 
 /* gui api */
 #include "list.h"
+#include "list_render.h"
 #include "row_glyphs.h"
 #include "ui/scene.h"
 #include "ui/stock_art_ids.h"
@@ -1224,30 +1225,47 @@ int do_menu(const struct menu_item_ex *start_menu, int *start_selected,
                 {
                     if (wheel_touch_generation() != scrim_bottom_gen)
                     {
+                        int old_sel = lists.selected_item;
+                        int old_top = lists.start_item[SCREEN_MAIN];
                         root_menu_set_scrim_settings_revealed(true);
                         init_menu_lists(menu, &lists, 0, false, vps,
                                         buf, sizeof buf);
                         if (lists.nb_items > 0)
                             gui_synclist_select_item(&lists, lists.nb_items - 1);
-                        redraw_lists = true;
+                        list_render_retarget(&lists, old_sel, old_top, 1, true);
+                        list_render_draw_moved(&lists);
+                    }
+                    else
+                    {
+                        list_render_retarget(&lists, lists.selected_item,
+                                             lists.start_item[SCREEN_MAIN],
+                                             1, true);
+                        list_render_draw_moved(&lists);
                     }
                     action = ACTION_NONE;
                 }
                 else if (at_last && revealed)
                 {
+                    list_render_retarget(&lists, lists.selected_item,
+                                         lists.start_item[SCREEN_MAIN],
+                                         1, true);
+                    list_render_draw_moved(&lists);
                     action = ACTION_NONE;
                 }
             }
             else if ((action == ACTION_STD_PREV || action == ACTION_STD_PREVREPEAT) &&
                      revealed && at_last)
             {
+                int old_sel = lists.selected_item;
+                int old_top = lists.start_item[SCREEN_MAIN];
                 root_menu_set_scrim_settings_revealed(false);
                 init_menu_lists(menu, &lists, 0, false, vps, buf, sizeof buf);
                 if (lists.nb_items > 0)
                     gui_synclist_select_item(&lists, lists.nb_items - 1);
                 scrim_bottom_gen = wheel_touch_generation();
                 scrim_was_at_bottom = true;
-                redraw_lists = true;
+                list_render_retarget(&lists, old_sel, old_top, -1, true);
+                list_render_draw_moved(&lists);
                 action = ACTION_NONE;
             }
         }

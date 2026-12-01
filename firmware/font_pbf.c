@@ -14,7 +14,7 @@ enum {
     HEADER_BYTES = 36,
     PAGE_ENTRIES = 64,
     INDEX_BYTES = 14,
-    CACHE_BUDGET = 448 * 1024,
+    CACHE_BUDGET = 1024 * 1024,
     PREFETCH_GLYPHS = 384,
     MAX_RECORD = 16384,
     RECORD_RGB = 0x80,
@@ -142,7 +142,7 @@ size_t font_pbf_buffer_size(const struct font *font, size_t limit, int glyphs)
 {
     size_t entry = cache_entry_size(font);
     bool page_font = font->height <= 31;
-    size_t cap = (page_font ? CACHE_BUDGET : 128 * 1024) / entry;
+    size_t cap = (page_font ? CACHE_BUDGET : 256 * 1024) / entry;
     if (limit)
         cap = MIN(cap, limit > cache_offset(font) ?
                          (limit - cache_offset(font)) / entry : 0);
@@ -648,6 +648,13 @@ static bool stream_at(int fd, uint32_t offset, unsigned char *out, size_t size, 
     {
         if (offset >= stream_start + stream_length)
         {
+            if (offset >= stream_cursor + 64 * 1024)
+            {
+                uint32_t aligned = offset & ~(BLOCK_BYTES - 1);
+                if (lseek(fd, aligned, SEEK_SET) != (off_t)aligned)
+                    return false;
+                stream_cursor = aligned;
+            }
             stream_start = stream_cursor;
             if (stream_cursor >= end)
                 return false;
