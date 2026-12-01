@@ -995,7 +995,7 @@ MAKE_MENU(music_menu, ID2P(LANG_MUSIC_BROWSER), 0, Icon_NOICON,
 /** The branches built here **/
 
 /* Reached from the root menu, and gathered into System below. */
-extern const struct menu_item_ex timedate_item, manage_settings;
+extern const struct menu_item_ex timedate_item;
 
 static struct browse_folder_info langs = { LANG_DIR, SHOW_LNG };
 
@@ -1028,7 +1028,4 @@ MAKE_MENU(system_menu, ID2P(LANG_SYSTEM),
             &timedate_item,
             &language_menu,
             &startup_shutdown_menu,
-            &manage_settings,
-            &debug_logs_menu,
-            &show_debug_menu,
          );
