@@ -1,6 +1,6 @@
-# AstraPod (iPod Video 5.5G Edition)
+# Brik (iPod Video 5.5G Edition)
 
-AstraPod is a Rockbox-based custom firmware for the **iPod Video 5G / 5.5G (`ipodvideo`)**, specifically tuned and streamlined for the **Late-2006 iPod Video 80 GB (64 MB RAM, PP5022 80 MHz, 320×240 LCD, Toshiba HDD, Wolfson WM8758 DAC)**.
+Brik is a Rockbox-based custom firmware for the **iPod Video 5G / 5.5G (`ipodvideo`)**, specifically tuned and streamlined for the **Late-2006 iPod Video 80 GB (64 MB RAM, PP5022 80 MHz, 320×240 LCD, Toshiba HDD, Wolfson WM8758 DAC)**.
 
 It replaces Rockbox's legacy skin engine with a single, native dark interface (**Scrim**), pairs it with pixel-native **Noto Sans / HarmonyOS Sans** typography (full CJK, Latin, Cyrillic, Arabic, and symbol coverage), upgrades the WM8758 audio pipeline, and trims unused legacy themes, games, and plugins to maximize free RAM, battery life, and HDD longevity.
 
