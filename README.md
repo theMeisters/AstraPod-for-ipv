@@ -22,7 +22,7 @@ It replaces Rockbox's legacy skin engine with a single dark UI (**Scrim**), pixe
 
 ## Native themes
 
-- **Theme**: Locked to **Scrim** (legacy themes and bitmap packs removed to save RAM and disk space).
+- **Theme**: Locked to **Scrim** .
 - **Animations** (`Settings → Theme → Animations`): **On** *(default)*, **Cover Flow** *(3D Cover Flow only)*, or **Off** *(instant transitions, lowest power)*.
 - **Fonts**: Pixel-native **Noto Sans / HarmonyOS Sans** (`12`–`26 px` + `56 px` Index Mode + `24x24-icons.fnt`). No setup required.
 
