@@ -1264,6 +1264,12 @@ static void audio_reset_buffer(void)
 #endif
         /* The menu releases its snapshots before a handoff takes the display. */
         reserve += display_reserve;
+#if MEMORYSIZE >= 64
+        /* Keep generous headroom for Cover Flow, database sorting, art_cache,
+         * and font pages so browsing never triggers shrink_callback() to stop
+         * and rebuffer active playback. Still leaves ~42+ MB for audio. */
+        reserve += 4 * 1024 * 1024;
+#endif
         extern void sm1_ahead_check_pool(size_t,size_t);
         sm1_ahead_check_pool(filebuflen,reserve+scratch_mem_size()+AUDIO_BUFFER_RESERVE);
         size_t layout = pcmbuf_size_reqd() + scratch_mem_size()

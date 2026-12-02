@@ -850,7 +850,7 @@ static bool carousel_save_resume(void)
 {
     carousel_forget_resume();
     if (thread_is_running || !owned_buffer || !owned_bytes) return false;
-    int handle = core_alloc(owned_bytes);
+    int handle = core_alloc_free_space(owned_bytes);
     if (handle <= 0) return false;
     memcpy(core_get_data(handle), owned_buffer, owned_bytes);
     resume_handle = handle;
@@ -1694,7 +1694,7 @@ static bool create_pf_thread(void)
                            sizeof(workspace->loader_stack),
                             0,
                            "Picture load thread"
-                               IF_PRIO(, PRIORITY_USER_INTERFACE)
+                               IF_PRIO(, PRIORITY_BACKGROUND)
                                IF_COP(, CPU)
                                       )
         ) == 0) {

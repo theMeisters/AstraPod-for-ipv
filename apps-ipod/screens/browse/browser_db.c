@@ -107,7 +107,7 @@
 #define TAGNAVI_DEFAULT_CONFIG  ROCKBOX_DIR "/tagnavi.config"
 #define TAGNAVI_USER_CONFIG     ROCKBOX_DIR "/tagnavi_user.config"
 
-static int browser_db_play_folder(struct browser_context* c);
+static int browser_db_play_folder(struct browser_context* c, bool force_shuffle);
 static int play_unplayed(struct browser_context *c);
 static int play_shuffled_albums(struct browser_context *c);
 static bool under_artist_level(struct browser_context* c);
@@ -5454,7 +5454,7 @@ int browser_db_enter(struct browser_context* c, bool is_visible)
          * with nothing left to resume plays from its start. */
         resume_armed = book_resume_row(c, c->currextra,
                                        csi->tagorder[c->currextra]);
-        if (browser_db_play_folder(c) < 0)
+        if (browser_db_play_folder(c, false) < 0)
         {
             resume_armed = false;
             return 0;
@@ -5766,7 +5766,7 @@ int browser_db_enter(struct browser_context* c, bool is_visible)
                     rc = 2;
                 if (answer != PL_ERASE_REPLACE)
                     break;
-                if (browser_db_play_folder(c) >= 0)
+                if (browser_db_play_folder(c, is_random_item) >= 0)
                     rc = 2;
                 break;
             }
@@ -6924,7 +6924,7 @@ int browser_db_play_shuffled_albums(void)
     return GO_TO_WPS;
 }
 
-static int browser_db_play_folder(struct browser_context* c)
+static int browser_db_play_folder(struct browser_context* c, bool force_shuffle)
 {
     logf( "%s", __func__);
 
@@ -6992,10 +6992,10 @@ static int browser_db_play_folder(struct browser_context* c)
         start_index = percentage_start_index * playlist_get_current()->amount / 100;
     }
 
-    if (global_settings.shuffle_mode && !book)
+    if ((global_settings.shuffle_mode || force_shuffle) && !book)
     {
         start_index = playlist_shuffle(current_tick, start_index);
-        if (!global_settings.play_selected)
+        if (!force_shuffle && !global_settings.play_selected)
             start_index = 0;
     }
 

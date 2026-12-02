@@ -34,6 +34,7 @@
 #include "database/sound_index.h"
 
 #define SOUND_FILE   LIB_SOUND_FILE
+static signed char sound_file_cached = -1;
 #define SOUND_PART   LIB_SOUND_PART
 
 /* Bump the version with the layout of struct sound_record or of the header.
@@ -748,6 +749,7 @@ int sound_index_finish(bool prune)
     if (rename(SOUND_FILE ".new", SOUND_FILE) < 0)
         return SOUND_ERR_IO;
 
+    sound_file_cached = 1;
     sound_index_close();
     remove(SOUND_PART);
 
@@ -807,7 +809,9 @@ void sound_index_discard_part(void)
 
 bool sound_index_exists(void)
 {
-    return file_exists(SOUND_FILE);
+    if (sound_file_cached < 0)
+        sound_file_cached = file_exists(SOUND_FILE) ? 1 : 0;
+    return sound_file_cached != 0;
 }
 
 
