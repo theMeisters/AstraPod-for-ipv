@@ -1,377 +1,176 @@
 # AstraPod (iPod Video 5.5G Edition)
 
-Rockbox optimized for the **64 MB iPod Video 5G/5.5G** (PP5022, build target `ipodvideo`, including late-2006 80 GB `MA450J` with an original spinning hard drive) as well as the sixth-generation iPod classic (S5L8702, build target `ipod6g`).
+AstraPod is a Rockbox-based custom firmware for the **iPod Video 5G / 5.5G (`ipodvideo`)**, specifically tuned and streamlined for the **Late-2006 iPod Video 80 GB (64 MB RAM, PP5022 80 MHz, 320×240 LCD, Toshiba HDD, Wolfson WM8758 DAC)**.
 
-Confirm your model and back up your music before installing. See [Installing on iPod Video 5.5G](#installing-on-ipod-video-55g-64-mb-original-hdd) for step-by-step setup, dual-booting, and full uninstall instructions.
+It replaces Rockbox's legacy skin engine with a single, native dark interface (**Scrim**), pairs it with pixel-native **Noto Sans / HarmonyOS Sans** typography (full CJK, Latin, Cyrillic, Arabic, and symbol coverage), upgrades the WM8758 audio pipeline, and trims unused legacy themes, games, and plugins to maximize free RAM, battery life, and HDD longevity.
+
+---
 
 ## Features
 
-| Feature | What you can do |
-| --- | --- |
-| Native interface | Choose from four [built-in native themes](#native-themes). Scrim fills the screen with Now Playing. Classic and the Fruit Company family use the original iPod playback layout with its status bar. |
-| Cover Flow | Browse albums in 3D or flat view. Flip an album to see its tracks. Cover Flow loads the highlighted album first and shares its blurred artwork with Now Playing. [Cover Flow navigation](docs/podbox/covers-navigation.md) |
-| Lyrics | Follow TTML or LRC lyrics with word-by-word timing, duets and backing vocals. Scroll through lyrics or seek to a line. Classic and the Fruit Company family highlight the current line in blue by default. [Lyrics guide](docs/podbox/lyrics.md) |
-| Fonts | Scrim uses HarmonyOS Sans with additional glyphs from Noto and other fonts. Classic and the Fruit Company family use the original Helvetica and CJK bitmap glyphs where available. |
-| Remote playback | Use HerdRemote to control Cider, browse its library and follow timed lyrics. You can also hand off playback. [Remote playback protocol](docs/podbox/cider-remote-protocol.md) |
-| Agents and Usage | Use the click wheel to browse herdr workspaces, agents and usage. Answer questions or use voice recording and keyboard controls when the host enables them. [HerdRemote](https://github.com/gfhdhytghd/AstraPod-Desktop/blob/master/herdremote/README.md) |
-| PodLink and reliability | PodLink connects over USB CDC serial. If an iAP accessory session fails to start, you can retry the connection. |
-| SM1 DSP | Hardware decoding supports some FLAC and ALAC files. |
+- **Native Scrim dark interface**: Full-screen album art Now Playing with frosted scrim overlay and spectrum visualizer, clean dark menus with smooth animated transitions, Cover Flow 3D album browser, and instant A–Z Index Mode.
+- **Classic-style horizontal sliders**: Dedicated Scrim-themed horizontal **Volume** (`Settings → Volume`) and **Brightness** (`Settings → Display → Brightness`) slider screens with speaker/sun icons and live wheel control.
+- **Synced & plain lyrics**: Reads embedded `SYLT` / `USLT` tags and sidecar `.lrc` files directly from Now Playing, with smooth auto-scrolling highlighted lines.
+- **WM8758 DAC audio quality upgrades**:
+  - **0 dB digital ceiling** (preventing inter-sample clipping and PGA distortion).
+  - **100 kΩ VMID reference** for lower quiescent noise floor and reduced power draw.
+  - **Native 44.1 / 48 kHz sample-rate switching (`Auto`)** — bit-exact playback without unnecessary resampling.
+  - **Auto noise-shaped TPDF dithering** and **128× DAC oversampling**.
+- **64 MB RAM & HDD power optimizations**:
+  - Freed ~3.9 MB of unused hot-font and Classic-only buffers, leaving generous headroom for the 64 MB audio buffer and cover art cache.
+  - 128 KB read-ahead file chunks (`BUFFERING_DEFAULT_FILECHUNK`) and HDD wake guards in the artwork cache so browsing and Cover Flow avoid unnecessary disk spin-ups.
+  - Dirty-region LCD updates (`ui_flush_dirty`) and slower idle/LCD-off polling (`HZ` / `HZ*2`) to keep CPU sleep high and extend battery life.
+  - Fast boot polling (`HZ/25`) and cached Scrim Now Playing fonts across screen transitions.
+- **Read-only iTunes synced playlists**: Browse playlists synced from iTunes/Finder alongside local `.m3u` / `.m3u8` playlists.
+- **Dock Line Out popup**: Automatically detects 30-pin dock audio accessories and prompts for fixed Line Out vs. variable Headphone output.
+- **Streamlined system & settings**:
+  - USB Mass Storage identifies cleanly as **`Brik`** (`Brik USB Device`).
+  - Trimmed `Settings → System` menu (removed unused `Manage Settings`, `Debug Logs`, `Show Debug Menu`) and `Language` menu (fixed Noto Sans typography, no broken font switcher).
+  - Four focused `Start Screen` choices (`Main Menu`, `Cover Flow`, `Music`, `Previous Screen`) and clean one-tap `Sleep` power-off from Home.
+  - Rewritten, up-to-date on-device **Explain** help (long-press `Select` on any setting).
+
+---
 
 ## Native themes
 
-- **Scrim (default)** uses AstraPod's menus and a full-screen Now Playing layout.
-- **Classic** keeps AstraPod's menus and uses the original iPod classic fonts, icons and playback layout. Split menus show options on the left and an image preview on the right.
-- **Fruit Company** pairs Classic's look with the original main menu layout. The default rows are Music, Videos, Photos, Podcasts, Extras, Settings and Shuffle Songs. Choose which rows appear in **Settings → Main Menu**.
-- **Fruit Company Ultra** shares Fruit Company's menus and split layout. The selection bar springs into place, overlapping pages cast shadows, and covers catch the light as they slide into Cover Flow. Turn off **Appearance → Animations** for the same motion as Fruit Company with animations off. Agents uses standard motion in either theme.
+This edition ships exclusively with the **Scrim** native theme (`Settings → Theme`):
 
-In the Fruit Company family, **Extras** includes Clocks, Calendars, Contacts, Alarms, Notes, Screen Lock and Stopwatch. It also gives you access to games, other apps, files and the System menu. Use **Photos** to browse synced albums and thumbnails or play a slideshow. Open **Videos → Movies** to find your films. For H.264 movies, Fruit Company uses the original-style playback overlay. Ultra uses AstraPod's overlay.
+- **Theme**: Locked to **Scrim** (dark high-contrast UI with frosted album art backdrops and 30-pin/click-wheel-first navigation). Legacy Fruit Company / Classic themes and unused bitmap packs have been removed to save RAM and disk space.
+- **Animations** (`Settings → Theme → Animations`):
+  - **On** *(default)* — Smooth list push/pop transitions, Now Playing handoff, and 3D Cover Flow animations.
+  - **Cover Flow** — Animated 3D Cover Flow only; instant list switches for maximum snappiness.
+  - **Off** — Instant transitions everywhere for lowest CPU/power usage.
+- **Typography**: Pixel-native **Noto Sans / HarmonyOS Sans** (`PBF1` compiled bitmap fonts, sizes 12–26 px plus 56 px Index Mode letters and `24x24-icons.fnt`). No manual font configuration is needed.
 
-In Fruit Company and Ultra menus and browsing lists, turn the wheel to highlight an item, press **Select** to open it and press **Menu** to go back. Tap **Previous** or **Next** to skip tracks, or hold either button to seek. Tap **Play/Pause** to toggle playback. In apps, the controls follow the current screen. For example, turn the wheel to move between pictures in the photo viewer.
-
-In Classic and the Fruit Company family, hold **Menu** to open the full-screen Control Centre. With the default controls, **Previous** changes Shuffle and **Next** changes Repeat. Press **Menu** to raise brightness and **Play/Pause** to lower it. Turn the wheel to adjust volume and press **Select** to close.
-
-Switch themes in **Settings → Theme Settings → Native theme**. In the Fruit Company family, use **Settings → Advanced Settings → Theme Settings → Native theme**. Extract the full release ZIP when updating to install the theme fonts and artwork.
+---
 
 ## Local audio sample rates
 
-The iPod classic's audio hardware limits local playback to **48 kHz**. If you try to play a track above 48 kHz, AstraPod prompts you to convert it to **48 kHz or 44.1 kHz FLAC** first.
+The iPod Video 5G / 5.5G uses the **Wolfson WM8758** audio codec. AstraPod configures the hardware audio path for clean, bit-transparent local playback:
 
-Open **Settings → Playback → Convert library to 48 kHz FLAC** to scan and convert your library in batches. The converter keeps your originals. After conversion, select a track as usual to play its converted copy automatically.
+| Setting | Default | Notes |
+| --- | --- | --- |
+| **Sample Rate** | **Auto** (44.1 / 48 kHz) | Switches the WM8758 PLL natively to match 44.1 kHz (CD/FLAC/ALAC/MP3/AAC) or 48 kHz tracks without software resampling. |
+| **DAC Oversampling** | **128×** | Higher oversampling rate on the WM8758 sigma-delta modulator for cleaner ultrasonic roll-off. |
+| **Dithering** | **Auto** (noise-shaped TPDF) | Applies noise-shaped TPDF dithering when attenuating or down-converting bit depth. |
+| **Volume Ceiling** | **0 dB** | Caps digital/analog gain at 0 dB to prevent clipping. |
+| **VMID Impedance** | **100 kΩ** | Lowers analog reference current and noise floor during headphone playback. |
+
+---
 
 ## Screenshots
 
-### Fruit Company and Fruit Company Ultra
+Captured directly from the 64 MB `ipodvideo` simulator running **v1.0.0** (Scrim theme with pixel-native Noto Sans fonts):
 
-![Fruit Company split main menu](docs/media/fruit-company-menu.png)\
-Fruit Company's split main menu shows the highlighted Music row beside an album cover preview.
+### Screens
 
-![Fruit Company Extras](docs/media/fruit-company-extras.png)\
-Fruit Company's Extras menu shows a calendar preview beside the Calendars row.
+| Home (`Brik`) | Album Tracklist | Now Playing |
+| :---: | :---: | :---: |
+| ![Scrim Home](docs/media/scrim-home.png) | ![Album Tracklist](docs/media/scrim-album-tracks.png) | ![Scrim Now Playing](docs/media/scrim-now-playing.png) |
 
-![Fruit Company Ultra Cover Flow](docs/media/fruit-company-ultra-cover-flow.gif)\
-In Fruit Company Ultra, covers slide into view and reflect below the carousel.
+| Settings | Volume Slider | System Menu |
+| :---: | :---: | :---: |
+| ![Settings](docs/media/scrim-settings.png) | ![Volume Slider](docs/media/scrim-volume-slider.png) | ![System Menu](docs/media/scrim-system.png) |
 
-![Fruit Company Ultra Now Playing](docs/media/fruit-company-ultra-now-playing.gif)\
-Select a track in Fruit Company Ultra to see the album cover turn into the Now Playing view.
+### Animations & Interactions
 
-### Scrim
+| Cover Flow | Now Playing | Synced Lyrics |
+| :---: | :---: | :---: |
+| ![Cover Flow](docs/media/coverflow-flip.gif) | ![Now Playing](docs/media/now-playing.gif) | ![Synced Lyrics](docs/media/lyrics.gif) |
 
-![Cover Flow album panel](docs/media/coverflow-flip.gif)\
-Scroll through covers, flip an album to see its tracks, then close the panel.
+| List Push Transition | Index Mode (A–Z) |
+| :---: | :---: |
+| ![List Push](docs/media/list-push.gif) | ![Index Mode](docs/media/index-mode.gif) |
 
-![Synced lyrics](docs/media/lyrics.gif)\
-Words light up in time with playback. Duet parts appear on opposite sides, with backing vocals and dots for instrumental breaks.
-
-![List transitions](docs/media/list-push.gif)\
-Open the file list from the main menu to see the rows slide in. Press **Menu** to return.
-
-![Quick letter index](docs/media/index-mode.gif)\
-Spin the wheel to open the letter index. Each detent jumps to the next group. Lift your finger to close the index.
-
-![Scrim Now Playing](docs/media/now-playing.gif)\
-Choose a track in Cover Flow to open Scrim's Now Playing screen with the status bar hidden.
-
-![Agents and Usage](docs/media/remote.gif)\
-Browse an Agents workspace using a simulated HerdRemote connection and switch across to Usage.
+---
 
 ## Shortcuts and button combinations
 
-For the full mappings, see the [default button map](apps-ipod/input/keymap_ipod.c) and [SDL simulator button map](uisimulator/buttonmap/ipod.c).
+### Global & Home
 
-### Global and recovery shortcuts
-
-| Where | Buttons | Action |
+| Context | Action | Result |
 | --- | --- | --- |
-| Global | `Select + Menu` | Toggle Cover Flow. Opens the remote album browser when a remote source is available. |
-| Now Playing, Lyrics or Agents | `Select + Play` | Open Agents from Now Playing or Lyrics. Return to Now Playing from Agents. |
-| Menus and browsing lists | `Select + Play` | Open Now Playing in the Fruit Company family. In Scrim and Classic, open Agents when a PodLink host is connected. Otherwise, open Now Playing. |
-| Hardware | Hold `Menu + Select` | Force a restart. |
-| Bootloader | Hold `Select + Play` after restarting | Enter Apple Disk Mode. |
-| Bootloader | Hold `Select + Left` or `Select + Right` at startup | Enter Apple Diagnostics with `Left` or Rockbox bootloader USB mode with `Right`. |
-| Bootloader | Hold `Menu` at startup | Attempt to start the Apple firmware. Check LBA48 compatibility for drives larger than 128 GB. |
+| **Home (Scrim)** | Scroll to bottom (`Sleep`), lift finger, then scroll down again | Reveals semi-hidden **Settings** row |
+| **Home** | Select **Sleep** | Powers off the iPod (or pauses & turns off backlight while on charger) |
+| **Any menu / list** | Long-press `Menu` | Jump back to Home |
+| **Any setting** | Long-press `Select` → **Explain** | Show on-device explanation for that setting |
+| **Long lists (Albums, Artists, Tracks)** | Fast wheel scroll | Enter **Index Mode** (giant A–Z letter jump) |
+| **Any screen** | Hold `Play/Pause` (~2 s) | Power off / Sleep |
+| **Hardware reset** | Hold `Menu` + `Select` (~6 s) | Hard reboot (hold `Menu` during Apple logo to boot Stock Apple OS) |
 
-[Bootloader installation and DFU](tools/bootloader-installer/README.txt) · [Bootloader button map](bootloader/ipod-s5l87xx.c)
+### Now Playing
 
-### Press-and-hold and dock remote shortcuts
-
-| Where | Buttons | Action |
-| --- | --- | --- |
-| Standard screens | Hold `Menu` or `Select` | Hold `Menu` for Quick Settings in Scrim or Control Centre in Classic and the Fruit Company family. Hold `Select` for the context menu. |
-| Now Playing or Lyrics | Hold `Play` for one second and release | Switch between Now Playing and Lyrics. |
-| Lists with multiple selection | Hold `Select` and turn the wheel | Tick consecutive items. Turn back to untick them. To open the batch actions menu, tap `Play` in Scrim and Classic or hold `Menu` in the Fruit Company family. |
-| Text entry | Hold `Left`, `Right` or `Menu` | In Scrim and Classic, use `Left` or `Right` to delete in that direction. In the Fruit Company family, hold `Menu` to delete to the left. |
-| Cover Flow | Hold `Play` | Spin to a random album cover. |
-| Agents | Hold `Play` | Record while held and stop on release. Enable voice recording on the host first. |
-| Usage or agent details (Scrim or Classic connected to a herdr workspace) | Turn the wheel or press `Left` | The wheel sends arrow keys to the host. Spin faster to jump by words. Press or hold `Left` to send Backspace. |
-| Dock remote | Double- or triple-press `Play` | Double-press to switch between Agents and Now Playing. Triple-press to toggle Cover Flow. |
-| Dock remote | Hold `Play` | Toggle lyrics from the playback screen. In Scrim and Classic, hold to talk while in Agents. |
-
-[Dock and host button routing](docs/podbox/covers-navigation.md) · [Agents controls and voice recording](https://github.com/gfhdhytghd/AstraPod-Desktop/blob/master/herdremote/README.md)
-
-## Installing on iPod Video 5.5G (64 MB, original HDD)
-
-Installing AstraPod leaves Apple's firmware intact and is completely reversible. On the iPod Video 5G/5.5G, Apple's low-level **Disk Mode** lives in hardware flash and is never modified, so you can always recover the player.
-
-### Before you start
-
-1. **Check the disk format:** Your iPod must be formatted as **Windows (FAT32)**, not Mac HFS+. Rockbox cannot boot from an HFS+ disk. If your iPod was set up on macOS as HFS+, back up your music and restore it using iTunes on Windows first to convert it to FAT32.
-2. **Back up your files:** Copy any music or data you want to keep off the iPod before making changes.
-3. **Charge the battery:** Start with at least 50% battery so the hard drive does not lose power during installation.
-
-### Step 1: Download (or build) the files
-
-Download both archives from the [Releases page](https://github.com/theMeisters/AstraPod-for-ipv/releases) (or build from source with `./build-hw.sh 5g`):
-
-- **Firmware archive (`rockbox-ipodvideo.zip`):** Contains `/.rockbox/rockbox.ipod`, codecs, native fonts, help, and speech files.
-- **5G Bootloader (`astrapod-bootloader-5g.zip`):** Contains `bootloader-ipodvideo.ipod`, `ipodpatcher.exe`, and `install-5g.cmd` for Windows. On macOS or Linux, you can also use standard [Rockbox Utility](https://www.rockbox.org/wiki/RockboxUtility) to install the 5G bootloader.
-
-### Step 2: Copy AstraPod onto the iPod
-
-Do this **before** installing the bootloader so the iPod boots straight into AstraPod on its first restart.
-
-1. Connect the iPod to your computer so it mounts as a USB drive.
-2. Extract `rockbox-ipodvideo.zip` directly to the **root** of the iPod drive (not inside a subfolder).
-3. Confirm that `/.rockbox/rockbox.ipod` and folders like `/.rockbox/codecs/` and `/.rockbox/fonts/` exist on the iPod drive.
-
-### Step 3: Install the 5G bootloader
-
-Choose one of the two methods below (both work with AstraPod's `rockbox.ipod`):
-
-- **Option A — Windows (AstraPod bootloader):**
-  1. Keep the iPod connected as a USB drive.
-  2. Extract the 5G bootloader ZIP to a folder on your PC.
-  3. Double-click `install-5g.cmd` and approve the Administrator prompt.
-  4. Wait until `ipodpatcher` reports success, then press a key to close the window.
-- **Option B — macOS, Linux, or Windows (Rockbox Utility):**
-  1. Open **Rockbox Utility** with the iPod connected.
-  2. Select **Apple iPod Video (5th gen)** and your iPod's mount point.
-  3. Install **Bootloader only** (do not overwrite `/.rockbox` with stock Rockbox firmware).
-
-### Step 4: First boot and HDD tips
-
-1. **Safely eject** the iPod from your computer and unplug the USB cable. The iPod will restart into AstraPod.
-2. **USB prompt:** Whenever you plug into a computer while AstraPod is running, press **Select** to mount the USB drive or **Menu** for Charge Only.
-3. **Initial scan on power:** On first boot, connect to USB power and choose **Menu (Charge only)** while the database and album artwork cache finish their first scan. Once built, the database, directory cache, and hot fonts stay in RAM so normal playback does not thrash the hard drive.
-4. **Recommended settings (already set as defaults on `ipodvideo`):**
-   - **Settings → System → Disk:** Storage Mode `Auto` (or `HDD`), Disk Spindown `12 s`
-   - **Settings → Playback → Antiskip:** `15 s`
-   - **Settings → System → Battery Capacity:** `850 mAh` (adjust to match your installed battery)
-5. **Music and synced lyrics:** Mount the iPod via USB, copy your music folders onto the drive (44.1 kHz or 48 kHz files give the best battery life on the 80 MHz CPU), and place `.lrc` or `.ttml` lyric files alongside the matching tracks. Hold **Play** for 1 second on Now Playing to open synced lyrics, or press **Select + Menu** anywhere to open Cover Flow.
-
-### Updating AstraPod later
-
-You only install the bootloader once. To update AstraPod:
-
-1. Connect the iPod in USB Disk Mode (`Select` at the USB prompt) and back up `/.rockbox/config.cfg`.
-2. Extract the new `rockbox-ipodvideo.zip` to the root of the iPod, replacing matching files inside `/.rockbox/`. Your music, settings, and library data stay intact.
-3. Safely eject before unplugging.
-
-### Dual-booting Apple firmware, uninstalling, and recovery
-
-- **Boot Apple firmware anytime (dual-boot):** Hold **Menu + Select** to force a restart. As soon as the screen goes black, release them and hold **Menu** (if using AstraPod's bootloader) or flip the **Hold** switch on (if using Rockbox Utility's standard bootloader).
-- **Uninstall completely (keeps your music):**
-  1. Connect the iPod in Disk Mode.
-  2. Run `ipodpatcher.exe -d` as Administrator on Windows (or open **Rockbox Utility → Uninstall Bootloader**).
-  3. Delete the `/.rockbox` folder from the iPod and safely eject.
-- **Emergency recovery (Apple Disk Mode):** Hold **Menu + Select** until the iPod restarts, then immediately hold **Select + Play** until "Disk Mode" appears. From there you can delete `/.rockbox`, remove the bootloader, or click **Restore** in iTunes / Apple Devices / Finder to return to factory state.
-
-### iPod Video 5.5G hardware differences vs. iPod classic 6G
-
-| Feature | iPod Video 5.5G (`ipodvideo`) |
+| Action | Result |
 | --- | --- |
-| Cover Flow, synced lyrics, Scrim/Light themes, 64 MB RAM caching | Supported (optimized for spinning HDD; blur and Cover Flow track panels stay RAM-only in HDD mode) |
-| Audio codecs (MP3, AAC, FLAC, ALAC, Vorbis, Opus, WAV, etc.) | Supported in software (ARM-optimized; Wolfson WM8758 DAC up to 48 kHz native) |
-| SM1 hardware DSP / on-device 48 kHz batch converter | Not available (S5L8702 6G only) |
-| Hardware H.264 video (`h264_player`) | Not available (S5L8702 VPU-B 6G only) |
-| PodLink / HerdRemote / Cider Remote / Agents | Not available (`ipod6g` only) |
-| External `.rock` plugins (`--rock-compat`) | Not enabled on `ipodvideo` (built-in viewers and games are included) |
-| Inline headset remote / headset mic recording | Not supported by 5.5G 3-pole headphone jack |
+| **Scroll wheel** | Adjust volume |
+| **Short-press `Select`** | Cycle overlay / scrub bar / lyrics view |
+| **Long-press `Select`** | Open Now Playing context menu (Lyrics, Queue, Sleep Timer, Playback Settings) |
+| **`Play/Pause`** | Play / Pause |
+| **`Next` / `Previous`** | Next / Previous track (hold to seek) |
+| **`Menu`** | Return to previous list / Home |
+
+### Cover Flow
+
+| Action | Result |
+| --- | --- |
+| **Scroll wheel** | Flip through album covers |
+| **`Select`** | Flip cover to view album tracklist (or play) |
+| **`Menu`** | Exit Cover Flow back to Home |
+
+---
+
+## Installing on iPod Video 5.5G
+
+Prebuilt binaries for **iPod Video 5G / 5.5G (`ipodvideo`)** are published on the [**GitHub Releases**](https://github.com/theMeisters/AstraPod-for-ipv/releases/latest) page (and mirrored on the [`prebuilt-ipodvideo`](https://github.com/theMeisters/AstraPod-for-ipv/tree/prebuilt-ipodvideo) branch).
+
+### Release artifacts (`v1.0.0`)
+
+| File | Description | SHA-256 |
+| --- | --- | --- |
+| **`astrapod-ipodvideo.zip`** (~47 MB) | Complete `.rockbox/` directory: `rockbox.ipod`, codecs, 10 pixel-native Noto Sans `.pbf` fonts + `24x24-icons.fnt`, `default-config.cfg`, rewritten `settings-help.txt`, `trim.config`, and language files. | `9c739f3e6eab66fad078c37383e25302f93c5a9fb4dc25d573a91396aa9ff498` |
+| **`astrapod-bootloader-5g.zip`** (~156 KB) | Rockbox dual-boot bootloader (`bootloader-ipodvideo.ipod`) for first-time installation via Rockbox Utility (`rbutil`) or `ipodpatcher`. | `02774ca50854d2670c1a873293a66c8d6f3628cb72e7a4aaf9a97ecf0f277a0b` |
+| **`SHA256SUMS.txt`** | Checksums for verifying downloads. | — |
+
+### 1. First-time installation (new iPod without Rockbox)
+
+1. Format/restore the iPod in **FAT32 (Windows format)** via iTunes if it is currently Mac-formatted (HFS+).
+2. Download **`astrapod-ipodvideo.zip`** and **`astrapod-bootloader-5g.zip`** from the [latest Release](https://github.com/theMeisters/AstraPod-for-ipv/releases/latest).
+3. Install the bootloader onto the iPod using **Rockbox Utility** (choose *Install Bootloader* for iPod Video 5G/5.5G, or flash `bootloader-ipodvideo.ipod` from `astrapod-bootloader-5g.zip` with `ipodpatcher`).
+4. Extract **`astrapod-ipodvideo.zip`** directly to the **root** of the iPod drive so that `.rockbox/` sits at the top level (`<iPod>/.rockbox/rockbox.ipod`).
+5. Safely eject the iPod and reboot (`Menu` + `Select` until the screen clears).
+
+### 2. Upgrading an existing AstraPod / Rockbox installation
+
+1. Connect the iPod to your computer (it mounts as **`Brik`**).
+2. Extract **`astrapod-ipodvideo.zip`** directly to the root of the iPod, **overwriting existing files** inside `.rockbox/`.
+   - Your existing `.rockbox/config.cfg`, database, and music library are preserved.
+   - If you previously used an older theme or font setting, open `Settings → Theme` to verify **Scrim** is active.
+3. Safely eject and reboot.
+
+### 3. Hardware & storage tips (original Toshiba HDD vs. SD/SSD mod)
+
+- **Original 80 GB Toshiba HDD**: AstraPod's 128 KB chunked buffering, 64 MB RAM buffer, and artwork cache wake guards are tuned out of the box to minimize spin-ups and maximize battery life. After adding a large batch of music, run `Settings → Database → Update Database` while plugged into power.
+- **iFlash / SD / SSD mods**: Fully supported. You can leave **Animations** set to **On** with zero disk spin-up latency.
+
+### 4. Dual-booting & uninstalling
+
+- **Boot Stock Apple OS**: Reboot (`Menu` + `Select`) and immediately flip the **Hold** switch ON (or hold `Menu`) before the Rockbox bootloader loads.
+- **Uninstall**: Use Rockbox Utility → *Uninstall Bootloader* and delete the `.rockbox/` folder from the iPod root.
 
 ---
 
 ## Connecting to a computer
 
-### USB Disk Mode, installation and updates (iPod classic 6G)
+- **USB Identity**: When connected to Windows, macOS, or Linux, the iPod mounts as a standard USB Mass Storage drive named **`Brik`** (`Brik USB Device`).
+- **Charge Only mode**: To charge from a computer USB port without mounting the disk, hold **`Select`** while plugging in the cable (or enable **USB Charge Only** in `Settings → System → Battery & Power`).
+- **Safe ejection**: Always eject the drive from your OS before unplugging to prevent FAT32 corruption on the iPod's HDD/SD storage.
+- **Troubleshooting**:
+  - If the iPod does not mount in AstraPod, reboot into **Disk Mode** (`Menu` + `Select`, then immediately hold `Select` + `Play/Pause` when the Apple logo appears) to access the drive and repair or replace `.rockbox/`.
 
-1. Start AstraPod, then connect the USB cable. When prompted, press **Select** to allow disk access or **Menu** to keep the connection without mounting the disk. Charge-only USB does not start PodLink. To enter Disk Mode manually, use the bootloader shortcut in the table above.
-2. **On firmware earlier than FU114, start the player before connecting USB.**
-3. For a first installation, follow the Rockbox manual to install the bootloader for your model. Choose the release ZIP for your model. For iPod classic, use `rockbox-ipod6g.zip`. Update any additional themes you have enabled as well. [Rockbox installation manual](https://www.rockbox.org/manual.shtml) · [AstraPod releases](https://github.com/gfhdhytghd/AstraPod/releases)
-4. Back up `.rockbox` and any important files. Extract the ZIP to the root of the player's disk and replace `/.rockbox/rockbox.ipod` and the other matching files in `/.rockbox/`. Keep existing settings, library data and music that the ZIP does not replace. Eject the disk from your computer before unplugging.
-
-For development packages, use the complete `fast_swap.py` command from the build report. Supply the new ZIP, its SHA-256, the baseline ZIP, the old firmware SHA-256 and the new firmware SHA-256 in that order. The tool checks the baseline, backs up changed files, writes and verifies the update, then ejects the disk. If the package removes files, use the `fast_swap_rm.py` command in the report.
-
-While a compatible HerdRemote service is running, run `python3 herdremote/podlink_disk.py --timeout 20` from the AstraPod-Desktop checkout to request Disk Mode. In Disk Mode, hold **Menu** on the iPod to ask the host to unmount the disk and restore the non-disk connection. [Disk Mode](https://github.com/gfhdhytghd/AstraPod-Desktop/blob/master/docs/herdremote-usage.md#disk-mode-control-fu42)
-
-### PodLink and HerdRemote
-
-PodLink carries messages over USB CDC serial. Open **System → PodLink** on the player, connect USB and choose the connection without disk access. On Linux, the serial device usually appears as `/dev/ttyACM*`. Use diagnostic scripts and HerdRemote one at a time so each can access the port. [PodLink guide](docs/podlink.md)
-
-AstraPod-Desktop includes the desktop app, the PodLink command-line tool, HerdRemote and input plugins. Start HerdRemote, connect the iPod and open **System → Agents**. In the Fruit Company family, open **Extras → System → Agents**. [AstraPod-Desktop](https://github.com/gfhdhytghd/AstraPod-Desktop) · [Remote playback protocol](docs/podbox/cider-remote-protocol.md)
-
-### Troubleshooting
-
-| Symptom | What to check or record |
-| --- | --- |
-| Crash screen | Record the firmware version, exact error and program counter (PC). After restarting, save `/.rockbox/crash-native.txt` if the player wrote it. |
-| Slow album panel | Create an empty `perf.enable` file in `/.rockbox/podbox/` and restart. Album panel timings appear in `perf.log` in the same folder. Remove `perf.enable` and restart to stop logging. |
-| Host cannot find the iPod | Check that USB is connected without disk access. Check serial port permissions and the HerdRemote service log. |
-
-[Settings guide](docs/podbox/settings-guide.md) · [Music menu](docs/podbox/music-menu-guide.md) · [Artwork settings](docs/podbox/artwork-guide.md) · [Connection tests](docs/podbox/connectivity-testing-guide.md)
+---
 
 ## Credits and licence
 
-## Licence
-
-Rockbox, RockPod and additions by AstraPod are licensed under the [GNU General Public License v2.0](https://www.gnu.org/licenses/old-licenses/gpl-2.0.html).
-
-See [licences for imported code](docs/LICENSES) and the theme and font credits below.
-
-## Development credits
-
-This project has been developed with extensive AI assistance. I am a software developer, 
-although C is not my primary language. I have driven the project's architecture, feature 
-design, specifications, implementation approach, testing, debugging, and iteration. AI 
-has been used as a development tool to assist with the C implementation, generate and 
-explore solutions, and accelerate development. The resulting code is reviewed, tested, 
-and iterated by me rather than being accepted as unreviewed generated output.
-
-This is a hobby project, built because I wanted a version of Rockbox that better suited 
-how I use my iPod. I'm sharing it in the hope that others might find it useful too.
-
-Built on the work of:
-- the [Rockbox](https://www.rockbox.org/) project
-- the [RockPod](https://github.com/nuxcodes/rockpod) project (Nux Li: aka [@nuxcodes](https://github.com/nuxcodes)),
-  the starting point for the app layer, the iPod hardware work in `firmware/`, and much of
-  the serial accessory protocol
-- the [Spun](https://github.com/majorsiebe/Stats_for_iPod) project (Siebe Majoor: aka [@majorsiebe](https://github.com/majorsiebe))
-
-## Other credits
-
-### Themes
-
-- Classic, Fruit Company and Fruit Company Ultra use interface artwork and
-  Helvetica and CJK glyphs from Apple's iPod classic firmware.
-- Themify 2
-  - Created by: Evan Kenny aka [Dook](https://d00k.net/)
-  - License: CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/deed.en)
-- Obsede' 2
-  - Created by: Serge Fahnenstell
-  - License: CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/deed.en)
-- Bony
-  - Based on BONES created by: Chuck Lardo
-  - License: CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/deed.en)
-- iClassic Square (and its Dark and Light versions)
-  - Created by: Humberto Santana
-  - License: CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/deed.en)
-- Jive
-  - Created by: James Stevenson
-  - License: CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/deed.en)
-
-### Fonts
-
-Font licence files and notices ship with the corresponding fonts.
-
-- HarmonyOS Sans and HarmonyOS Sans SC
-  - Copyright 2021–2024 Huawei Device Co., Ltd.
-  - [Font terms](https://github.com/openharmony/global_system_resources/blob/master/LICENSE_Fonts)
-- Material Design Icons
-  - Created by Google (https://fonts.google.com/icons)
-  - Licensed under the Apache License Version 2.0 —
-    [full text](apps-ipod/fonts/LICENSE-Material-Design-Icons.txt)
-- Noto Sans/Serif Font
-  - Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)
-  - Noto Sans built from MicroNotoSans - a fork of Noto Sans by Evan Kenny aka [Dook](https://d00k.net/)
-  - Copyright 2026 Micro Noto Sans Authors (https://github.com/D0-0K/MicroNotoSans)
-  - Licensed under the SIL Open Font License, Version 1.1 —
-    [full text](apps-ipod/fonts/LICENSE-Noto.txt)
-- Seven Fifteen Font
-  - Copyright Douglas Vautour (https://burpyfresh.itch.io/seven-fifteen-font)
-  - Bundled together with UnifontEX, a fork of GNU Unifont maintained by stgiga
-    (https://github.com/stgiga/UnifontEX), which draws the scripts Seven Fifteen
-    does not cover
-  - Seven Fifteen licensed under CC BY-SA 4.0; UnifontEX under the GNU General
-    Public License version 2 or later with the GNU font embedding exception, or
-    the SIL Open Font License version 1.1 —
-    [full text](apps-ipod/fonts/LICENSE-Seven-Fifteen.txt)
-### Docks, receivers and remotes (iAP)
-
-Thank you to the following, whose code or findings the dock and remote support is built on.
-Which came from where is in [`iap-sources.md`](docs/podbox/iap-sources.md).
-
-- RockPod by Nux Li aka [@nuxcodes](https://github.com/nuxcodes) (https://github.com/nuxcodes/rockpod)
-  - The serial accessory protocol overhaul: identification, playback control, notifications,
-    volume, chapters, authentication and album art
-- Paul Sauro's Rockbox changes 7900, 7906, 7938 and 7940 (https://gerrit.rockbox.org)
-  - Digital audio to docks: rate changes, charge-only mode and seeking from a remote
-- libiap by mojyack (https://github.com/mojyack/libiap)
-  - The USB accessory protocol core
-- ipod-gadget and ipod by Andrew Onyshchuk aka [@oandrew](https://github.com/oandrew)
-  (https://github.com/oandrew/ipod-gadget)
-  - How cars behave, and the identities behind `Identify As`
-
-### Modern cars (iAP2)
-
-Thank you to the following sources, which supplied facts about the protocol - message numbers,
-layouts and behaviour to support the iAP2 development. Which fact came from where is in
-[`iap2-sources.md`](docs/podbox/iap2-sources.md).
-
-- carplayd by lvalen91 (https://github.com/lvalen91/carplayd)
-  - The message table and the order of authentication and identification
-- Nocturne by the Nocturne team (https://github.com/usenocturne/nocturne)
-  - Now playing, the car's buttons and file transfers
-- carplay-wifi-extractor by HaToan (https://github.com/HaToan/carplay-wifi-extractor)
-  - The phone's side of the conversation
-- JJTech0130's iAP2 gists (`carkit_iap2.py`, the `iap2.lua` Wireshark dissector)
-  - The message names, and how to talk iAP2 to a real iPhone
-- Adam Bell, "McLarens and CarPlay" (https://blog.adambell.ca)
-  - Showed that a device can stand in for an iPhone in a car
-- usbmuxd from libimobiledevice (https://github.com/libimobiledevice/usbmuxd)
-  - Apple's USB mode requests
-- pymobiledevice3 by doronz88 (https://github.com/doronz88/pymobiledevice3)
-  - Fetched the iPhone's logs of its conversation with the car
-
-### iPod Video display
-
-- ProkBox5g by prokopto-dev (https://github.com/prokbox/prokbox5g), GPL v2 or later
-  - The PP5022's second DMA engine, which sends the 5G's screen to its video chip while
-    the CPU decodes music
-
-### Speech
-
-- NV Speech Player by NV Access (https://github.com/nvaccess/NVSpeechPlayer), GPL v2
-  - The synthesiser and its rules for rhythm, ported to whole-number arithmetic for the iPod;
-    based on Dennis Klatt's formant synthesiser
-- The CMU Pronouncing Dictionary by Carnegie Mellon University
-  (https://github.com/cmusphinx/cmudict), BSD licence, shipped as
-  `.rockbox/speech/LICENSE-cmudict.txt`
-  - How the words it holds are said
-- "Automatic Translation of English Text to Phonetics by Means of Letter-to-Sound Rules", NRL
-  Report 7948 (Elovitz, Johnson, McHugh and Shore, 1976), in John A. Wasser's public-domain
-  transcription
-  - How the words the dictionary lacks are said
-
-### Spike Video
-
-- Song: Gabriawll - Recall
-- Music provided by NoCopyrightSounds
-- Free Download/Stream: http://ncs.io/Recall
-- Watch: http://ncs.lnk.to/RecallAT/youtube
-
-### Album Artwork
-
-- Angine de Poitrine - Vol.II - [Website](https://anginedepoitrine.com/)
-  - Artwork: Arielle Corbeau - [Website](https://www.instagram.com/ariellecorbeau)
-- Battles - Glass Drop - [Website](https://battles.warp.net/)
-  - Artwork: Lesley Unruh - [Website](http://www.unruhphoto.com)
-- Everything Everything - Get To Heaven - [Website](https://everything-everything.co.uk/)
-  - Artwork: Andrew Archer - [Website](https://www.andrewarcher.com)
-- Kowloon - Come Over - [Website](https://www.kowloonkowloon.com/)
-  - Artwork: Ram Han - [Website](https://www.instagram.com/ram__han/)
-- POLKADOT STINGRAY - 全知全能 - [Website](https://polkadot-stingray.jp/)
-  - Artwork: Shizuku (雫) - [Website](https://www.instagram.com/plkshizuku/)
-- Sabrina Carpenter - Man's Best Friend - [Website](https://www.sabrinacarpenter.com/)
-  - Artwork: Bryce Anderson - [Website](https://www.instagram.com/brvceanderson)
-- Spoon - Hot Thoughts - [Website](http://spoontheband.com/)
-  - Artwork: Christine Messersmith
-- Vampire Weekend - Contra - [Website](http://vampireweekend.com/)
-  - Artwork: Complicated
+- Built on [**Rockbox**](https://www.rockbox.org/) and the **AstraPod / PodBox** UI architecture.
+- Typography powered by **Noto Sans**, **HarmonyOS Sans / HarmonyOS Sans SC**, **Fusion Pixel**, and **Material Design Icons** (see `.rockbox/fonts/LICENSE-*.txt` and `NOTICE-HarmonyOS-Sans.txt` inside the release archive).
+- Licensed under the **GNU General Public License v2 (or later)** — see [`apps-ipod/COPYING`](apps-ipod/COPYING) and [`LICENCE`](LICENCE).

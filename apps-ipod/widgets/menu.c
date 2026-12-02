@@ -1225,7 +1225,11 @@ int do_menu(const struct menu_item_ex *start_menu, int *start_selected,
             {
                 if (at_last && !revealed)
                 {
+#ifdef SIMULATOR
+                    if (action == ACTION_STD_NEXT)
+#else
                     if (wheel_touch_generation() != scrim_bottom_gen)
+#endif
                     {
                         int old_sel = lists.selected_item;
                         int old_top = lists.start_item[SCREEN_MAIN];

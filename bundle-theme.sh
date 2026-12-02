@@ -17,19 +17,22 @@ trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/.rockbox/fonts"
 cp "$ROOT/apps-ipod/default-config.cfg" "$STAGE/.rockbox/"
 FONTS="$STAGE/.rockbox/fonts"
-for name in 24x24-icons 24-spun-badges 24-seven-fifteen; do
+for name in 24x24-icons; do
     cp "$ROOT/apps-ipod/fonts/$name.fnt" "$FONTS/"
 done
 cp "$ROOT/apps-ipod/fonts/"LICENSE-*.txt "$FONTS/"
-python3 "$ROOT/tools/fonts/compile.py" "$STAGE/generated"
+python3 "$ROOT/tools/fonts/compile.py" "$STAGE/generated" \
+    --only 12-noto-sans \
+    --only 14-noto-sans \
+    --only 16-noto-sans \
+    --only 16-noto-sans-bold \
+    --only 18-noto-sans \
+    --only 18-noto-sans-bold \
+    --only 20-noto-sans \
+    --only 22-noto-sans-medium \
+    --only 26-noto-sans-medium \
+    --only 56-podbox-index
 cp "$STAGE/generated/"*.pbf "$FONTS/"
-# Classic draws the stock firmware's bitmaps from this pack.
-mkdir -p "$STAGE/.rockbox/themes"
-python3 "$ROOT/apps-ipod/bitmaps/source/stock/gen_stock_art.py" \
-    --pack "$STAGE/.rockbox/themes/stock-art.bin"
-# The Games, Other Apps and Demos lists draw each app's icon from this pack.
-python3 "$ROOT/apps-ipod/bitmaps/source/apps/gen_app_icons.py" \
-    --pack "$STAGE/.rockbox/themes/app-icons.bin"
 cat > "$FONTS/NOTICE-HarmonyOS-Sans.txt" <<'NOTICE'
 AstraPod renders its bitmap text using HarmonyOS Sans and HarmonyOS Sans SC.
 HarmonyOS Sans is Copyright 2021-2024 Huawei Device Co., Ltd.
