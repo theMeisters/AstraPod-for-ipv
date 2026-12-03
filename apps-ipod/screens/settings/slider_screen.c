@@ -18,6 +18,7 @@
 #include "metadata/album_palette.h"
 #include "settings/settings.h"
 #include "system/app_util.h"
+#include "system/volume.h"
 #include "ui/frame.h"
 #include "ui/native_theme.h"
 #include "ui/native_theme_runtime.h"
@@ -184,9 +185,10 @@ int fruit_brightness_screen(void)
 
     int ret = 0;
     bool done = false;
+    bool changed = false;
     while (!done)
     {
-        int action = get_action(CONTEXT_SETTINGS, lcd_active() ? HZ : HZ * 2);
+        int action = get_action(CONTEXT_SETTINGS, lcd_active() ? HZ : TIMEOUT_BLOCK);
         switch (action)
         {
             case ACTION_SETTINGS_INC:
@@ -199,6 +201,7 @@ int fruit_brightness_screen(void)
                     val++;
                     global_settings.brightness = val;
                     backlight_set_brightness(val);
+                    changed = true;
                     paint_slider(val, min_v, max_v, false);
                 }
                 break;
@@ -212,26 +215,32 @@ int fruit_brightness_screen(void)
                     val--;
                     global_settings.brightness = val;
                     backlight_set_brightness(val);
+                    changed = true;
                     paint_slider(val, min_v, max_v, false);
                 }
                 break;
             case ACTION_STD_OK:
             case ACTION_STD_CANCEL:
             case ACTION_STD_MENU:
-                settings_save();
+                if (changed)
+                    settings_save();
                 done = true;
                 break;
             case ACTION_REDRAW:
                 paint_slider(val, min_v, max_v, false);
                 break;
             case ACTION_NONE:
-                sb_update(SCREEN_MAIN, false);
-                ui_flush_dirty();
+                if (lcd_active())
+                {
+                    sb_update(SCREEN_MAIN, false);
+                    ui_flush_dirty();
+                }
                 break;
             default:
                 if (default_event_handler(action) == SYS_USB_CONNECTED)
                 {
-                    settings_save();
+                    if (changed)
+                        settings_save();
                     ret = MENU_ATTACHED_USB;
                     done = true;
                 }
@@ -248,7 +257,8 @@ int fruit_brightness_screen(void)
 int fruit_volume_screen(void)
 {
     int min_v = sound_min(SOUND_VOLUME);
-    int max_v = sound_max(SOUND_VOLUME);
+    int max_v = MIN(sound_max(SOUND_VOLUME), global_settings.volume_limit);
+    if (max_v < min_v) max_v = min_v;
     int step = MAX(1, sound_steps(SOUND_VOLUME));
     int val = global_status.volume;
     if (val < min_v) val = min_v;
@@ -267,9 +277,10 @@ int fruit_volume_screen(void)
 
     int ret = 0;
     bool done = false;
+    bool changed = false;
     while (!done)
     {
-        int action = get_action(CONTEXT_SETTINGS, lcd_active() ? HZ : HZ * 2);
+        int action = get_action(CONTEXT_SETTINGS, lcd_active() ? HZ : TIMEOUT_BLOCK);
         switch (action)
         {
             case ACTION_SETTINGS_INC:
@@ -281,7 +292,8 @@ int fruit_volume_screen(void)
                 {
                     val = MIN(max_v, val + step);
                     global_status.volume = val;
-                    sound_set_volume(val);
+                    setvol();
+                    changed = true;
                     paint_slider(val, min_v, max_v, true);
                 }
                 break;
@@ -294,29 +306,39 @@ int fruit_volume_screen(void)
                 {
                     val = MAX(min_v, val - step);
                     global_status.volume = val;
-                    sound_set_volume(val);
+                    setvol();
+                    changed = true;
                     paint_slider(val, min_v, max_v, true);
                 }
                 break;
             case ACTION_STD_OK:
             case ACTION_STD_CANCEL:
             case ACTION_STD_MENU:
-                global_status.last_volume_change = 0;
-                status_save(true);
+                if (changed)
+                {
+                    global_status.last_volume_change = 0;
+                    status_save(true);
+                }
                 done = true;
                 break;
             case ACTION_REDRAW:
                 paint_slider(val, min_v, max_v, true);
                 break;
             case ACTION_NONE:
-                sb_update(SCREEN_MAIN, false);
-                ui_flush_dirty();
+                if (lcd_active())
+                {
+                    sb_update(SCREEN_MAIN, false);
+                    ui_flush_dirty();
+                }
                 break;
             default:
                 if (default_event_handler(action) == SYS_USB_CONNECTED)
                 {
-                    global_status.last_volume_change = 0;
-                    status_save(true);
+                    if (changed)
+                    {
+                        global_status.last_volume_change = 0;
+                        status_save(true);
+                    }
                     ret = MENU_ATTACHED_USB;
                     done = true;
                 }

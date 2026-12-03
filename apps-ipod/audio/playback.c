@@ -1270,11 +1270,6 @@ static void audio_reset_buffer(void)
          * and rebuffer active playback. Still leaves ~42+ MB for audio. */
         reserve += 4 * 1024 * 1024;
 #endif
-        extern void sm1_ahead_check_pool(size_t,size_t);
-        sm1_ahead_check_pool(filebuflen,reserve+scratch_mem_size()+AUDIO_BUFFER_RESERVE);
-        size_t layout = pcmbuf_size_reqd() + scratch_mem_size()
-                      + AUDIO_BUFFER_RESERVE;
-
         /* Trap: the reserve has to be a pointer-sized multiple, because
          * pcmbuf_init() places its descriptor array by counting back from the
          * end of what is left. An odd reserve misaligns that array, and the
@@ -1282,11 +1277,21 @@ static void audio_reset_buffer(void)
          * host build has no such rule and runs it clean. */
         reserve = ALIGN_UP(reserve, sizeof (intptr_t));
 
-        if (reserve > 0 && filebuflen > reserve + layout &&
-            core_shrink(audiobuf_handle, core_get_data(audiobuf_handle),
-                        filebuflen - reserve))
+        extern void sm1_ahead_check_pool(size_t,size_t);
+        sm1_ahead_check_pool(filebuflen,reserve+scratch_mem_size()+AUDIO_BUFFER_RESERVE);
+        size_t layout = pcmbuf_size_reqd() + scratch_mem_size()
+                      + AUDIO_BUFFER_RESERVE;
+
+        if (reserve > 0 && filebuflen > layout)
         {
-            filebuflen -= reserve;
+            size_t avail = ALIGN_DOWN(filebuflen - layout, sizeof (intptr_t));
+            size_t give_back = MIN(reserve, avail);
+            if (give_back > 0 &&
+                core_shrink(audiobuf_handle, core_get_data(audiobuf_handle),
+                            filebuflen - give_back))
+            {
+                filebuflen -= give_back;
+            }
         }
 
         audio_reset_buffer_noalloc(core_get_data(audiobuf_handle));
@@ -1317,7 +1322,11 @@ static void audio_update_filebuf_watermark(int seconds)
          * is off still takes its wake time, which storage_spinup_time()
          * measures. */
         if (seconds != 0)
+        {
             buffer_margin = seconds;
+            if (buf_get_watermark() == 0)
+                return;
+        }
         seconds = 1 + (storage_spinup_time() + HZ - 1) / HZ;
     }
     else

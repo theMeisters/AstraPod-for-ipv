@@ -826,7 +826,10 @@ int sound_index_reader_open(struct sound_index_reader *r)
 
     r->fd = open(SOUND_FILE, O_RDONLY);
     if (r->fd < 0)
+    {
+        sound_file_cached = 0;
         return SOUND_ERR_NONE;
+    }
 
     if (read(r->fd, &h, sizeof (h)) != (ssize_t)sizeof (h) ||
         !header_ok(&h))

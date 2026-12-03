@@ -144,12 +144,18 @@ static struct clipboard
     bool many;              /* the names are in CLIPBOARD_LIST */
 } clipboard;
 
+static long cached_selected_track_idx = -2;
+static uint32_t cached_selected_tc_gen;
+static struct mp3entry *cached_selected_wps_id3;
+
 /* set selected file (doesn't touch buffer) */
 static void selected_file_set(int context, const char *path, int attr)
 {
     selected_file.path     = path;
     selected_file.attr     = attr;
     selected_file.context  = context;
+    cached_selected_track_idx = -2;
+    cached_selected_wps_id3   = NULL;
 }
 
 /* Empty the clipboard */
@@ -1406,19 +1412,23 @@ MENUITEM_FUNCTION(reveal_item, 0, ID2P(LANG_SHOW_IN_FILES),
 
 /* The selected track's database entry, or -1. From RAM alone, since the
  * menu asks each time it is drawn and must not wake the disk for it. */
-static long cached_selected_track_idx = -2;
-
 static long selected_track_idx(void)
 {
-    if (cached_selected_track_idx != -2)
+    uint32_t gen = tagcache_generation();
+    struct mp3entry *id3 = (selected_file.context == CONTEXT_WPS)
+                           ? audio_current_track() : NULL;
+
+    if (cached_selected_track_idx != -2 &&
+        cached_selected_tc_gen == gen &&
+        (selected_file.context != CONTEXT_WPS || cached_selected_wps_id3 == id3))
         return cached_selected_track_idx;
 
-    struct mp3entry *id3;
     long idx;
+    cached_selected_tc_gen = gen;
+    cached_selected_wps_id3 = id3;
 
     if (selected_file.context == CONTEXT_WPS)
     {
-        id3 = audio_current_track();
         idx = browser_db_track_idx(id3);
         if (idx < 0 && id3 != NULL)
             idx = tagcache_find_path(id3->path);

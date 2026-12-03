@@ -894,6 +894,7 @@ bool gui_synclist_do_button(struct gui_synclist * lists, int *actionptr)
         draw_due(lists);
         return true;
     }
+    if (lcd_active())
     {
         static bool was_recolouring = false;
         bool dc_active = album_palette_needs_repaint() || album_palette_pending();
@@ -914,18 +915,21 @@ int list_do_action_timeout(struct gui_synclist *lists, int timeout)
 /* Returns the lowest of timeout or the delay until a postponed
    scheduled announcement is due (if any). */
 {
-    if (album_palette_needs_repaint() || album_palette_pending())
+    if (lcd_active())
     {
-        int recolour_timeout = HZ / 20;
-        if (timeout > recolour_timeout || timeout == TIMEOUT_BLOCK)
-            timeout = recolour_timeout;
-    }
-    if (sb_show_working() || (global_settings.show_background_tasks
-                            && (tagcache_is_busy() || art_cache_is_busy())))
-    {
-        int busy_timeout = HZ / 10;
-        if (timeout > busy_timeout || timeout == TIMEOUT_BLOCK)
-            timeout = busy_timeout;
+        if (album_palette_needs_repaint() || album_palette_pending())
+        {
+            int recolour_timeout = HZ / 20;
+            if (timeout > recolour_timeout || timeout == TIMEOUT_BLOCK)
+                timeout = recolour_timeout;
+        }
+        if (sb_show_working() || (global_settings.show_background_tasks
+                                && (tagcache_is_busy() || art_cache_is_busy())))
+        {
+            int busy_timeout = HZ / 10;
+            if (timeout > busy_timeout || timeout == TIMEOUT_BLOCK)
+                timeout = busy_timeout;
+        }
     }
     if(lists->scheduled_talk_tick)
     {

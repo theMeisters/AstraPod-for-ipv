@@ -2780,10 +2780,10 @@ static bool prepare_music_order(struct tagcache_search *tcs,
     if (tcs->failed || !count)
         return false;
 
-    int temp = core_alloc(count * sizeof(struct music_sort_row) + names_size);
+    int temp = core_alloc_free_space(count * sizeof(struct music_sort_row) + names_size);
     if (temp <= 0)
         return false;
-    int handle = core_alloc(count * sizeof(struct music_order_row));
+    int handle = core_alloc_free_space(count * sizeof(struct music_order_row));
     if (handle <= 0)
     {
         core_free(temp);
@@ -5471,15 +5471,16 @@ int browser_db_enter(struct browser_context* c, bool is_visible)
         return GO_TO_FEATURED_TRACKS;
     }
 
+    int saved_selected = c->selected_item;
     seek = dptr->extraseek;
     if (seek == -1) /* <Random> menu item was selected */
     {
         is_random_item = true;
-        if(c->filesindir<=c->special_entry_count) /* Menu contains only special entries */
+        if (c->filesindir <= head_rows) /* Menu contains only special entries */
             return 0;
         srand(current_tick);
-        int random_item = c->special_entry_count +
-                          (rand() % (c->filesindir - c->special_entry_count));
+        int random_item = head_rows +
+                          (rand() % (c->filesindir - head_rows));
         dptr = browser_db_get_entry(c, random_item);
         /* NULL when the entry had to be read and the search was refused,
          * as it is while the database is being committed */
@@ -5748,6 +5749,7 @@ int browser_db_enter(struct browser_context* c, bool is_visible)
                 adjust_selection = false;
 
                 if (global_settings.party_mode && audio_status()) {
+                    c->selected_item = saved_selected;
                     splash(HZ, ID2P(LANG_PARTY_MODE));
                     break;
                 }
@@ -5765,7 +5767,10 @@ int browser_db_enter(struct browser_context* c, bool is_visible)
                 if (answer == PL_ERASE_PLAY_NOW)
                     rc = 2;
                 if (answer != PL_ERASE_REPLACE)
+                {
+                    c->selected_item = saved_selected;
                     break;
+                }
                 if (browser_db_play_folder(c, is_random_item) >= 0)
                     rc = 2;
                 break;
@@ -6931,9 +6936,9 @@ static int browser_db_play_folder(struct browser_context* c, bool force_shuffle)
     /* c->selected_item indexes the displayed list, whose head is the special
      * rows (<Random> on a track list). insert_all_playlist() drops those --
      * their extraseek doesn't resolve to a track -- so playlist position is the
-     * display index less the special rows, and the same correction applies to
-     * the track count used for the rescale below. */
-    int start_index = c->selected_item - c->special_entry_count;
+     * display index less head_rows (not c->special_entry_count, which resets to
+     * 0 on paginated loads with offset > 0). */
+    int start_index = c->selected_item - head_rows;
     if (start_index < 0)
         start_index = 0;
     long album_seek, artist_seek;
@@ -6981,7 +6986,7 @@ static int browser_db_play_folder(struct browser_context* c, bool force_shuffle)
         }
     }
 
-    int n = c->filesindir - c->special_entry_count;
+    int n = c->filesindir - head_rows;
     bool has_playlist_been_randomized = n > playlist_get_current()->max_playlist_size;
     if (has_playlist_been_randomized)
     {

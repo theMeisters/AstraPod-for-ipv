@@ -44,11 +44,13 @@ static int open_lrcplayer_file_callback(int action,
         return action;
     if (selected_file.context != CONTEXT_TREE || !selected_file.path ||
         (selected_file.attr & ATTR_DIRECTORY) ||
-        !(audio_status() & AUDIO_STATUS_PLAY) || !file_exists(lrcplayer_path))
+        !(audio_status() & AUDIO_STATUS_PLAY))
         return ACTION_EXIT_MENUITEM;
     const char *ext = strrchr(selected_file.path, '.');
     if (!ext || (strcasecmp(ext, ".lrc") && strcasecmp(ext, ".lrc8") &&
                  strcasecmp(ext, ".snc")))
+        return ACTION_EXIT_MENUITEM;
+    if (!file_exists(lrcplayer_path))
         return ACTION_EXIT_MENUITEM;
     return action;
 }

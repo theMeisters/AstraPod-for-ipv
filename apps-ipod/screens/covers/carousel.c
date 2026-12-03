@@ -9743,7 +9743,7 @@ int carousel_run(const struct carousel_model *m, const char *selected_file)
             carousel_wps_end(false);
         return GO_TO_PREVIOUS;
     }
-    int handle = core_alloc(sizeof(*workspace));
+    int handle = core_alloc_free_space(sizeof(*workspace));
     if (handle <= 0)
     {
         carousel_cancel_transition();

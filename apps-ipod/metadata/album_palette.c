@@ -1082,16 +1082,8 @@ void album_palette_init(void)
 
 void album_palette_seed_resume(void)
 {
-    int dim = palette_dim();
-    unsigned hash = global_status.resume_art_hash;
-    struct found_palette next;
-
-    if (dim > 0 && hash && global_status.resume_index != -1 &&
-        read_folder_palette(hash, dim, &next))
-    {
-        apply_found(&next, hash);
-        change_tick = current_tick - PALETTE_REPAINT_WINDOW;
-    }
+    /* Always start in the default theme color after boot or manual reboot;
+     * dynamic album colors activate once music starts playing. */
 }
 
 int album_art_current(void)

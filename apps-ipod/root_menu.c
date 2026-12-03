@@ -1233,6 +1233,7 @@ static int sleep_scrn(void *param)
     {
         if (audio_status() & AUDIO_STATUS_PLAY)
             audio_pause();
+        action_wait_for_release();
         backlight_off();
         return GO_TO_ROOT;
     }
@@ -2428,8 +2429,11 @@ static inline int load_screen(int screen)
     bool wps_covers = screen == GO_TO_CIDER && cover_nav_origin_is(GO_TO_WPS);
     if (screen == old_previous && !wps_covers)
         old_previous = GO_TO_ROOT;
-    global_status.last_screen = screen;
-    status_save(false);
+    if (screen != GO_TO_SLEEP)
+    {
+        global_status.last_screen = screen;
+        status_save(false);
+    }
 
     if (screen == GO_TO_BROWSEPLUGINS)
         activity = ACTIVITY_PLUGINBROWSER;
@@ -2627,6 +2631,7 @@ static int root_menu_setup_screens(void)
        entries -- and an unlisted items[] slot is a NULL function pointer that
        load_screen() would call through. */
     if (new_screen >= NUM_ITEMS
+        || new_screen == GO_TO_SLEEP
         || (new_screen >= 0 && new_screen != GO_TO_PLUGIN
             && !items[new_screen].function))
         new_screen = GO_TO_ROOT;
