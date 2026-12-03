@@ -542,6 +542,10 @@ static void backlight_update_state(void)
     }
     else
     {
+        bool was_bl_off = (backlight_timer == 0);
+#ifdef HAVE_LCD_SLEEP
+        bool was_lcd_active = lcd_active();
+#endif
         backlight_timer = timeout;
         if (timeout > 0)
             backlight_off_tick = current_tick + timeout;
@@ -555,6 +559,14 @@ static void backlight_update_state(void)
 #else
         backlight_hw_on();
 #endif
+        if (was_bl_off
+#ifdef HAVE_LCD_SLEEP
+            && was_lcd_active
+#endif
+           )
+        {
+            send_event(LCD_EVENT_ACTIVATION, NULL);
+        }
     }
 }
 

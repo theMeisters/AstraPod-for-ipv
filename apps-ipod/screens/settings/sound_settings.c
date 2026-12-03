@@ -66,5 +66,6 @@ const struct settings_list *volume_limit_setting(void)
 MENUITEM_SETTING_EXPORTED(volume_item, &global_status.volume, NULL);
 
 MAKE_MENU(sound_settings, ID2P(LANG_SOUND_SETTINGS), NULL, Icon_Audio,
-          &volume_item
+          &volume_item,
+          &equalizer_menu
          );

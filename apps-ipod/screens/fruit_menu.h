@@ -28,6 +28,7 @@ static inline bool fruit_menu_step(const struct menu_item_ex *item)
 { (void)item; return false; }
 int fruit_brightness_screen(void);
 int fruit_volume_screen(void);
+int eq_slider_screen(void);
 static inline int fruit_sleep_now(void) { return 0; }
 
 #endif

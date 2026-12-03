@@ -9,6 +9,7 @@
 #include "config.h"
 #include "kernel.h"
 #include "lcd.h"
+#include "font.h"
 #include "lang.h"
 #include "sound.h"
 #include "backlight.h"
@@ -349,6 +350,332 @@ int fruit_volume_screen(void)
     global_status.last_volume_change = 0;
     sb_set_persistent_title(had_title ? prev_title : NULL, prev_icon, SCREEN_MAIN);
     ui_scene_close_modal(&scene, ret != MENU_ATTACHED_USB, "stock-volume-pop");
+    action_set_menu_back(prev_menu_back);
+    return ret;
+}
+
+/* --- 10-Band Vertical Scrim EQ Slider Screen --- */
+#include <stdio.h>
+#include "screens/settings/eq_settings.h"
+
+static const int eq_std_freqs[EQ_NUM_BANDS] = {
+    31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000
+};
+
+#define EQ_SLIDER_MIN_GAIN (-120) /* -12.0 dB */
+#define EQ_SLIDER_MAX_GAIN ( 120) /* +12.0 dB */
+#define EQ_SLIDER_STEP     (   5) /*   0.5 dB */
+
+static const char *eq_filter_label(enum eq_filter_type t)
+{
+    switch (t)
+    {
+        case EQ_FILTER_LOW_SHELF:  return "Low Shelf";
+        case EQ_FILTER_HIGH_SHELF: return "High Shelf";
+        case EQ_FILTER_PEAK:
+        default:                   return "Peak";
+    }
+}
+
+static void paint_eq_sliders(int focus, bool editing_gain, enum eq_filter_type gfilter)
+{
+    const int sb_h = 28;
+    struct ui_theme theme;
+    struct ui_album_palette palette;
+    ui_theme_snapshot(&theme);
+    album_palette_snapshot(&palette);
+
+    const unsigned bg = rgb24_to_565(ui_theme_color(&theme, UI_COLOR_BACKGROUND, &palette));
+    const unsigned accent = rgb24_to_565(ui_theme_color(&theme, UI_COLOR_ACCENT, &palette));
+    const unsigned fg = rgb24_to_565(ui_theme_color(&theme, UI_COLOR_FOREGROUND, &palette));
+    const unsigned muted = rgb24_to_565(ui_theme_color(&theme, UI_COLOR_MUTED, &palette));
+    const unsigned border_dim = color_blend(bg, fg, 95);
+    const unsigned track_left = color_blend(bg, LCD_BLACK, 110);
+    const unsigned track_right = color_blend(bg, fg, 35);
+    const unsigned fill_hi = color_blend(accent, LCD_WHITE, 70);
+    const unsigned fill_lo = color_blend(accent, bg, 55);
+    const unsigned dim_hi = color_blend(muted, fg, 60);
+    const unsigned dim_lo = color_blend(muted, bg, 80);
+
+    lcd_set_drawmode(DRMODE_SOLID);
+    lcd_set_foreground(bg);
+    lcd_fillrect(0, sb_h, LCD_WIDTH, LCD_HEIGHT - sb_h);
+
+    /* 1. Top global filter row (single active value, cycles on Select) */
+    const int row_y = sb_h + 6;
+    const int row_h = 24;
+    bool filter_focused = (focus < 0);
+    if (filter_focused)
+    {
+        lcd_set_foreground(fg);
+        lcd_fillrect(14, row_y + 2, 3, row_h - 4);
+    }
+    char fbuf[32];
+    snprintf(fbuf, sizeof(fbuf), "Filter: %s", eq_filter_label(gfilter));
+    lcd_setfont(FONT_UI);
+    int fw = 0, fh = 0;
+    lcd_getstringsize(fbuf, &fw, &fh);
+    lcd_set_drawmode(DRMODE_FG);
+    lcd_set_foreground(filter_focused ? fg : muted);
+    lcd_putsxy((LCD_WIDTH - fw) / 2, row_y + (row_h - fh) / 2, fbuf);
+
+    /* 2. Ten 90-degree rotated Scrim vertical slider bars (no Hz labels) */
+    const int bar_w = 16;
+    const int bar_gap = 12;
+    const int total_w = EQ_NUM_BANDS * bar_w + (EQ_NUM_BANDS - 1) * bar_gap;
+    const int x0 = (LCD_WIDTH - total_w) / 2;
+    const int bar_y = sb_h + 38;
+    const int bar_h = 136;
+    const int mid_y = bar_y + bar_h / 2;
+    const int inner_h = bar_h - 2;
+    const int half_h = inner_h / 2;
+
+    /* Subtle 0.0 center reference line behind bars */
+    lcd_set_drawmode(DRMODE_SOLID);
+    lcd_set_foreground(color_blend(bg, fg, 45));
+    lcd_hline(x0 - 8, x0 + total_w + 7, mid_y);
+
+    for (int i = 0; i < EQ_NUM_BANDS; i++)
+    {
+        int bx = x0 + i * (bar_w + bar_gap);
+        bool is_sel = (focus == i);
+        bool is_edit = (is_sel && editing_gain);
+        int gain = global_settings.eq_band_settings[i].gain;
+        if (gain < EQ_SLIDER_MIN_GAIN) gain = EQ_SLIDER_MIN_GAIN;
+        if (gain > EQ_SLIDER_MAX_GAIN) gain = EQ_SLIDER_MAX_GAIN;
+
+        /* Dark inset vertical track (90-deg rotated Scrim trough) */
+        for (int col = 1; col < bar_w - 1; col++)
+        {
+            unsigned a = (unsigned)((col - 1) * 255 / MAX(1, bar_w - 3));
+            lcd_set_foreground(color_blend(track_left, track_right, a));
+            lcd_vline(bx + col, bar_y + 1, bar_y + bar_h - 2);
+        }
+
+        /* Vertical fill from center (up for +gain, down for -gain) */
+        if (gain != 0)
+        {
+            int px = (abs(gain) * half_h + EQ_SLIDER_MAX_GAIN / 2) / EQ_SLIDER_MAX_GAIN;
+            if (px < 1) px = 1;
+            if (px > half_h) px = half_h;
+            int fy0 = (gain > 0) ? (mid_y - px) : mid_y;
+            int fy1 = (gain > 0) ? (mid_y - 1) : (mid_y + px - 1);
+
+            for (int col = 1; col < bar_w - 1; col++)
+            {
+                unsigned a = (unsigned)((col - 1) * 255 / MAX(1, bar_w - 3));
+                unsigned fill_col = is_sel ? color_blend(fill_hi, fill_lo, a)
+                                           : color_blend(dim_hi, dim_lo, a);
+                lcd_set_foreground(fill_col);
+                lcd_vline(bx + col, fy0, fy1);
+            }
+        }
+        else
+        {
+            /* 0.0 center marker inside bar */
+            lcd_set_foreground(is_sel ? fg : muted);
+            lcd_hline(bx + 2, bx + bar_w - 3, mid_y);
+        }
+
+        /* Outer border: dim unfocused, bright white focused, double-ring editing */
+        lcd_set_foreground(is_edit ? accent : (is_sel ? fg : border_dim));
+        lcd_drawrect(bx, bar_y, bar_w, bar_h);
+        if (is_edit)
+        {
+            lcd_set_foreground(fg);
+            lcd_drawrect(bx - 1, bar_y - 1, bar_w + 2, bar_h + 2);
+        }
+    }
+
+    /* 3. Bottom live Gain value (number only, no "dB" suffix) */
+    int show_band = (focus >= 0) ? focus : 0;
+    int g = global_settings.eq_band_settings[show_band].gain;
+    int ag = abs(g);
+    char gbuf[16];
+    if (g > 0)
+        snprintf(gbuf, sizeof(gbuf), "+%d.%d", ag / 10, ag % 10);
+    else if (g < 0)
+        snprintf(gbuf, sizeof(gbuf), "-%d.%d", ag / 10, ag % 10);
+    else
+        snprintf(gbuf, sizeof(gbuf), "0.0");
+
+    lcd_setfont(FONT_UI);
+    int gw = 0, gh = 0;
+    lcd_getstringsize(gbuf, &gw, &gh);
+    lcd_set_drawmode(DRMODE_FG);
+    lcd_set_foreground((focus >= 0) ? fg : muted);
+    int gx = x0 + show_band * (bar_w + bar_gap) + (bar_w - gw) / 2;
+    if (gx < 8) gx = 8;
+    if (gx + gw > LCD_WIDTH - 8) gx = LCD_WIDTH - 8 - gw;
+    lcd_putsxy(gx, bar_y + bar_h + 6, gbuf);
+
+    sb_update(SCREEN_MAIN, true);
+    ui_mark_dirty(SCREEN_MAIN);
+    ui_flush_dirty();
+}
+
+int eq_slider_screen(void)
+{
+    /* Ensure standard 10-band frequencies and Auto Precut are active */
+    global_settings.eq_auto_headroom = true;
+    for (int i = 0; i < EQ_NUM_BANDS; i++)
+    {
+        if (global_settings.eq_band_settings[i].cutoff <= 0)
+            global_settings.eq_band_settings[i].cutoff = eq_std_freqs[i];
+        if (global_settings.eq_band_settings[i].q <= 0)
+            global_settings.eq_band_settings[i].q = 10;
+    }
+
+    /* Global filter state initialized from band 0 */
+    enum eq_filter_type gfilter = global_settings.eq_band_settings[0].type;
+
+    char prev_title[MAX_PATH];
+    enum themable_icons prev_icon = Icon_NOICON;
+    bool had_title = sb_get_persistent_title(SCREEN_MAIN, prev_title,
+                                             sizeof(prev_title), &prev_icon);
+    sb_set_persistent_title(str(LANG_EQUALIZER), Icon_NOICON, SCREEN_MAIN);
+
+    bool prev_menu_back = action_set_menu_back(true);
+    struct ui_scene scene = {0};
+    ui_scene_open_page(&scene, "stock-eq-push");
+
+    /* Default focus: top global Filter (-1); clockwise scrolls to band 0..9 */
+    int focus = -1;
+    bool editing_gain = false;
+    bool changed = false;
+    paint_eq_sliders(focus, editing_gain, gfilter);
+
+    int ret = 0;
+    bool done = false;
+    while (!done)
+    {
+        int action = get_action(CONTEXT_SETTINGS, lcd_active() ? HZ : TIMEOUT_BLOCK);
+        switch (action)
+        {
+            case ACTION_SETTINGS_INC:
+            case ACTION_SETTINGS_INCREPEAT:
+            case ACTION_SETTINGS_INCBIGSTEP:
+                if (editing_gain && focus >= 0)
+                {
+                    int g = global_settings.eq_band_settings[focus].gain;
+                    if (g < EQ_SLIDER_MAX_GAIN)
+                    {
+                        g = MIN(EQ_SLIDER_MAX_GAIN, g + EQ_SLIDER_STEP);
+                        global_settings.eq_band_settings[focus].gain = g;
+                        global_settings.eq_enabled = true;
+                        eq_apply();
+                        changed = true;
+                        paint_eq_sliders(focus, editing_gain, gfilter);
+                    }
+                }
+                else if (focus < EQ_NUM_BANDS - 1)
+                {
+                    focus++;
+                    paint_eq_sliders(focus, editing_gain, gfilter);
+                }
+                break;
+
+            case ACTION_SETTINGS_DEC:
+            case ACTION_SETTINGS_DECREPEAT:
+            case ACTION_SETTINGS_DECBIGSTEP:
+                if (editing_gain && focus >= 0)
+                {
+                    int g = global_settings.eq_band_settings[focus].gain;
+                    if (g > EQ_SLIDER_MIN_GAIN)
+                    {
+                        g = MAX(EQ_SLIDER_MIN_GAIN, g - EQ_SLIDER_STEP);
+                        global_settings.eq_band_settings[focus].gain = g;
+                        global_settings.eq_enabled = true;
+                        eq_apply();
+                        changed = true;
+                        paint_eq_sliders(focus, editing_gain, gfilter);
+                    }
+                }
+                else if (focus > -1)
+                {
+                    focus--;
+                    paint_eq_sliders(focus, editing_gain, gfilter);
+                }
+                break;
+
+            case ACTION_STD_OK:
+                if (focus < 0)
+                {
+                    /* Cycle global filter: Low Shelf -> Peak -> High Shelf */
+                    gfilter = (gfilter == EQ_FILTER_LOW_SHELF)  ? EQ_FILTER_PEAK :
+                              (gfilter == EQ_FILTER_PEAK)       ? EQ_FILTER_HIGH_SHELF :
+                                                                  EQ_FILTER_LOW_SHELF;
+                    for (int i = 0; i < EQ_NUM_BANDS; i++)
+                        global_settings.eq_band_settings[i].type = gfilter;
+                    global_settings.eq_enabled = true;
+                    eq_apply();
+                    changed = true;
+                    paint_eq_sliders(focus, editing_gain, gfilter);
+                }
+                else
+                {
+                    editing_gain = !editing_gain;
+                    paint_eq_sliders(focus, editing_gain, gfilter);
+                }
+                break;
+
+            case ACTION_STD_PREV:
+            case ACTION_STD_PREVREPEAT:
+                if (editing_gain)
+                {
+                    /* Previous unlocks Gain editing back to band selection */
+                    editing_gain = false;
+                    paint_eq_sliders(focus, editing_gain, gfilter);
+                }
+                else if (focus > -1)
+                {
+                    focus--;
+                    paint_eq_sliders(focus, editing_gain, gfilter);
+                }
+                break;
+
+            case ACTION_STD_NEXT:
+            case ACTION_STD_NEXTREPEAT:
+                if (!editing_gain && focus < EQ_NUM_BANDS - 1)
+                {
+                    focus++;
+                    paint_eq_sliders(focus, editing_gain, gfilter);
+                }
+                break;
+
+            case ACTION_STD_CANCEL:
+            case ACTION_STD_MENU:
+                if (changed)
+                    settings_save();
+                done = true;
+                break;
+
+            case ACTION_REDRAW:
+                paint_eq_sliders(focus, editing_gain, gfilter);
+                break;
+
+            case ACTION_NONE:
+                if (lcd_active())
+                {
+                    sb_update(SCREEN_MAIN, false);
+                    ui_flush_dirty();
+                }
+                break;
+
+            default:
+                if (default_event_handler(action) == SYS_USB_CONNECTED)
+                {
+                    if (changed)
+                        settings_save();
+                    ret = MENU_ATTACHED_USB;
+                    done = true;
+                }
+                break;
+        }
+    }
+
+    sb_set_persistent_title(had_title ? prev_title : NULL, prev_icon, SCREEN_MAIN);
+    ui_scene_close_modal(&scene, ret != MENU_ATTACHED_USB, "stock-eq-pop");
     action_set_menu_back(prev_menu_back);
     return ret;
 }
