@@ -366,18 +366,7 @@ static const int eq_std_freqs[EQ_NUM_BANDS] = {
 #define EQ_SLIDER_MAX_GAIN ( 120) /* +12.0 dB */
 #define EQ_SLIDER_STEP     (   5) /*   0.5 dB */
 
-static const char *eq_filter_label(enum eq_filter_type t)
-{
-    switch (t)
-    {
-        case EQ_FILTER_LOW_SHELF:  return "Low Shelf";
-        case EQ_FILTER_HIGH_SHELF: return "High Shelf";
-        case EQ_FILTER_PEAK:
-        default:                   return "Peak";
-    }
-}
-
-static void paint_eq_sliders(int focus, bool editing_gain, enum eq_filter_type gfilter)
+static void paint_eq_sliders(int focus, bool editing_gain)
 {
     const int sb_h = 28;
     struct ui_theme theme;
@@ -401,18 +390,21 @@ static void paint_eq_sliders(int focus, bool editing_gain, enum eq_filter_type g
     lcd_set_foreground(bg);
     lcd_fillrect(0, sb_h, LCD_WIDTH, LCD_HEIGHT - sb_h);
 
-    /* 1. Top global filter row (single active value, cycles on Select) */
+    /* 1. Top live Precut Gain readout (no dB label) */
     const int row_y = sb_h + 6;
     const int row_h = 24;
-    bool filter_focused = (focus < 0);
-    char fbuf[32];
-    snprintf(fbuf, sizeof(fbuf), "Filter: %s", eq_filter_label(gfilter));
+    int pre = global_settings.eq_precut;
+    char pbuf[32];
+    if (pre > 0)
+        snprintf(pbuf, sizeof(pbuf), "Precut: -%d.%d", pre / 10, pre % 10);
+    else
+        snprintf(pbuf, sizeof(pbuf), "Precut: 0.0");
     lcd_setfont(FONT_UI);
-    int fw = 0, fh = 0;
-    lcd_getstringsize(fbuf, &fw, &fh);
+    int pw = 0, ph = 0;
+    lcd_getstringsize(pbuf, &pw, &ph);
     lcd_set_drawmode(DRMODE_FG);
-    lcd_set_foreground(filter_focused ? fg : muted);
-    lcd_putsxy((LCD_WIDTH - fw) / 2, row_y + (row_h - fh) / 2, fbuf);
+    lcd_set_foreground(muted);
+    lcd_putsxy((LCD_WIDTH - pw) / 2, row_y + (row_h - ph) / 2, pbuf);
 
     /* 2. Ten 90-degree rotated Scrim vertical slider bars (no Hz labels) */
     const int bar_w = 16;
@@ -482,27 +474,29 @@ static void paint_eq_sliders(int focus, bool editing_gain, enum eq_filter_type g
         }
     }
 
-    /* 3. Bottom live Gain value (number only, no "dB" suffix) */
-    int show_band = (focus >= 0) ? focus : 0;
-    int g = global_settings.eq_band_settings[show_band].gain;
-    int ag = abs(g);
-    char gbuf[16];
-    if (g > 0)
-        snprintf(gbuf, sizeof(gbuf), "+%d.%d", ag / 10, ag % 10);
-    else if (g < 0)
-        snprintf(gbuf, sizeof(gbuf), "-%d.%d", ag / 10, ag % 10);
-    else
-        snprintf(gbuf, sizeof(gbuf), "0.0");
+    /* 3. Bottom live Gain value: only shown when a band is hovered (focus >= 0) */
+    if (focus >= 0)
+    {
+        int g = global_settings.eq_band_settings[focus].gain;
+        int ag = abs(g);
+        char gbuf[16];
+        if (g > 0)
+            snprintf(gbuf, sizeof(gbuf), "+%d.%d", ag / 10, ag % 10);
+        else if (g < 0)
+            snprintf(gbuf, sizeof(gbuf), "-%d.%d", ag / 10, ag % 10);
+        else
+            snprintf(gbuf, sizeof(gbuf), "0.0");
 
-    lcd_setfont(FONT_UI);
-    int gw = 0, gh = 0;
-    lcd_getstringsize(gbuf, &gw, &gh);
-    lcd_set_drawmode(DRMODE_FG);
-    lcd_set_foreground((focus >= 0) ? fg : muted);
-    int gx = x0 + show_band * (bar_w + bar_gap) + (bar_w - gw) / 2;
-    if (gx < 8) gx = 8;
-    if (gx + gw > LCD_WIDTH - 8) gx = LCD_WIDTH - 8 - gw;
-    lcd_putsxy(gx, bar_y + bar_h + 6, gbuf);
+        lcd_setfont(FONT_UI);
+        int gw = 0, gh = 0;
+        lcd_getstringsize(gbuf, &gw, &gh);
+        lcd_set_drawmode(DRMODE_FG);
+        lcd_set_foreground(fg);
+        int gx = x0 + focus * (bar_w + bar_gap) + (bar_w - gw) / 2;
+        if (gx < 8) gx = 8;
+        if (gx + gw > LCD_WIDTH - 8) gx = LCD_WIDTH - 8 - gw;
+        lcd_putsxy(gx, bar_y + bar_h + 6, gbuf);
+    }
 
     sb_update(SCREEN_MAIN, true);
     ui_mark_dirty(SCREEN_MAIN);
@@ -511,18 +505,16 @@ static void paint_eq_sliders(int focus, bool editing_gain, enum eq_filter_type g
 
 int eq_slider_screen(void)
 {
-    /* Ensure standard 10-band frequencies and Auto Precut are active */
+    /* Peak-only 10-band EQ with standard frequencies and Auto Precut */
     global_settings.eq_auto_headroom = true;
     for (int i = 0; i < EQ_NUM_BANDS; i++)
     {
+        global_settings.eq_band_settings[i].type = EQ_FILTER_PEAK;
         if (global_settings.eq_band_settings[i].cutoff <= 0)
             global_settings.eq_band_settings[i].cutoff = eq_std_freqs[i];
         if (global_settings.eq_band_settings[i].q <= 0)
             global_settings.eq_band_settings[i].q = 10;
     }
-
-    /* Global filter state initialized from band 0 */
-    enum eq_filter_type gfilter = global_settings.eq_band_settings[0].type;
 
     char prev_title[MAX_PATH];
     enum themable_icons prev_icon = Icon_NOICON;
@@ -534,11 +526,11 @@ int eq_slider_screen(void)
     struct ui_scene scene = {0};
     ui_scene_open_page(&scene, "stock-eq-push");
 
-    /* Default focus: top global Filter (-1); clockwise scrolls to band 0..9 */
+    /* Start un-hovered (-1); clockwise scroll hovers band 0..9 and reveals value */
     int focus = -1;
     bool editing_gain = false;
     bool changed = false;
-    paint_eq_sliders(focus, editing_gain, gfilter);
+    paint_eq_sliders(focus, editing_gain);
 
     int ret = 0;
     bool done = false;
@@ -560,13 +552,13 @@ int eq_slider_screen(void)
                         global_settings.eq_enabled = true;
                         eq_apply();
                         changed = true;
-                        paint_eq_sliders(focus, editing_gain, gfilter);
+                        paint_eq_sliders(focus, editing_gain);
                     }
                 }
                 else if (focus < EQ_NUM_BANDS - 1)
                 {
                     focus++;
-                    paint_eq_sliders(focus, editing_gain, gfilter);
+                    paint_eq_sliders(focus, editing_gain);
                 }
                 break;
 
@@ -583,34 +575,21 @@ int eq_slider_screen(void)
                         global_settings.eq_enabled = true;
                         eq_apply();
                         changed = true;
-                        paint_eq_sliders(focus, editing_gain, gfilter);
+                        paint_eq_sliders(focus, editing_gain);
                     }
                 }
                 else if (focus > -1)
                 {
                     focus--;
-                    paint_eq_sliders(focus, editing_gain, gfilter);
+                    paint_eq_sliders(focus, editing_gain);
                 }
                 break;
 
             case ACTION_STD_OK:
-                if (focus < 0)
-                {
-                    /* Cycle global filter: Low Shelf -> Peak -> High Shelf */
-                    gfilter = (gfilter == EQ_FILTER_LOW_SHELF)  ? EQ_FILTER_PEAK :
-                              (gfilter == EQ_FILTER_PEAK)       ? EQ_FILTER_HIGH_SHELF :
-                                                                  EQ_FILTER_LOW_SHELF;
-                    for (int i = 0; i < EQ_NUM_BANDS; i++)
-                        global_settings.eq_band_settings[i].type = gfilter;
-                    global_settings.eq_enabled = true;
-                    eq_apply();
-                    changed = true;
-                    paint_eq_sliders(focus, editing_gain, gfilter);
-                }
-                else
+                if (focus >= 0)
                 {
                     editing_gain = !editing_gain;
-                    paint_eq_sliders(focus, editing_gain, gfilter);
+                    paint_eq_sliders(focus, editing_gain);
                 }
                 break;
 
@@ -620,12 +599,12 @@ int eq_slider_screen(void)
                 {
                     /* Previous unlocks Gain editing back to band selection */
                     editing_gain = false;
-                    paint_eq_sliders(focus, editing_gain, gfilter);
+                    paint_eq_sliders(focus, editing_gain);
                 }
                 else if (focus > -1)
                 {
                     focus--;
-                    paint_eq_sliders(focus, editing_gain, gfilter);
+                    paint_eq_sliders(focus, editing_gain);
                 }
                 break;
 
@@ -634,7 +613,7 @@ int eq_slider_screen(void)
                 if (!editing_gain && focus < EQ_NUM_BANDS - 1)
                 {
                     focus++;
-                    paint_eq_sliders(focus, editing_gain, gfilter);
+                    paint_eq_sliders(focus, editing_gain);
                 }
                 break;
 
@@ -646,7 +625,7 @@ int eq_slider_screen(void)
                 break;
 
             case ACTION_REDRAW:
-                paint_eq_sliders(focus, editing_gain, gfilter);
+                paint_eq_sliders(focus, editing_gain);
                 break;
 
             case ACTION_NONE:

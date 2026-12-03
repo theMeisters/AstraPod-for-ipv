@@ -512,7 +512,7 @@ static int32_t get_precut_talkid(int value, int unit)
 }
 
 struct eq_band_setting eq_defaults[EQ_NUM_BANDS] = {
-    { EQ_FILTER_LOW_SHELF, 32, 7, 0 },
+    { EQ_FILTER_PEAK, 32, 10, 0 },
     { EQ_FILTER_PEAK, 64, 10, 0 },
     { EQ_FILTER_PEAK, 125, 10, 0 },
     { EQ_FILTER_PEAK, 250, 10, 0 },
@@ -521,7 +521,7 @@ struct eq_band_setting eq_defaults[EQ_NUM_BANDS] = {
     { EQ_FILTER_PEAK, 2000, 10, 0 },
     { EQ_FILTER_PEAK, 4000, 10, 0 },
     { EQ_FILTER_PEAK, 8000, 10, 0 },
-    { EQ_FILTER_HIGH_SHELF, 16000, 7, 0 },
+    { EQ_FILTER_PEAK, 16000, 10, 0 },
 };
 
 /* Item 0 is the hotkey button; 1..4 are the configurable rows at the bottom
