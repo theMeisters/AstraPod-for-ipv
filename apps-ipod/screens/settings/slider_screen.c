@@ -390,10 +390,10 @@ static void paint_eq_sliders(int focus, bool editing_gain)
     lcd_set_foreground(bg);
     lcd_fillrect(0, sb_h, LCD_WIDTH, LCD_HEIGHT - sb_h);
 
-    /* 1. Top live Precut Gain readout (no dB label) */
+    /* 1. Top live Precut Gain preview (applied on exit with analog vol comp) */
     const int row_y = sb_h + 6;
     const int row_h = 24;
-    int pre = global_settings.eq_precut;
+    int pre = eq_compute_precut();
     char pbuf[32];
     if (pre > 0)
         snprintf(pbuf, sizeof(pbuf), "Precut: -%d.%d", pre / 10, pre % 10);
@@ -516,6 +516,11 @@ int eq_slider_screen(void)
             global_settings.eq_band_settings[i].q = 10;
     }
 
+    /* Bypass digital precut & analog compensation during live editing so
+     * boosting a band never drops overall perceived volume mid-edit. */
+    eq_set_editing_bypass_precut(true);
+    eq_apply();
+
     char prev_title[MAX_PATH];
     enum themable_icons prev_icon = Icon_NOICON;
     bool had_title = sb_get_persistent_title(SCREEN_MAIN, prev_title,
@@ -619,8 +624,6 @@ int eq_slider_screen(void)
 
             case ACTION_STD_CANCEL:
             case ACTION_STD_MENU:
-                if (changed)
-                    settings_save();
                 done = true;
                 break;
 
@@ -639,13 +642,20 @@ int eq_slider_screen(void)
             default:
                 if (default_event_handler(action) == SYS_USB_CONNECTED)
                 {
-                    if (changed)
-                        settings_save();
                     ret = MENU_ATTACHED_USB;
                     done = true;
                 }
                 break;
         }
+    }
+
+    /* Re-enable digital Precut + automatic analog volume compensation on exit */
+    eq_set_editing_bypass_precut(false);
+    eq_apply();
+    if (changed)
+    {
+        settings_save();
+        status_save(true);
     }
 
     sb_set_persistent_title(had_title ? prev_title : NULL, prev_icon, SCREEN_MAIN);

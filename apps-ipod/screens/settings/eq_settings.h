@@ -28,8 +28,13 @@
 extern struct eq_band_setting eq_defaults[EQ_NUM_BANDS];
 
 /* Sends every EQ setting to the DSP, first setting precut from the curve
- * when Auto Headroom is on. */
+ * when Auto Headroom is on, and applying analog volume compensation. */
 void eq_apply(void);
+/* Compute the required Auto Precut (tenths of a dB) for the current bands. */
+int eq_compute_precut(void);
+/* While editing in the EQ slider screen, bypass digital precut and analog
+ * compensation so band boosts do not drop perceived loudness mid-edit. */
+void eq_set_editing_bypass_precut(bool bypass);
 /* The DSP's output rate, which the filters are designed at. */
 unsigned int eq_dsp_frequency(void);
 /* Asks for a name and saves the bands to EQS_DIR, leaving the path written

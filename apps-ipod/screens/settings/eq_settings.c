@@ -50,6 +50,7 @@
 #include "pcm_sampr.h"
 #include "eq_curve.h"
 #include "eq_editor.h"
+#include "system/volume.h"
 
 /*
  * Utility functions
@@ -84,13 +85,66 @@ unsigned int eq_dsp_frequency(void)
     return fs >= 8000 ? fs : HW_SAMPR_DEFAULT;
 }
 
+static bool eq_vol_comp_inited = false;
+static int eq_vol_comp_applied = 0;
+static bool eq_editing_bypass_precut = false;
+
+int eq_compute_precut(void)
+{
+    return eq_curve_headroom(eq_curve_peak(
+        global_settings.eq_band_settings, eq_dsp_frequency()));
+}
+
+void eq_set_editing_bypass_precut(bool bypass)
+{
+    eq_editing_bypass_precut = bypass;
+}
+
 void eq_apply(void)
 {
     if (global_settings.eq_auto_headroom)
-        global_settings.eq_precut = eq_curve_headroom(eq_curve_peak(
-            global_settings.eq_band_settings, eq_dsp_frequency()));
+        global_settings.eq_precut = eq_compute_precut();
+
+    int active_precut = (global_settings.eq_enabled && !eq_editing_bypass_precut)
+                        ? global_settings.eq_precut : 0;
+    int target_comp = (active_precut + 5) / 10; /* nearest whole dB */
+
+    if (!eq_vol_comp_inited)
+    {
+        /* First call on boot: global_status.volume already includes any
+         * persisted compensation from the previous session. */
+        eq_vol_comp_inited = true;
+        eq_vol_comp_applied = target_comp;
+    }
+    else
+    {
+        int delta = target_comp - eq_vol_comp_applied;
+        if (delta != 0)
+        {
+            int min_v = sound_min(SOUND_VOLUME);
+            int max_v = MIN(sound_max(SOUND_VOLUME), global_settings.volume_limit);
+            if (max_v < min_v) max_v = min_v;
+            int old_v = global_status.volume;
+            int new_v = old_v + delta;
+            if (new_v < min_v) new_v = min_v;
+            if (new_v > max_v) new_v = max_v;
+            if (new_v != old_v)
+            {
+                global_status.volume = new_v;
+                setvol();
+                eq_vol_comp_applied += (new_v - old_v);
+                if (eq_vol_comp_applied < 0)
+                    eq_vol_comp_applied = 0;
+            }
+            else if (target_comp == 0)
+            {
+                eq_vol_comp_applied = 0;
+            }
+        }
+    }
+
     dsp_eq_enable(global_settings.eq_enabled);
-    dsp_set_eq_precut(global_settings.eq_precut);
+    dsp_set_eq_precut(active_precut);
     /* Update all bands */
     for(int i = 0; i < EQ_NUM_BANDS; i++) {
         dsp_set_eq_coefs(i, &global_settings.eq_band_settings[i]);
