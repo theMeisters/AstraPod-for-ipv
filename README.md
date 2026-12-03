@@ -42,7 +42,7 @@ It replaces Rockbox's legacy skin engine with a single dark UI (**Scrim**), pixe
 
 ## Screenshots
 
-Captured from the 64 MB `ipodvideo` simulator (**v1.0.0**):
+Captured from the 64 MB `ipodvideo` simulator (**v1.0.1**):
 
 ### Screens
 
@@ -83,11 +83,11 @@ Captured from the 64 MB `ipodvideo` simulator (**v1.0.0**):
 
 ## Installing on iPod Video 5.5G
 
-Prebuilt packages are on [**GitHub Releases**](https://github.com/theMeisters/AstraPod-for-ipv/releases/latest) and the [`prebuilt-ipodvideo`](https://github.com/theMeisters/AstraPod-for-ipv/tree/prebuilt-ipodvideo) branch.
+Prebuilt packages are on [**GitHub Releases**](https://github.com/theMeisters/Brik-AstraPod-derived-5.5g-lite-ver/releases/latest) and the [`prebuilt-ipodvideo`](https://github.com/theMeisters/Brik-AstraPod-derived-5.5g-lite-ver/tree/prebuilt-ipodvideo) branch.
 
 | File | What it is | SHA-256 |
 | --- | --- | --- |
-| **`astrapod-ipodvideo.zip`** (~47 MB) | The **firmware + UI + fonts** (`.rockbox/` folder). | `9c739f3e6eab66fad078c37383e25302f93c5a9fb4dc25d573a91396aa9ff498` |
+| **`astrapod-ipodvideo.zip`** (~47 MB) | The **firmware + UI + fonts** (`.rockbox/` folder). | `9767bd607de38c1315dfaeb8224cf2b7f1fcf0f5f95d2ee7a528bdea0ac82df5` |
 | **`astrapod-bootloader-5g.zip`** (~156 KB) | The **Rockbox bootloader** (only needed for first-time setup). | `02774ca50854d2670c1a873293a66c8d6f3628cb72e7a4aaf9a97ecf0f277a0b` |
 
 ### 1. First-time installation (stock iPod without Rockbox)
