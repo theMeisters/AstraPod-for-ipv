@@ -94,3 +94,56 @@ void beep_play(unsigned int frequency, unsigned int duration,
         audiohw_idle_powerup();
 #endif
 }
+
+/* Synthesize a short damped ~1400 Hz acoustic "tok" for natural headphone
+ * keyclick feedback without harsh square-wave harmonics or DC click. */
+void beep_play_click(unsigned int amplitude)
+{
+    mixer_channel_stop(PCM_MIXER_CHAN_BEEP);
+
+    if (amplitude == 0)
+        return;
+    if (amplitude > INT16_MAX)
+        amplitude = INT16_MAX;
+
+    uint32_t fout = mixer_get_frequency();
+    int count = (int)((fout * 3) / 2000); /* ~1.5 ms */
+    if (count < 8)
+        count = 8;
+    if (count > BEEP_BUF_COUNT)
+        count = BEEP_BUF_COUNT;
+
+    uint32_t phase = 0;
+    uint32_t step = fp_div(1400, fout, 32);
+
+    for (int i = 0; i < count; i++)
+    {
+        /* Parabolic sine approximation from top 16 bits of phase:
+         * x in [-32768..32767], y = 4*x*(1 - |x|) in [-32768..32767]. */
+        int32_t x = (int16_t)(phase >> 16);
+        int32_t ax = x < 0 ? -x : x;
+        int32_t wave = (x * (32768 - ax)) >> 13; /* +/-32768 */
+
+        /* Quadratic decay envelope from 1.0 -> 0.0 */
+        int32_t rem = count - i;
+        int32_t env = (rem * rem) / count;
+        int32_t sample = (wave * (int32_t)amplitude) >> 15;
+        sample = (sample * env) / count;
+
+        int16_t s = (int16_t)sample;
+        beep_buf[i * 2]     = s;
+        beep_buf[i * 2 + 1] = s;
+        phase += step;
+    }
+
+    beep_count = 0;
+    mixer_channel_set_amplitude(PCM_MIXER_CHAN_BEEP, MIX_AMP_UNITY);
+    static struct mixer_play_cbs cbs;
+    cbs.get_more = NULL;
+    mixer_channel_play_data(PCM_MIXER_CHAN_BEEP, &cbs, beep_buf,
+                            (size_t)count * 2 * sizeof(int16_t));
+#ifdef HAVE_CS42L55
+    if (mixer_channel_status(PCM_MIXER_CHAN_PLAYBACK) == CHANNEL_STOPPED)
+        audiohw_idle_powerup();
+#endif
+}
