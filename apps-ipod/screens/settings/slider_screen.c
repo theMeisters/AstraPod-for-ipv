@@ -622,6 +622,27 @@ int eq_slider_screen(void)
                 }
                 break;
 
+            case ACTION_STD_CONTEXT:
+            {
+                action_wait_for_release();
+                MENUITEM_STRINGLIST(eq_ctx_menu, ID2P(LANG_ONPLAY_MENU_TITLE),
+                                    NULL, "Save EQ");
+                int choice = do_menu(&eq_ctx_menu, NULL, NULL, false);
+                if (choice == 0)
+                {
+                    char path[MAX_PATH];
+                    eq_save_preset(path, sizeof(path));
+                }
+                else if (choice == MENU_ATTACHED_USB)
+                {
+                    ret = MENU_ATTACHED_USB;
+                    done = true;
+                    break;
+                }
+                paint_eq_sliders(focus, editing_gain);
+                break;
+            }
+
             case ACTION_STD_CANCEL:
             case ACTION_STD_MENU:
                 done = true;

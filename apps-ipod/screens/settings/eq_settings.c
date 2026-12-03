@@ -513,21 +513,12 @@ static const struct menu_item_ex *eq_filter_menu(void)
 
 #include "screens/fruit_menu.h"
 
-static int eq_save_preset_action(void)
-{
-    char path[MAX_PATH];
-    eq_save_preset(path, sizeof(path));
-    return 0;
-}
-
 MENUITEM_FUNCTION(eq_edit, MENU_FUNC_CHECK_RETVAL, ID2P(LANG_EQUALIZER_EDIT),
                   eq_slider_screen, lowlatency_callback, Icon_EQ,
                   .settings = {.child_menu = eq_filter_menu});
 MENUITEM_FUNCTION(eq_presets, MENU_FUNC_CHECK_RETVAL,
                   ID2P(LANG_EQUALIZER_PRESETS),
                   eq_presets_screen, lowlatency_callback, Icon_NOICON);
-MENUITEM_FUNCTION(eq_save_preset_item, 0, "Save EQ",
-                  eq_save_preset_action, lowlatency_callback, Icon_NOICON);
 
 MAKE_MENU(equalizer_menu, ID2P(LANG_EQUALIZER), NULL, Icon_EQ,
-        &eq_enable, &eq_edit, &eq_presets, &eq_save_preset_item);
+        &eq_enable, &eq_edit, &eq_presets);
