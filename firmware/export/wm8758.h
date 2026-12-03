@@ -40,6 +40,8 @@ AUDIOHW_SETTING(MIC_GAIN,    "dB", 1,  1,   0,  63,  16, ((val) * 15) / 2 - 120)
 #endif /* HAVE_RECORDING */
 
 void audiohw_enable_lineout(bool enable);
+void audiohw_idle_powerdown(void);
+void audiohw_idle_powerup(void);
 
 #define RESET                   0x00
 #define RESET_RESET             0x0

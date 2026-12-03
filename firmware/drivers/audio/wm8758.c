@@ -170,8 +170,15 @@ void audiohw_set_lineout_volume(int vol_l, int vol_r)
     wmcodec_write(ROUT2VOL, amp_r | ROUT2VOL_ROUT2ZC | ROUT2VOL_OUT2VU);
 }
 
+static bool wm_idle_powered_down = false;
+static bool wm_lineout_enabled = false;
+
 void audiohw_enable_lineout(bool enable)
 {
+    wm_lineout_enabled = enable;
+    if (wm_idle_powered_down)
+        return;
+
     /* Initialize data without lineout enabling. */
     int pwrmgmt3_data  = PWRMGMT3_RMIXEN  | PWRMGMT3_LMIXEN
                        | PWRMGMT3_DACENR  | PWRMGMT3_DACENL;
@@ -181,6 +188,38 @@ void audiohw_enable_lineout(bool enable)
 
     /* Set register. */
     wmcodec_write(PWRMGMT3, pwrmgmt3_data);
+}
+
+void audiohw_idle_powerdown(void)
+{
+    if (wm_idle_powered_down)
+        return;
+
+    audiohw_mute(true);
+    wmcodec_write(PWRMGMT2, 0);
+    wmcodec_write(PWRMGMT3, 0);
+    /* Shut down PLL while keeping VMID (500k low-power) + bias alive
+     * so waking back up is pop-free and instant. */
+    wmcodec_write(PWRMGMT1, PWRMGMT1_BIASEN | PWRMGMT1_BUFIOEN
+                          | PWRMGMT1_VMIDSEL_500K);
+    wm_idle_powered_down = true;
+}
+
+void audiohw_idle_powerup(void)
+{
+    if (!wm_idle_powered_down)
+        return;
+
+    wmcodec_write(PWRMGMT1, PWRMGMT1_PLLEN | PWRMGMT1_BIASEN
+                          | PWRMGMT1_BUFIOEN | PWRMGMT1_VMIDSEL_100K);
+    int pwrmgmt3_data = PWRMGMT3_RMIXEN | PWRMGMT3_LMIXEN
+                      | PWRMGMT3_DACENR | PWRMGMT3_DACENL;
+    if (wm_lineout_enabled)
+        pwrmgmt3_data |= PWRMGMT3_LOUT2EN | PWRMGMT3_ROUT2EN;
+    wmcodec_write(PWRMGMT3, pwrmgmt3_data);
+    wmcodec_write(PWRMGMT2, PWRMGMT2_ROUT1EN | PWRMGMT2_LOUT1EN);
+    audiohw_mute(false);
+    wm_idle_powered_down = false;
 }
 
 void audiohw_set_bass(int value)
@@ -210,6 +249,7 @@ void audiohw_set_treble_cutoff(int value)
 /* Nice shutdown of WM8758 codec */
 void audiohw_close(void)
 {
+    wm_idle_powered_down = false;
     audiohw_mute(true);
 
     /* Disable Thermal shutdown */

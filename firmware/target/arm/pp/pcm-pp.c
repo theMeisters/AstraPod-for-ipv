@@ -27,6 +27,7 @@
 #include "pcm_sampr.h"
 #include "pcm-internal.h"
 #include "pcm_sink.h"
+#include "lcd.h"
 
 /** DMA **/
 
@@ -141,9 +142,11 @@ static inline unsigned long dma_tx_buf_prepare(const void *addr)
 
 static inline void dma_tx_start(bool begin)
 {
-    size_t size = max_dma_chunk_size;
+    /* When the LCD is off, use 8192-byte chunks (~46 ms at 44.1 kHz, ~21.5 FIQs/s)
+     * instead of 689-byte chunks (~256 FIQs/s) to cut CPU wakeups by ~12x. */
+    size_t size = lcd_active() ? (max_dma_chunk_size & ~(size_t)3) : 8192;
 
-    /* Not at least max_dma_chunk_size left or there would be less
+    /* Not at least size left or there would be less
      * than a FIFO's worth of data after this transfer? */
     if (size + 16*4 > dma_play_data.size)
         size = dma_play_data.size;

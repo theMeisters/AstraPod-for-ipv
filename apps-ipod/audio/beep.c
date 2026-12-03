@@ -86,6 +86,10 @@ void beep_play(unsigned int frequency, unsigned int duration,
     mixer_channel_set_amplitude(PCM_MIXER_CHAN_BEEP, MIX_AMP_UNITY);
     static struct mixer_play_cbs cbs;
     cbs.get_more = beep_count ? beep_get_more : NULL;
+#if defined(HAVE_WM8758) && !defined(SIMULATOR)
+    if (mixer_channel_status(PCM_MIXER_CHAN_PLAYBACK) == CHANNEL_STOPPED)
+        audiohw_idle_powerup();
+#endif
     mixer_channel_play_data(PCM_MIXER_CHAN_BEEP, &cbs, start, size);
 #ifdef HAVE_CS42L55
     /* pcmbuf_play_stop() leaves the codec powered down; it leaves PDN_CODEC
@@ -140,6 +144,10 @@ void beep_play_click(unsigned int amplitude)
     mixer_channel_set_amplitude(PCM_MIXER_CHAN_BEEP, MIX_AMP_UNITY);
     static struct mixer_play_cbs cbs;
     cbs.get_more = NULL;
+#if defined(HAVE_WM8758) && !defined(SIMULATOR)
+    if (mixer_channel_status(PCM_MIXER_CHAN_PLAYBACK) == CHANNEL_STOPPED)
+        audiohw_idle_powerup();
+#endif
     mixer_channel_play_data(PCM_MIXER_CHAN_BEEP, &cbs, beep_buf,
                             (size_t)count * 2 * sizeof(int16_t));
 #ifdef HAVE_CS42L55

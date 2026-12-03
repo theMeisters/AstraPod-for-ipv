@@ -47,4 +47,8 @@
 #define TIMEOUT_BLOCK   -1
 #define TIMEOUT_NOBLOCK  0
 
+#if NUM_CORES > 1
+bool core_needs_tick_wake(unsigned int core);
+#endif
+
 #endif /* KERNEL_H */

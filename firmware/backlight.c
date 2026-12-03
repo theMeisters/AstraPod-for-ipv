@@ -597,7 +597,22 @@ static void backlight_queue_wait(struct queue_event *ev)
         queue_wait_w_tmo(&backlight_queue, ev, FADE_DELAY);
     else
 #endif
-        queue_wait_w_tmo(&backlight_queue, ev, BACKLIGHT_THREAD_TIMEOUT);
+    {
+        bool any_timer = (backlight_timer > 0)
+#ifdef HAVE_LCD_SLEEP
+            || (lcd_sleep_timer > 0)
+#endif
+#ifdef HAVE_REMOTE_LCD
+            || (remote_backlight_timer > 0)
+#endif
+#ifdef HAVE_BUTTON_LIGHT
+            || (buttonlight_timer > 0)
+            || (buttonlight_ignored_timer > 0)
+#endif
+            || (backlight_ignored_timer > 0);
+        queue_wait_w_tmo(&backlight_queue, ev,
+                         any_timer ? BACKLIGHT_THREAD_TIMEOUT : TIMEOUT_BLOCK);
+    }
 }
 
 void backlight_thread(void)

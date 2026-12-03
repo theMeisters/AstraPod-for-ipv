@@ -1774,7 +1774,7 @@ static void NORETURN_ATTR buffering_thread(void)
             if (!filling) {
                 cancel_cpu_boost();
             }
-            queue_wait_w_tmo(&buffering_queue, &ev, filling ? 1 : HZ/2);
+            queue_wait_w_tmo(&buffering_queue, &ev, filling ? 1 : HZ*2);
         } else {
             filling = false;
             cancel_cpu_boost();

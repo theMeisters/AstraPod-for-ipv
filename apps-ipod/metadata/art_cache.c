@@ -2815,7 +2815,7 @@ static int aa_pass_alloc(size_t size)
 {
     if ((audio_status() & AUDIO_STATUS_PLAY) && core_allocatable() < size)
         return -1;
-    return core_alloc(size);
+    return core_alloc_free_space(size);
 }
 
 static enum bg_result aa_run_pass(void)
@@ -3159,7 +3159,7 @@ static void aa_handle_offer(void)
         aa_offer_retry(serial);
         return;
     }
-    wh = core_alloc(worksz);
+    wh = core_alloc_free_space(worksz);
     if (wh <= 0)
     {
         aa_offer_retry(serial);
@@ -3314,8 +3314,8 @@ static void aa_run_check(void)
     aa_chk_sizes[0] = '\0';
     aa_note("%s", aa_leaf(aa_chk.path));
 
-    wh = core_alloc(worksz);
-    sh = wh > 0 ? core_alloc(AA_TABLE_BYTES) : -1;
+    wh = core_alloc_free_space(worksz);
+    sh = wh > 0 ? core_alloc_free_space(AA_TABLE_BYTES) : -1;
     if (sh <= 0)
     {
         if (wh > 0)
@@ -3764,7 +3764,7 @@ static bool artist_decode(const struct aa_src *source, int dim)
     size_t bytes = BM_SCALED_SIZE(ARTIST_TILE_EDGE * ART_CACHE_COVER_MAX_ASPECT,
                                  ARTIST_TILE_EDGE, FORMAT_NATIVE, 0)
                    + IMAGE_DECODE_OVERHEAD;
-    int handle = core_alloc(bytes);
+    int handle = core_alloc_free_space(bytes);
     if (handle <= 0)
         return false;
     void *scratch = core_get_data_pinned(handle);

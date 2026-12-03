@@ -32,8 +32,9 @@ void TIMER1(void)
     call_tick_tasks();
 
 #if NUM_CORES > 1
-    /* Pulse the COP */
-    core_wake(COP);
+    /* Pulse the COP only if it actually has runnable or due timeout work */
+    if (core_needs_tick_wake(COP))
+        core_wake(COP);
 #endif /* NUM_CORES */
 }
 #endif

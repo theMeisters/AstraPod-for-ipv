@@ -244,7 +244,7 @@ bool itunes_art_open(bool (*stop)(void))
         goto fail;
     if (core_allocatable() < (size_t)capacity * 2 * sizeof(*images))
         goto fail;
-    images_handle = core_alloc((size_t)capacity * 2 * sizeof(*images));
+    images_handle = core_alloc_free_space((size_t)capacity * 2 * sizeof(*images));
     if (images_handle <= 0)
         goto fail;
     images = core_get_data_pinned(images_handle);
@@ -269,7 +269,7 @@ bool itunes_art_open(bool (*stop)(void))
         goto fail;
     if (core_allocatable() < (size_t)capacity * sizeof(*tracks))
         goto fail;
-    tracks_handle = core_alloc((size_t)capacity * sizeof(*tracks));
+    tracks_handle = core_alloc_free_space((size_t)capacity * sizeof(*tracks));
     if (tracks_handle <= 0)
         goto fail;
     tracks = core_get_data_pinned(tracks_handle);

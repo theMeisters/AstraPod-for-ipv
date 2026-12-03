@@ -185,7 +185,7 @@ static void scroll_thread(void)
 #if defined(HAVE_LCD_ENABLE) || defined(HAVE_LCD_SLEEP)
         if (!lcd_active())
         {
-            sleep(HZ);
+            sleep(HZ * 4);
             continue;
         }
 #endif

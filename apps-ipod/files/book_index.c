@@ -205,7 +205,7 @@ static bool copy_old(struct book_old *o)
 void book_index_begin(void)
 {
     writing = changed = false;
-    work_handle = core_alloc(sizeof(struct book_work));
+    work_handle = core_alloc_free_space(sizeof(struct book_work));
     if (work_handle <= 0)
     {
         work_handle = 0;

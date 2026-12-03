@@ -489,7 +489,7 @@ int sound_index_begin(int capacity, bool fresh)
         capacity += carried > 0 ? carried : file_count(SOUND_FILE);
     }
 
-    table_handle = core_alloc((size_t)capacity * sizeof (struct key_entry));
+    table_handle = core_alloc_free_space((size_t)capacity * sizeof (struct key_entry));
     if (table_handle <= 0)
         return SOUND_ERR_MEM;
 

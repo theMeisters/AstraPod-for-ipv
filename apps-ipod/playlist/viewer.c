@@ -108,6 +108,7 @@ struct playlist_buffer
 /* Global playlist viewer settings */
 struct playlist_viewer {
     const char *title;          /* Playlist Viewer list title                */
+    char title_buf[MAX_PATH];   /* Stripped title buffer for on-disk lists   */
     struct playlist_info* playlist; /* Playlist being viewed                 */
     int num_tracks;             /* Number of tracks in playlist              */
     int *initial_selection;     /* The initially selected track              */
@@ -468,7 +469,13 @@ static bool playlist_viewer_init(struct playlist_viewer * viewer,
             dir = "/";
             file = filename+1;
         }
-        viewer->title = file;
+        strlcpy(viewer->title_buf, file, sizeof(viewer->title_buf));
+        {
+            char *ext = strrchr(viewer->title_buf, '.');
+            if (ext && (!strcasecmp(ext, ".m3u8") || !strcasecmp(ext, ".m3u")))
+                *ext = '\0';
+        }
+        viewer->title = viewer->title_buf;
 
         if (require_index_buffer)
         {

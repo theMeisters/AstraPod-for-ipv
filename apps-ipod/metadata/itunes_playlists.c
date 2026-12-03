@@ -189,7 +189,7 @@ int itunes_playlists_import(void)
         goto out;
     if (core_allocatable() < (size_t)capacity * sizeof(*tracks))
         goto out;
-    tracks_handle = core_alloc((size_t)capacity * sizeof(*tracks));
+    tracks_handle = core_alloc_free_space((size_t)capacity * sizeof(*tracks));
     if (tracks_handle <= 0)
         goto out;
     tracks = core_get_data_pinned(tracks_handle);

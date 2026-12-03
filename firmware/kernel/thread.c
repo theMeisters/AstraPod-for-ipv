@@ -1612,3 +1612,17 @@ void INIT_ATTR init_threads(void)
     }
 #endif /* NUM_CORES */
 }
+
+#if NUM_CORES > 1
+bool core_needs_tick_wake(unsigned int core) ICODE_ATTR;
+bool core_needs_tick_wake(unsigned int core)
+{
+    struct core_entry *corep = __core_id_entry(core);
+    if (!RTR_EMPTY(&corep->rtr))
+        return true;
+    if (TMO_THREAD_FIRST(&corep->tmo) != NULL &&
+        !TIME_BEFORE(current_tick, corep->next_tmo_check))
+        return true;
+    return false;
+}
+#endif

@@ -243,9 +243,9 @@ static void codec_pcmbuf_insert_callback(
         {
             cancel_cpu_boost();
 
-            /* It may be awhile before space is available but we want
-               "instant" response to any message */
-            queue_wait_w_tmo(&codec_queue, NULL, HZ/20);
+            /* It may be awhile before space is available; queue messages
+               still wake this thread immediately. */
+            queue_wait_w_tmo(&codec_queue, NULL, HZ/5);
         }
         else
         {

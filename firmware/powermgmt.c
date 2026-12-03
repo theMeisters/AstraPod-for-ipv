@@ -777,8 +777,23 @@ static inline void power_thread_step(void)
             || charger_input_state == CHARGER
 #endif
     ) {
-        average_step(false);
-        battery_status_update();
+        /* When the screen is off, discharging on battery, and comfortably
+         * above low-battery threshold, sample the PMU ADC every 2.0s instead
+         * of every 500ms (4x fewer I2C transactions). */
+        static unsigned int adc_idle_div = 0;
+        bool slow_adc =
+#if defined(HAVE_LCD_ENABLE) || defined(HAVE_LCD_SLEEP)
+            !lcd_active() &&
+#endif
+            !usb_inserted() &&
+#if CONFIG_CHARGING >= CHARGING_MONITOR
+            charger_input_state != CHARGER &&
+#endif
+            percent_now >= 15;
+        if (!slow_adc || (++adc_idle_div & 3) == 0) {
+            average_step(false);
+            battery_status_update();
+        }
     }
     else if (percent_now < 8) {
         average_step(true);
