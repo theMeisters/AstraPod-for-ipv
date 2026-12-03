@@ -1,2 +1,2 @@
-b4b12b40a1dd865e08ba75163eddfd6ee0a77e4344181795685b9d8426a8d6b8  astrapod-ipodvideo.zip
+03e999986bbfee209957ded7af88b8f3b3ec8aba6c6e31ba63d704d2ac7b88f4  astrapod-ipodvideo.zip
 02774ca50854d2670c1a873293a66c8d6f3628cb72e7a4aaf9a97ecf0f277a0b  astrapod-bootloader-5g.zip
