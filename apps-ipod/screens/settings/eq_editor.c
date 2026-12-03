@@ -190,15 +190,15 @@ static void read_preset_files(void)
 static const char *preset_get_name(int item, void *data, char *buf, size_t len)
 {
     (void)data; (void)buf; (void)len;
-    if (item < BUILTIN_COUNT)
-        return str(builtin_presets[item].lang);
-    return preset_files[item - BUILTIN_COUNT];
+    if (item < 0 || item >= preset_file_count)
+        return "";
+    return preset_files[item];
 }
 
 static enum list_row_kind preset_get_kind(int item, void *data)
 {
-    (void)data;
-    return item < BUILTIN_COUNT ? LIST_ROW_ACTION : LIST_ROW_FILE;
+    (void)item; (void)data;
+    return LIST_ROW_FILE;
 }
 
 /* What was there before the list opened, put back on Menu. */
@@ -222,14 +222,30 @@ static int preset_action(int action, struct gui_synclist *lists)
     if (action == ACTION_STD_MENU)
         return ACTION_STD_CANCEL;
 
-    int sel = gui_synclist_get_sel_pos(lists);
-    if (sel != saved.auditioning && action != ACTION_REDRAW)
+    if (action == ACTION_STD_CONTEXT)
     {
-        saved.auditioning = sel;
-        if (sel < BUILTIN_COUNT)
-            apply_builtin(sel);
-        else
-            restore_saved();
+        int sel = gui_synclist_get_sel_pos(lists);
+        if (sel >= 0 && sel < preset_file_count)
+        {
+            MENUITEM_STRINGLIST(preset_ctx_menu, ID2P(LANG_ONPLAY_MENU_TITLE),
+                                NULL, ID2P(LANG_DELETE));
+            int choice = do_menu(&preset_ctx_menu, NULL, NULL, false);
+            if (choice == 0)
+            {
+                char path[MAX_PATH];
+                snprintf(path, sizeof(path), EQS_DIR "/%s.cfg", preset_files[sel]);
+                remove(path);
+                read_preset_files();
+                if (preset_file_count == 0)
+                    return ACTION_STD_CANCEL;
+                gui_synclist_set_nb_items(lists, preset_file_count);
+                if (sel >= preset_file_count)
+                    sel = preset_file_count - 1;
+                gui_synclist_select_item(lists, sel);
+                gui_synclist_draw(lists);
+            }
+            return ACTION_REDRAW;
+        }
     }
     return action;
 }
@@ -241,13 +257,19 @@ int eq_presets_screen(void)
     bool usb;
 
     read_preset_files();
+    if (preset_file_count == 0)
+    {
+        splash(HZ, "No Saved EQ");
+        return 0;
+    }
+
     memcpy(saved.bands, global_settings.eq_band_settings, sizeof saved.bands);
     saved.precut = global_settings.eq_precut;
     saved.enabled = global_settings.eq_enabled;
-    saved.auditioning = 0;      /* the row the list opens on plays nothing */
+    saved.auditioning = 0;
 
     simplelist_info_init(&info, str(LANG_EQUALIZER_PRESETS),
-                         BUILTIN_COUNT + preset_file_count, NULL);
+                         preset_file_count, NULL);
     info.get_name = preset_get_name;
     info.get_kind = preset_get_kind;
     info.action_callback = preset_action;
@@ -260,28 +282,19 @@ int eq_presets_screen(void)
     ui_scene_open_page(&scene, "eq-presets-push");
     usb = simplelist_show_list(&info);
     ui_scene_close_modal(&scene, !usb, "eq-presets-pop");
-    if (usb || info.selection < 0)
+    if (usb || info.selection < 0 || info.selection >= preset_file_count)
     {
         restore_saved();
         return usb ? MENU_ATTACHED_USB : 0;
     }
-    if (info.selection < BUILTIN_COUNT)
+
+    const char *name = preset_files[info.selection];
+    restore_saved();
+    snprintf(path, sizeof path, EQS_DIR "/%s.cfg", name);
+    if (settings_load_config(path, true))
     {
-        apply_builtin(info.selection);
-        strmemccpy(preset_name, str(builtin_presets[info.selection].lang),
-                   sizeof preset_name);
+        strmemccpy(preset_name, name, sizeof preset_name);
         unsaved = false;
-    }
-    else
-    {
-        const char *name = preset_files[info.selection - BUILTIN_COUNT];
-        restore_saved();
-        snprintf(path, sizeof path, EQS_DIR "/%s.cfg", name);
-        if (settings_load_config(path, true))
-        {
-            strmemccpy(preset_name, name, sizeof preset_name);
-            unsaved = false;
-        }
     }
     settings_save();
     return 0;

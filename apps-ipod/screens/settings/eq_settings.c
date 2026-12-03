@@ -466,24 +466,14 @@ static int eq_save_preset_action(void)
     return 0;
 }
 
-static int eq_reset_flat_action(void)
-{
-    eq_reset_defaults();
-    settings_save();
-    return 0;
-}
-
 MENUITEM_FUNCTION(eq_edit, MENU_FUNC_CHECK_RETVAL, ID2P(LANG_EQUALIZER_EDIT),
                   eq_slider_screen, lowlatency_callback, Icon_EQ,
                   .settings = {.child_menu = eq_filter_menu});
 MENUITEM_FUNCTION(eq_presets, MENU_FUNC_CHECK_RETVAL,
                   ID2P(LANG_EQUALIZER_PRESETS),
                   eq_presets_screen, lowlatency_callback, Icon_NOICON);
-MENUITEM_FUNCTION(eq_save_preset_item, 0, ID2P(LANG_EQUALIZER_SAVE),
+MENUITEM_FUNCTION(eq_save_preset_item, 0, "Save EQ",
                   eq_save_preset_action, lowlatency_callback, Icon_NOICON);
-MENUITEM_FUNCTION(eq_reset_flat_item, 0, ID2P(LANG_EQUALIZER_PRESET_FLAT),
-                  eq_reset_flat_action, lowlatency_callback, Icon_NOICON);
 
 MAKE_MENU(equalizer_menu, ID2P(LANG_EQUALIZER), NULL, Icon_EQ,
-        &eq_enable, &eq_edit, &eq_presets, &eq_save_preset_item,
-        &eq_reset_flat_item);
+        &eq_enable, &eq_edit, &eq_presets, &eq_save_preset_item);

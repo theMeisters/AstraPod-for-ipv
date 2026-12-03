@@ -405,11 +405,6 @@ static void paint_eq_sliders(int focus, bool editing_gain, enum eq_filter_type g
     const int row_y = sb_h + 6;
     const int row_h = 24;
     bool filter_focused = (focus < 0);
-    if (filter_focused)
-    {
-        lcd_set_foreground(fg);
-        lcd_fillrect(14, row_y + 2, 3, row_h - 4);
-    }
     char fbuf[32];
     snprintf(fbuf, sizeof(fbuf), "Filter: %s", eq_filter_label(gfilter));
     lcd_setfont(FONT_UI);

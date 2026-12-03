@@ -59,6 +59,7 @@
 #include "storage.h"
 #include "ctype.h"
 #include "file.h"
+#include "dir.h"
 #include "pathfuncs.h"
 #include "system.h"
 #include "general.h"
@@ -842,25 +843,31 @@ bool settings_save_config_as(int options, char *filename, size_t len)
             namebase = "config";
             break;
     }
-    const char *made = create_numbered_filename(filename, folder, namebase,
-                                                ".cfg", 2 IF_CNFN_NUM_(, NULL));
-
-    /* An EQ preset is named, not placed: the keyboard shows the name alone
-     * and the file always goes in EQS_DIR. */
     if (options == SETTINGS_SAVE_EQPRESET)
     {
-        char name[MAX_FILENAME];
-
-        strmemccpy(name, made ? strrchr(made, '/') + 1 : namebase,
-                   sizeof name);
-        if (made)
-            name[strlen(name) - 4] = '\0';      /* ".cfg" */
-        if (kbd_input(name, sizeof name, NULL) || !name[0])
-            return false;
-        snprintf(filename, len, "%s/%s.cfg", folder, name);
+        if (!dir_exists(folder))
+            mkdir(folder);
+        int num = 1;
+        for (; num <= 99; num++)
+        {
+            snprintf(filename, len, "%s/EQ%02d.cfg", folder, num);
+            if (!file_exists(filename))
+                break;
+        }
+        if (settings_write_config(filename, options))
+        {
+            splashf(HZ, "Saved EQ%02d", num);
+            return true;
+        }
+        splash(HZ, ID2P(LANG_FAILED));
+        return false;
     }
+
+    create_numbered_filename(filename, folder, namebase,
+                             ".cfg", 2 IF_CNFN_NUM_(, NULL));
+
     /* allow user to modify filename */
-    else if (kbd_input(filename, len, NULL))
+    if (kbd_input(filename, len, NULL))
         return false;
 
     if (settings_write_config(filename, options))
