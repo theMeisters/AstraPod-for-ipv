@@ -15,4 +15,7 @@
 void beep_play(unsigned int frequency, unsigned int duration,
                 unsigned int amplitude);
 
+/* Generate a Taptic Engine style damped mechanical detent click. */
+void beep_play_taptic(unsigned int amplitude);
+
 #endif /* _BEEP_H_ */

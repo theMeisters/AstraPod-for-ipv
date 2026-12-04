@@ -59,6 +59,11 @@ void system_sound_play(enum system_sound sound)
      * Headphone keyclick is On/Off fixed at Moderate (2) strength. */
     if (*params->setting)
     {
+        if (sound == SOUND_KEYCLICK)
+        {
+            beep_play_taptic(6000);
+            return;
+        }
         int level = (params->setting == &global_settings.keyclick)
                     ? 2 : *params->setting;
         beep_play(params->frequency, params->duration,

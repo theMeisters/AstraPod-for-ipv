@@ -98,3 +98,84 @@ void beep_play(unsigned int frequency, unsigned int duration,
         audiohw_idle_powerup();
 #endif
 }
+
+/* Synthesize a Taptic Engine style mechanical detent click:
+ * 1.8 ms dual-component damped impulse combining a solid ~380 Hz physical body
+ * with an ultra-brief (~0.5 ms) ~1350 Hz transient attack, zero DC offset. */
+void beep_play_taptic(unsigned int amplitude)
+{
+    mixer_channel_stop(PCM_MIXER_CHAN_BEEP);
+
+    if (amplitude == 0)
+        return;
+    if (amplitude > INT16_MAX)
+        amplitude = INT16_MAX;
+
+    uint32_t fout = mixer_get_frequency();
+    int count = (int)((fout * 9) / 5000); /* ~1.8 ms */
+    if (count < 12)
+        count = 12;
+    if (count > BEEP_BUF_COUNT)
+        count = BEEP_BUF_COUNT;
+
+    int trans_len = count / 3; /* ~0.6 ms transient attack */
+    if (trans_len < 4)
+        trans_len = 4;
+
+    uint32_t body_phase = 0;
+    uint32_t body_step = fp_div(380, fout, 32);
+    uint32_t trans_phase = 0;
+    uint32_t trans_step = fp_div(1350, fout, 32);
+
+    for (int i = 0; i < count; i++)
+    {
+        /* Parabolic sine: x in [-32768..32767] -> wave in [-32768..32767] */
+        int32_t bx = (int16_t)(body_phase >> 16);
+        int32_t bax = bx < 0 ? -bx : bx;
+        int32_t body = (bx * (32768 - bax)) >> 13;
+
+        /* Cubic decay for tight, non-ringing physical body */
+        int32_t rem = count - i;
+        int32_t env = (rem * rem) / count;
+        env = (env * rem) / count;
+        int32_t sample = ((body * env) / count) * 3; /* 75% body weight */
+
+        /* Ultra-short crisp attack transient */
+        if (i < trans_len)
+        {
+            int32_t tx = (int16_t)(trans_phase >> 16);
+            int32_t tax = tx < 0 ? -tx : tx;
+            int32_t trans = (tx * (32768 - tax)) >> 13;
+            int32_t trem = trans_len - i;
+            int32_t tenv = (trem * trem) / trans_len;
+            sample += (trans * tenv) / trans_len; /* 25% transient weight */
+            trans_phase += trans_step;
+        }
+
+        sample = ((sample >> 2) * (int32_t)amplitude) >> 15;
+        if (sample > INT16_MAX)
+            sample = INT16_MAX;
+        else if (sample < INT16_MIN)
+            sample = INT16_MIN;
+
+        int16_t s = (int16_t)sample;
+        beep_buf[i * 2]     = s;
+        beep_buf[i * 2 + 1] = s;
+        body_phase += body_step;
+    }
+
+    beep_count = 0;
+    mixer_channel_set_amplitude(PCM_MIXER_CHAN_BEEP, MIX_AMP_UNITY);
+    static struct mixer_play_cbs cbs;
+    cbs.get_more = NULL;
+#if defined(HAVE_WM8758) && !defined(SIMULATOR)
+    if (mixer_channel_status(PCM_MIXER_CHAN_PLAYBACK) == CHANNEL_STOPPED)
+        audiohw_idle_powerup();
+#endif
+    mixer_channel_play_data(PCM_MIXER_CHAN_BEEP, &cbs, beep_buf,
+                            (size_t)count * 2 * sizeof(int16_t));
+#ifdef HAVE_CS42L55
+    if (mixer_channel_status(PCM_MIXER_CHAN_PLAYBACK) == CHANNEL_STOPPED)
+        audiohw_idle_powerup();
+#endif
+}
