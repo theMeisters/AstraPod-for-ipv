@@ -134,14 +134,10 @@ static void piezo_thread(void)
                     click_timer = true;
                     break;
                 }
-                /* The timer is taken: avoid stalling PRIORITY_REALTIME on
-                 * short UI clicks; only wait for long (>5ms) tones. */
-                if (duration >= 5000)
-                {
-                    piezo_usec_off = USEC_TIMER + duration;
-                    while (TIME_BEFORE(USEC_TIMER, piezo_usec_off))
-                        yield();
-                }
+                /* The timer is taken: wait the click out here. */
+                piezo_usec_off = USEC_TIMER + duration;
+                while (TIME_BEFORE(USEC_TIMER, piezo_usec_off))
+                    if (duration >= 5000) yield();
                 if (beeping)
                     piezo_hw_stop();
                 beeping = false;
@@ -245,26 +241,17 @@ void piezo_init(void)
 
 void piezo_button_beep(bool beep, bool force)
 {
-    static long last_click_tick = 0;
+    /* old on clickwheel action - piezo_play_for_usec(50, 0x80, 400);
+       old on button action - piezo_play_for_usec(50, 0x80, 3000); */
 
     if (force)
         piezo_clear();
-
-    if (!force && !beep)
-    {
-        if (beeping || TIME_BEFORE(current_tick, last_click_tick + MAX(1, HZ / 40)))
-            return;
-    }
 
     if (queue_empty(&piezo_queue))
     {
         if (beep)
             piezo_play_for_tick(40, 0x80, HZ/5);
         else
-        {
-            last_click_tick = current_tick;
-            /* Crisp ~600 us mechanical click (~2 kHz) matching stock iPod feel */
-            piezo_play_for_usec(45, 0x80, 600);
-        }
+            piezo_play_for_usec(91, 0x80, 4000);
     }
 }

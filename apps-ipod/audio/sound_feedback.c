@@ -59,11 +59,6 @@ void system_sound_play(enum system_sound sound)
      * Headphone keyclick is On/Off fixed at Moderate (2) strength. */
     if (*params->setting)
     {
-        if (sound == SOUND_KEYCLICK)
-        {
-            beep_play_click(4500);
-            return;
-        }
         int level = (params->setting == &global_settings.keyclick)
                     ? 2 : *params->setting;
         beep_play(params->frequency, params->duration,
@@ -85,7 +80,6 @@ void keyclick_click(bool rawbutton, int action)
 {
     int button = action;
     static long last_button = BUTTON_NONE;
-    static long last_click_tick = 0;
     bool do_beep = false;
 
     if (!rawbutton)
@@ -125,11 +119,6 @@ void keyclick_click(bool rawbutton, int action)
 
     if (do_beep)
     {
-        /* Cooldown avoids double/jumpy clicks when UI catches up after lag */
-        if (TIME_BEFORE(current_tick, last_click_tick + MAX(1, HZ / 35)))
-            return;
-        last_click_tick = current_tick;
-
         if (global_settings.keyclick)
         {
             system_sound_play(SOUND_KEYCLICK);

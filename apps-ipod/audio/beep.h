@@ -10,12 +10,9 @@
 #ifndef _BEEP_H_
 #define _BEEP_H_
 
-/* Generate a tone and mix it into the PCM output. Duration is in ms,
+/* Generate a tone and mix it into the PCM output. Duration is in ticks,
  * amplitude scales the waveform. */
 void beep_play(unsigned int frequency, unsigned int duration,
                 unsigned int amplitude);
-
-/* Generate a short damped acoustic click for natural headphone keyclick. */
-void beep_play_click(unsigned int amplitude);
 
 #endif /* _BEEP_H_ */
