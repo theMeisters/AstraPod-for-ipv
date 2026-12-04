@@ -65,7 +65,14 @@ const struct settings_list *volume_limit_setting(void)
 /** Sound menu **/
 MENUITEM_SETTING_EXPORTED(volume_item, &global_status.volume, NULL);
 
+/* Keyclick menu */
+MENUITEM_SETTING(keyclick, &global_settings.keyclick, NULL);
+MENUITEM_SETTING(keyclick_hardware, &global_settings.keyclick_hardware, NULL);
+MAKE_MENU(keyclick_menu, ID2P(LANG_KEYCLICK), 0, Icon_NOICON,
+          &keyclick, &keyclick_hardware);
+
 MAKE_MENU(sound_settings, ID2P(LANG_SOUND_SETTINGS), NULL, Icon_Audio,
           &volume_item,
-          &equalizer_menu
+          &equalizer_menu,
+          &keyclick_menu
          );

@@ -393,11 +393,6 @@ MAKE_MENU(limits_menu, ID2P(LANG_LIMITS_MENU), 0, Icon_NOICON,
            ,&default_glyphs
            );
 
-/* Keyclick menu */
-MENUITEM_SETTING(keyclick, &global_settings.keyclick, NULL);
-MENUITEM_SETTING(keyclick_hardware, &global_settings.keyclick_hardware, NULL);
-MAKE_MENU(keyclick_menu, ID2P(LANG_KEYCLICK), 0, Icon_NOICON,
-           &keyclick, &keyclick_hardware);
 
 #ifdef USB_ENABLE_IAP
 MENUITEM_SETTING(iap_identity, &global_settings.iap_identity, NULL);
@@ -1024,7 +1019,6 @@ MAKE_MENU(system_menu, ID2P(LANG_SYSTEM),
           0, Icon_System_menu,
             &accessories_menu,
             &power_menu,
-            &keyclick_menu,
             &timedate_item,
             &language_menu,
             &startup_shutdown_menu,
