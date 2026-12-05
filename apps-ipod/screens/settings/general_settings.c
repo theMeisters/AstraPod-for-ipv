@@ -640,13 +640,38 @@ static int menu_reboot(void)
     return 0;
 }
 
+static int menu_reboot_apple_os(void)
+{
+    if (refused_on_charger())
+        return 0;
+
+    action_wait_for_release();
+    splash(0, "Switch Hold ON to boot Apple OS\n(Menu to cancel)");
+
+    while (true)
+    {
+        if (button_hold())
+        {
+            splash(0, "Rebooting to Apple OS...");
+            sys_reboot();
+            return 0;
+        }
+
+        int action = get_action(CONTEXT_STD, HZ / 10);
+        if (action == ACTION_STD_CANCEL || action == ACTION_STD_MENU)
+            return 0;
+    }
+}
+
 MENUITEM_FUNCTION(shutdown_item, 0, ID2P(LANG_SHUT_DOWN), menu_shutdown,
                   NULL, Icon_NOICON);
 MENUITEM_FUNCTION(reboot_item, 0, ID2P(LANG_REBOOT), menu_reboot,
                   NULL, Icon_NOICON);
+MENUITEM_FUNCTION(reboot_of_item, 0, (unsigned char *)"Reboot to Apple OS",
+                  menu_reboot_apple_os, NULL, Icon_NOICON);
 
 /* The sleep timer is its own screen under Battery & Power rather than four
-   rows of Startup/Shutdown: it is the thing people reach for to make the
+   rows of Startup & Shutdown: it is the thing people reach for to make the
    player stop on its own, and it has nothing to do with booting. */
 MAKE_MENU(sleep_timer_menu, ID2P(LANG_SLEEP_TIMER), 0, Icon_NOICON,
             &sleeptimer_toggle,
@@ -659,6 +684,7 @@ MAKE_MENU(startup_shutdown_menu, ID2P(LANG_STARTUP_SHUTDOWN),
             &start_screen,
             &shutdown_item,
             &reboot_item,
+            &reboot_of_item,
          );
 
 /* Battery & Power.

@@ -1214,10 +1214,10 @@
   desc: in settings_menu
   user: core
   <source>
-    *: "FF/RW Min Step"
+    *: "FF & RW Min Step"
   </source>
   <dest>
-    *: "FF/RW Min Step"
+    *: "FF & RW Min Step"
   </dest>
   <voice>
     *: "Minimum Step"
@@ -1228,10 +1228,10 @@
   desc: in settings_menu
   user: core
   <source>
-    *: "FF/RW Accel"
+    *: "FF & RW Accel"
   </source>
   <dest>
-    *: "FF/RW Accel"
+    *: "FF & RW Accel"
   </dest>
   <voice>
     *: "Acceleration"
@@ -1259,10 +1259,10 @@
   desc: options menu to set fade on stop or pause
   user: core
   <source>
-    *: "Fade on Stop/Pause"
+    *: "Fade on Stop & Pause"
   </source>
   <dest>
-    *: "Fade on Stop/Pause"
+    *: "Fade on Stop & Pause"
   </dest>
   <voice>
     *: "Fade on Stop and Pause"
@@ -11423,13 +11423,13 @@
   desc: in the general settings menu
   user: core
   <source>
-    *: "Startup/Shutdown"
+    *: "Startup & Shutdown"
   </source>
   <dest>
-    *: "Startup/Shutdown"
+    *: "Startup & Shutdown"
   </dest>
   <voice>
-    *: "Startup/Shutdown"
+    *: "Startup and Shutdown"
   </voice>
 </phrase>
 <phrase>
@@ -11996,13 +11996,13 @@
   desc: in sound settings
   user: core
   <source>
-    *: "Dry / Wet Mix"
+    *: "Dry & Wet Mix"
   </source>
   <dest>
-    *: "Dry / Wet Mix"
+    *: "Dry & Wet Mix"
   </dest>
   <voice>
-    *: "Dry / Wet Mix"
+    *: "Dry & Wet Mix"
   </voice>
 </phrase>
 <phrase>
