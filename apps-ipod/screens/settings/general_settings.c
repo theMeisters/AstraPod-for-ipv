@@ -646,8 +646,9 @@ static int menu_reboot_apple_os(void)
         return 0;
 
     action_wait_for_release();
-    splash(0, "Switch Hold ON to boot Apple OS\n(Menu to cancel)");
+    splash(0, "Hold MENU (keep holding)\nor switch HOLD ON\n(Prev to cancel)");
 
+    int menu_held_ticks = 0;
     while (true)
     {
         if (button_hold())
@@ -657,9 +658,28 @@ static int menu_reboot_apple_os(void)
             return 0;
         }
 
-        int action = get_action(CONTEXT_STD, HZ / 10);
-        if (action == ACTION_STD_CANCEL || action == ACTION_STD_MENU)
+        int raw = button_status();
+        if (raw & BUTTON_MENU)
+        {
+            if (++menu_held_ticks >= 5)
+            {
+                splash(0, "Keep holding MENU...");
+                sys_reboot();
+                return 0;
+            }
+        }
+        else
+        {
+            menu_held_ticks = 0;
+        }
+
+        if (raw & BUTTON_LEFT)
+        {
+            action_wait_for_release();
             return 0;
+        }
+
+        sleep(HZ / 10);
     }
 }
 
