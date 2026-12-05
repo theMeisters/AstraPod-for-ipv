@@ -241,6 +241,9 @@ void piezo_init(void)
 
 void piezo_button_beep(bool beep, bool force)
 {
+    /* old on clickwheel action - piezo_play_for_usec(50, 0x80, 400);
+       old on button action - piezo_play_for_usec(50, 0x80, 3000); */
+
     if (force)
         piezo_clear();
 
@@ -249,9 +252,6 @@ void piezo_button_beep(bool beep, bool force)
         if (beep)
             piezo_play_for_tick(40, 0x80, HZ/5);
         else
-            /* Taptic Engine style single damped impulse: ~240 us at low duty
-             * (0x38) and slow period (120) so the piezo gives one crisp
-             * mechanical tap with zero pitched buzz tail. */
-            piezo_play_for_usec(120, 0x38, 240);
+            piezo_play_for_usec(91, 0x80, 4000);
     }
 }
